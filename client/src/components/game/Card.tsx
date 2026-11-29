@@ -98,8 +98,8 @@ export const Card: React.FC<CardProps> = ({
             }
           />
           {!isMini && (
-            <span className="font-serif-luxury text-[#f6e09e]/90 font-bold text-[6px] sm:text-[7px] tracking-[0.18em] uppercase leading-none">
-              ROYAL 13
+            <span className="font-serif-luxury text-[#f6e09e]/95 font-bold text-[6px] sm:text-[7px] tracking-[0.12em] leading-none">
+              RummyGo
             </span>
           )}
         </div>
@@ -170,20 +170,31 @@ export const Card: React.FC<CardProps> = ({
 
       {/* Top Left Rank & Suit */}
       <div
-        className={`relative z-10 flex flex-col items-center leading-none ${suitColor} font-black tracking-tight w-fit`}
+        className={`relative z-10 flex flex-col items-center leading-none ${suitColor} font-black tracking-tight w-fit ${
+          card.isPrintedJoker && !isMini ? "text-[9px] sm:text-[10px] xl:text-xs" : ""
+        }`}
       >
         <span>{card.isPrintedJoker ? "JK" : card.rank}</span>
-        <span
-          className={`${
-            isMini
-              ? "text-[9px]"
-              : isCompact
-              ? "text-xs sm:text-sm xl:text-base"
-              : "text-sm sm:text-lg"
-          } leading-none`}
-        >
-          {suitSymbol}
-        </span>
+        {!card.isPrintedJoker ? (
+          <span
+            className={`${
+              isMini
+                ? "text-[9px]"
+                : isCompact
+                ? "text-xs sm:text-sm xl:text-base"
+                : "text-sm sm:text-lg"
+            } leading-none`}
+          >
+            {suitSymbol}
+          </span>
+        ) : (
+          !isMini &&
+          !isCompact && (
+            <span className="text-[8px] sm:text-[9px] leading-none mt-[1px]">
+              {suitSymbol}
+            </span>
+          )
+        )}
       </div>
 
       {/* Center Emblem / Watermark Pip */}
@@ -195,8 +206,8 @@ export const Card: React.FC<CardProps> = ({
                 isMini
                   ? "w-4 h-4"
                   : isCompact
-                  ? "w-6 h-6 sm:w-8 sm:h-8"
-                  : "w-9 h-9 sm:w-11 sm:h-11"
+                  ? "w-5 h-5 sm:w-6 sm:h-6 xl:w-7 xl:h-7"
+                  : "w-7 h-7 sm:w-9 sm:h-9"
               }`}
             >
               <RoyalCrownSvg
@@ -204,14 +215,14 @@ export const Card: React.FC<CardProps> = ({
                   isMini
                     ? "w-2.5 h-2.5"
                     : isCompact
-                    ? "w-3.5 h-3.5 sm:w-4 sm:h-4"
-                    : "w-5 h-5 sm:w-6 sm:h-6"
+                    ? "w-3 h-3 sm:w-3.5 sm:h-3.5 xl:w-4 xl:h-4"
+                    : "w-4 h-4 sm:w-5 sm:h-5"
                 } text-[#f6e09e]`}
               />
             </div>
             {!isMini && (
-              <div className="mt-0.5 text-[6px] sm:text-[7px] font-black text-amber-800 tracking-[0.16em] uppercase leading-none">
-                ★ JOKER ★
+              <div className="mt-0.5 text-[5px] sm:text-[6.5px] font-black text-amber-800 tracking-[0.14em] uppercase leading-none">
+                JOKER
               </div>
             )}
           </div>
@@ -252,16 +263,26 @@ export const Card: React.FC<CardProps> = ({
       {/* Bottom Right Inverted Rank & Suit (hidden on xs mini cards for crispness) */}
       {!isMini && (
         <div
-          className={`relative z-10 flex flex-col items-center leading-none ${suitColor} font-black tracking-tight rotate-180 self-end w-fit`}
+          className={`relative z-10 flex flex-col items-center leading-none ${suitColor} font-black tracking-tight rotate-180 self-end w-fit ${
+            card.isPrintedJoker ? "text-[9px] sm:text-[10px] xl:text-xs" : ""
+          }`}
         >
           <span>{card.isPrintedJoker ? "JK" : card.rank}</span>
-          <span
-            className={`${
-              isCompact ? "text-xs sm:text-sm xl:text-base" : "text-sm sm:text-lg"
-            } leading-none`}
-          >
-            {suitSymbol}
-          </span>
+          {!card.isPrintedJoker ? (
+            <span
+              className={`${
+                isCompact ? "text-xs sm:text-sm xl:text-base" : "text-sm sm:text-lg"
+              } leading-none`}
+            >
+              {suitSymbol}
+            </span>
+          ) : (
+            !isCompact && (
+              <span className="text-[8px] sm:text-[9px] leading-none mt-[1px]">
+                {suitSymbol}
+              </span>
+            )
+          )}
         </div>
       )}
     </motion.div>

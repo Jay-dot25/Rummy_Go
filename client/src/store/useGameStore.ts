@@ -39,6 +39,7 @@ interface GameStoreState {
   selectedCardIds: string[];
   handGroups: Card[][];
   lobbyPlayers: LobbyPlayer[];
+  isLobbySynced: boolean;
   error: string | null;
   kickedMessage: string | null;
   pendingInvite: RoomInvite | null;
@@ -88,6 +89,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   selectedCardIds: [],
   handGroups: [],
   lobbyPlayers: [],
+  isLobbySynced: false,
   error: null,
   kickedMessage: null,
   pendingInvite: null,
@@ -101,7 +103,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   declareCardId: null,
   pendingDrawTargetGroupIndex: null,
 
-  setGameState: (state) => set({ gameState: state }),
+  setGameState: (state) =>
+    set((prev) => ({
+      gameState: state,
+      isLobbySynced: state ? true : prev.isLobbySynced,
+    })),
 
   setPendingDrawTargetGroup: (groupIndex) =>
     set({ pendingDrawTargetGroupIndex: groupIndex }),
@@ -170,7 +176,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     });
   },
 
-  setLobbyPlayers: (players) => set({ lobbyPlayers: players }),
+  setLobbyPlayers: (players) =>
+    set({ lobbyPlayers: players, isLobbySynced: true }),
 
   setError: (err) => set({ error: err }),
 
@@ -364,6 +371,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       selectedCardIds: [],
       handGroups: [],
       lobbyPlayers: [],
+      isLobbySynced: false,
       error: null,
       kickedMessage: null,
       chatMessages: [],

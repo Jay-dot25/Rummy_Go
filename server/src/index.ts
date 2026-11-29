@@ -57,7 +57,7 @@ app.use("/api/friends", createFriendsRouter(roomManager));
 app.get("/api/health", (_req, res) => {
   res.json({
     status: "ok",
-    service: "Indian Rummy Server",
+    service: "RummyGo Server",
     timestamp: new Date().toISOString(),
   });
 });

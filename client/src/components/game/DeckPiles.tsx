@@ -148,7 +148,10 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
   const isDrawPhase = isMyTurn && gameState.turnPhase === "DRAW";
   const isDiscardPhase = isMyTurn && gameState.turnPhase === "DISCARD";
 
-  // Part 1 Item 6: Block picking Printed Joker or Wildcard Joker from the Open Discard Pile
+  // First-Turn Open Joker Rule:
+  // If the initial face-up open card dealt at round start is a Joker (isInitialOpenCard && turnCount === 0),
+  // the first player IS allowed to pick it up on their very first turn.
+  // Any Joker discarded later in the round remains locked.
   const topDiscard = gameState.topDiscardCard;
   const isTopDiscardJoker = Boolean(
     topDiscard &&
@@ -157,7 +160,15 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
         topDiscard.isWildJoker ||
         (gameState.wildRank && topDiscard.rank === gameState.wildRank))
   );
-  const canDrawFromOpen = Boolean(isDrawPhase && topDiscard && !isTopDiscardJoker);
+  const canPickInitialOpenJoker = Boolean(
+    gameState.isInitialOpenCard && (gameState.turnCount ?? 0) === 0
+  );
+  const isOpenJokerLocked = Boolean(
+    isTopDiscardJoker && !canPickInitialOpenJoker
+  );
+  const canDrawFromOpen = Boolean(
+    isDrawPhase && topDiscard && !isOpenJokerLocked
+  );
 
   const isDraggingHandCard = activeDrag?.kind === "HAND_CARD";
   const isDiscardZoneActive = isDraggingHandCard && isDiscardPhase;
@@ -471,7 +482,7 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
                 ? "ring-2 ring-amber-400/75 shadow-[0_0_18px_rgba(251,191,36,0.4)]"
                 : canDrawFromOpen
                 ? "cursor-grab active:cursor-grabbing touch-none draw-highlight ring-2 ring-emerald-300 hover:scale-105"
-                : isDrawPhase && isTopDiscardJoker
+                : isDrawPhase && isOpenJokerLocked
                 ? "cursor-not-allowed ring-1 ring-amber-500/45 opacity-90"
                 : "cursor-default"
             } ${
@@ -480,8 +491,10 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
             title={
               isDiscardPhase
                 ? "Drag a card from your hand here to discard"
-                : isTopDiscardJoker
+                : isOpenJokerLocked
                 ? "Cannot pick a Joker from the Open Pile"
+                : canDrawFromOpen && isTopDiscardJoker && canPickInitialOpenJoker
+                ? "First-Turn Open Joker: Click or drag to pick up on Turn 1!"
                 : canDrawFromOpen
                 ? "Click or drag down to your hand to draw from Open Pile"
                 : "Open Discard Pile"
@@ -509,14 +522,24 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
               )}
             </AnimatePresence>
 
-            {/* Subtle Lock Badge when top Open Pile card is a Joker */}
-            {isTopDiscardJoker && !isDiscardZoneActive && (
+            {/* Lock Badge ONLY when Open Pile Joker is locked (not on initial dealt Turn-1 open Joker) */}
+            {isOpenJokerLocked && !isDiscardZoneActive && (
               <div
                 className="pointer-events-none absolute -bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-slate-950/95 border border-amber-400/65 text-amber-300 text-[7px] sm:text-[8px] font-black uppercase tracking-wider whitespace-nowrap shadow-lg"
                 title="Cannot pick a Joker from the Open Pile"
               >
                 <Lock className="w-2.5 h-2.5 shrink-0" />
                 <span>Joker Locked</span>
+              </div>
+            )}
+
+            {/* Friendly indicator when the initial dealt Open Card is a pickable Turn-1 Joker */}
+            {isTopDiscardJoker && canPickInitialOpenJoker && !isDiscardZoneActive && (
+              <div
+                className="pointer-events-none absolute -bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-950/95 border border-emerald-400/75 text-emerald-200 text-[7px] sm:text-[8px] font-black uppercase tracking-wider whitespace-nowrap shadow-lg"
+                title="First player may pick the initial dealt open Joker on Turn 1"
+              >
+                <span>1st Turn Joker ✓</span>
               </div>
             )}
 

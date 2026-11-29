@@ -22,14 +22,14 @@ export default function RulesPage() {
           <div className="flex items-center gap-2 mb-2">
             <span className="text-xl">♠♥♦♣</span>
             <span className="text-xs font-bold text-amber-400 uppercase tracking-widest">
-              Standard Tournament Regulations
+              RummyGo Official Regulations
             </span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-            13-Card Indian Rummy Rules
+            RummyGo — 13-Card Pool Rummy Rules
           </h1>
           <p className="text-sm text-zinc-400 mt-2">
-            Indian Rummy is played with 2 standard decks of 52 cards plus printed jokers (108 cards total). Each player is dealt 13 cards.
+            RummyGo uses 1 deck (54 cards) for 2–3 players and 2 decks (108 cards) for 4–6 players. Each player is dealt 13 cards.
           </p>
         </div>
 
@@ -168,12 +168,26 @@ export default function RulesPage() {
 
           <div className="space-y-2 text-xs text-zinc-300">
             <div className="flex justify-between py-1.5 border-b border-zinc-800">
-              <span>First Drop (Leaving before picking any card)</span>
-              <strong className="text-red-400 font-mono">20 Points</strong>
+              <span>101 Pool — First Drop (before drawing any card)</span>
+              <strong className="text-amber-400 font-mono">20 Points</strong>
             </div>
             <div className="flex justify-between py-1.5 border-b border-zinc-800">
-              <span>Middle Drop (Leaving in subsequent turns)</span>
+              <span>101 Pool — Middle Drop (after playing at least 1 turn)</span>
               <strong className="text-red-400 font-mono">40 Points</strong>
+            </div>
+            <div className="flex justify-between py-1.5 border-b border-zinc-800">
+              <span>201 Pool — First Drop (before drawing any card)</span>
+              <strong className="text-amber-400 font-mono">24 Points</strong>
+            </div>
+            <div className="flex justify-between py-1.5 border-b border-zinc-800">
+              <span>201 Pool — Middle Drop (after playing at least 1 turn)</span>
+              <strong className="text-red-400 font-mono">48 Points</strong>
+            </div>
+            <div className="flex justify-between py-1.5 border-b border-zinc-800">
+              <span>First-Turn Open Joker Rule</span>
+              <strong className="text-emerald-400">
+                1st player may pick initial dealt open Joker on Turn 1; later discarded Jokers are locked
+              </strong>
             </div>
             <div className="flex justify-between py-1.5 border-b border-zinc-800">
               <span>Wrong Declaration Penalty</span>

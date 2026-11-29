@@ -106,6 +106,8 @@ export class Game {
 
   private deck: Deck = new Deck();
   private discardPile: Card[] = [];
+  private isInitialOpenCard: boolean = false;
+  private turnCount: number = 0;
   private wildJoker: Card | null = null;
   private wildRank: Rank = "A";
 
@@ -467,6 +469,8 @@ export class Game {
       initialDiscard.isWildJoker = true;
     }
     this.discardPile = [initialDiscard];
+    this.isInitialOpenCard = true;
+    this.turnCount = 0;
 
     // Pick opening player from roundStarterIndex, skipping any eliminated players
     const starterIdx = this.findNextEligibleIndex(
@@ -613,8 +617,23 @@ export class Game {
   }
 
   /**
+   * Returns exact pool-specific drop point penalties:
+   * - 101 Pool: Initial (First) Drop = 20 pts, Middle Drop = 40 pts
+   * - 201 Pool: Initial (First) Drop = 24 pts, Middle Drop = 48 pts
+   */
+  public getDropPenalties(): { firstDrop: number; middleDrop: number } {
+    if (this.targetPoints >= 201) {
+      return { firstDrop: 24, middleDrop: 48 };
+    }
+    return { firstDrop: 20, middleDrop: 40 };
+  }
+
+  /**
    * Active player draws 1 card from Closed Deck or Open Discard Pile.
-   * Blocks picking a Printed Joker or Wildcard Joker from the Open Pile.
+   * First-Turn Open Joker Rule: if the initial face-up open card dealt at the start
+   * of a round is a Wildcard Joker or Printed Joker, the first player MAY pick it up
+   * on their very first turn (isInitialOpenCard && turnCount === 0).
+   * Any Joker discarded later in the round remains unpickable from the Open Pile.
    */
   public drawCard(
     playerId: string,
@@ -637,10 +656,15 @@ export class Game {
         topCard.rank === "PRINTED_JOKER" ||
         topCard.isWildJoker ||
         topCard.rank === this.wildRank;
-      if (isTopJoker) {
+      const canPickInitialOpenJoker =
+        this.isInitialOpenCard &&
+        this.turnCount === 0 &&
+        this.discardPile.length === 1;
+      if (isTopJoker && !canPickInitialOpenJoker) {
         throw new Error("Cannot pick a Joker from the Open Pile");
       }
       drawnCard = this.discardPile.pop()!;
+      this.isInitialOpenCard = false;
     } else {
       if (this.deck.count === 0) {
         this.reshuffleDiscardIntoDeck();
@@ -653,6 +677,7 @@ export class Game {
         }
         effectiveSource = "DISCARD";
         drawnCard = this.discardPile.pop()!;
+        this.isInitialOpenCard = false;
       } else {
         drawnCard = this.deck.draw();
         if (!drawnCard) throw new Error("No cards available to draw");
@@ -709,6 +734,8 @@ export class Game {
 
     const [discardedCard] = player.hand.splice(cardIndex, 1);
     this.discardPile.push(discardedCard);
+    this.isInitialOpenCard = false;
+    this.turnCount += 1;
     player.offlineTurnsMissed = 0;
 
     // Update player hand privately
@@ -755,17 +782,21 @@ export class Game {
     this.validateTurn(playerId, "DRAW");
     const player = this.players.get(playerId)!;
 
-    // Per-player Indian Rummy drop rules:
-    // First drop (20 pts) = player's very first turn before drawing any card.
-    // Middle drop (40 pts) = player has already drawn at least one card this round.
+    // Pool-aware Indian Rummy drop rules:
+    // 101 Pool: First Drop = 20 pts, Middle Drop = 40 pts
+    // 201 Pool: First Drop = 24 pts, Middle Drop = 48 pts
     const isFirstDrop = player.hand.length === 13 && !player.hasDrawn;
-    const penalty = isFirstDrop ? 20 : 40;
-    const reason = isFirstDrop ? "First Drop (20 pts)" : "Middle Drop (40 pts)";
+    const { firstDrop, middleDrop } = this.getDropPenalties();
+    const penalty = isFirstDrop ? firstDrop : middleDrop;
+    const reason = isFirstDrop
+      ? `First Drop (${penalty} pts)`
+      : `Middle Drop (${penalty} pts)`;
 
     player.hasDropped = true;
     player.canPlayCurrentRound = false;
     player.score += penalty;
     player.totalScore += penalty;
+    this.turnCount += 1;
     this.roundDropRecords.set(player.id, { points: penalty, reason });
 
     const lastAction: PublicGameState["lastAction"] = {
@@ -1267,18 +1298,21 @@ export class Game {
           type: "SKIP_OFFLINE",
           timestamp: Date.now(),
         };
+        this.turnCount += 1;
         this.advanceTurnStep();
         this.broadcastState(skipAction);
       } else {
         // 2nd missed turn offline: auto-drop for the remainder of this round
         const isFirstDrop = current.hand.length === 13 && !current.hasDrawn;
-        const penalty = isFirstDrop ? 20 : 40;
+        const { firstDrop, middleDrop } = this.getDropPenalties();
+        const penalty = isFirstDrop ? firstDrop : middleDrop;
         const reason = `Offline Auto-Drop (${penalty} pts)`;
 
         current.hasDropped = true;
         current.canPlayCurrentRound = false;
         current.score += penalty;
         current.totalScore += penalty;
+        this.turnCount += 1;
         this.roundDropRecords.set(current.id, { points: penalty, reason });
 
         const dropAction: PublicGameState["lastAction"] = {
@@ -1408,6 +1442,7 @@ export class Game {
         if (lastCard) {
           player.hand.pop();
           this.discardPile.push(lastCard);
+          this.isInitialOpenCard = false;
         }
         this.turnPhase = "DRAW";
       }
@@ -1574,6 +1609,7 @@ export class Game {
         isReady: p.isReady,
         connectionStatus: p.connectionStatus,
         hasDropped: p.hasDropped,
+        hasDrawn: p.hasDrawn,
         isEliminated: p.isEliminated,
         offlineTurnsMissed: p.offlineTurnsMissed,
         canPlayCurrentRound: p.canPlayCurrentRound,
@@ -1619,6 +1655,11 @@ export class Game {
         this.discardPile.length > 0
           ? this.discardPile[this.discardPile.length - 1]
           : null,
+      isInitialOpenCard:
+        this.isInitialOpenCard &&
+        this.turnCount === 0 &&
+        this.discardPile.length === 1,
+      turnCount: this.turnCount,
       recentDiscards: this.discardPile.slice(-5),
       closedDeckCount: this.deck.count,
       discardPileCount: this.discardPile.length,

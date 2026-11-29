@@ -562,6 +562,102 @@ test("AUDIT 6a: First Drop (20 pts) vs Middle Drop (40 pts) & Drop Turn Restrict
   game.stopTimer();
 });
 
+test("AUDIT 6a-pool: Pool 101 (20/40 pts) vs Pool 201 (24/48 pts) Drop Penalties (Manual & Offline Auto-Drop)", () => {
+  // 1) Explicit 101 Pool verification
+  const g101 = new Game("audit-pool-101", "room-101", "P10100", { targetPoints: 101 });
+  try {
+    g101.addPlayer("p1", "Alice", "", 1);
+    g101.addPlayer("p2", "Bob", "", 2);
+    g101.addPlayer("p3", "Carol", "", 3);
+    g101.startRound();
+
+    assert.deepStrictEqual(g101.getDropPenalties(), { firstDrop: 20, middleDrop: 40 });
+
+    // p1 draws & discards (so p1 hasDrawn = true)
+    g101.drawCard("p1", "CLOSED");
+    g101.discardCard("p1", g101.getPlayerCards("p1")[0].id);
+
+    // p2 first drop -> 20 pts
+    const p2Drop = g101.drop("p2");
+    assert.strictEqual(p2Drop.penalty, 20, "101 Pool First Drop must be 20 pts");
+
+    // p3 draws & discards -> back to p1
+    g101.drawCard("p3", "CLOSED");
+    g101.discardCard("p3", g101.getPlayerCards("p3")[0].id);
+
+    // p1 middle drop -> 40 pts
+    const p1Drop = g101.drop("p1");
+    assert.strictEqual(p1Drop.penalty, 40, "101 Pool Middle Drop must be 40 pts");
+    assert.strictEqual(p1Drop.publicState.roundScores["p2"].points, 20);
+    assert.strictEqual(p1Drop.publicState.roundScores["p1"].points, 40);
+    assert.match(p1Drop.publicState.roundScores["p2"].reason, /First Drop \(20 pts\)/);
+    assert.match(p1Drop.publicState.roundScores["p1"].reason, /Middle Drop \(40 pts\)/);
+  } finally {
+    g101.stopTimer();
+  }
+
+  // 2) Explicit 201 Pool verification
+  const g201 = new Game("audit-pool-201", "room-201", "P20100", { targetPoints: 201 });
+  try {
+    g201.addPlayer("p1", "Alice", "", 1);
+    g201.addPlayer("p2", "Bob", "", 2);
+    g201.addPlayer("p3", "Carol", "", 3);
+    g201.startRound();
+
+    assert.deepStrictEqual(g201.getDropPenalties(), { firstDrop: 24, middleDrop: 48 });
+
+    // p1 draws & discards (so p1 hasDrawn = true)
+    g201.drawCard("p1", "CLOSED");
+    g201.discardCard("p1", g201.getPlayerCards("p1")[0].id);
+
+    // p2 first drop -> 24 pts
+    const p2Drop = g201.drop("p2");
+    assert.strictEqual(p2Drop.penalty, 24, "201 Pool First Drop must be 24 pts");
+
+    // p3 draws & discards -> back to p1
+    g201.drawCard("p3", "CLOSED");
+    g201.discardCard("p3", g201.getPlayerCards("p3")[0].id);
+
+    // p1 middle drop -> 48 pts
+    const p1Drop = g201.drop("p1");
+    assert.strictEqual(p1Drop.penalty, 48, "201 Pool Middle Drop must be 48 pts");
+    assert.strictEqual(p1Drop.publicState.roundScores["p2"].points, 24);
+    assert.strictEqual(p1Drop.publicState.roundScores["p1"].points, 48);
+    assert.match(p1Drop.publicState.roundScores["p2"].reason, /First Drop \(24 pts\)/);
+    assert.match(p1Drop.publicState.roundScores["p1"].reason, /Middle Drop \(48 pts\)/);
+  } finally {
+    g201.stopTimer();
+  }
+
+  // 3) 201 Pool Offline Auto-Drop verification (24 pts First Drop when offline before drawing)
+  const g201Offline = new Game("audit-pool-201-off", "room-201-off", "P20101", { targetPoints: 201 });
+  try {
+    g201Offline.addPlayer("p1", "Alice", "", 1);
+    g201Offline.addPlayer("p2", "Bob", "", 2);
+    g201Offline.addPlayer("p3", "Carol", "", 3);
+    g201Offline.startRound();
+
+    // Bob goes offline before drawing anything
+    g201Offline.setPlayerConnection("p2", "DISCONNECTED");
+
+    // Round cycle 1: Alice draws & discards -> Bob skips (offlineTurnsMissed = 1) -> Carol draws & discards
+    g201Offline.drawCard("p1", "CLOSED");
+    g201Offline.discardCard("p1", g201Offline.getPlayerCards("p1")[0].id);
+    g201Offline.drawCard("p3", "CLOSED");
+    g201Offline.discardCard("p3", g201Offline.getPlayerCards("p3")[0].id);
+
+    // Round cycle 2: Alice draws & discards -> Bob misses 2nd offline turn -> auto-dropped for 24 pts!
+    g201Offline.drawCard("p1", "CLOSED");
+    g201Offline.discardCard("p1", g201Offline.getPlayerCards("p1")[0].id);
+
+    const bobInfo = g201Offline.getPublicState().players.find((p) => p.id === "p2");
+    assert.strictEqual(bobInfo.hasDropped, true);
+    assert.strictEqual(bobInfo.score, 24, "201 Pool offline auto-drop before drawing must apply 24 pts");
+  } finally {
+    g201Offline.stopTimer();
+  }
+});
+
 test("AUDIT 6b: Wrong Declaration Penalty (80 pts) enforced on invalid declaration", () => {
   const game = new Game("audit-wrong-decl", "room-audit", "AUD002", { roundCount: 1 });
   game.addPlayer("p1", "Alice", "", 1);

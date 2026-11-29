@@ -24,7 +24,7 @@ import { MatchHistoryItem } from "../types";
 
 export default function HomePage() {
   const router = useRouter();
-  const { user, isAuthenticated, initAuth, logout } = useAuthStore();
+  const { user, isAuthenticated, isLoading, initAuth, logout } = useAuthStore();
   const friends = useFriendsStore((s) => s.friends);
   const pendingRequests = useFriendsStore((s) => s.pendingRequests);
   const fetchFriends = useFriendsStore((s) => s.fetchFriends);
@@ -120,13 +120,13 @@ export default function HomePage() {
 
       {/* Top Header */}
       <header className="w-full flex items-center justify-between px-6 py-4 bg-zinc-950/80 backdrop-blur-md border-b border-zinc-800">
-        <div className="flex items-center gap-2">
-          <div className="flex items-center text-amber-400 font-bold text-xl tracking-wider">
-            <span className="text-xl mr-1">♠</span>
-            <span>INDIAN RUMMY LIVE</span>
+        <div className="flex items-center gap-2.5">
+          <div className="flex items-center text-amber-400 font-black text-xl tracking-wide">
+            <span className="text-xl mr-1.5">♠</span>
+            <span className="font-serif-luxury text-[#f6e09e]">RummyGo</span>
           </div>
-          <span className="hidden sm:inline-block text-[10px] bg-emerald-500/20 text-emerald-400 font-bold px-2 py-0.5 rounded-full border border-emerald-500/30">
-            VIDEO CONFERENCING
+          <span className="hidden sm:inline-block text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-2.5 py-0.5 rounded-full border border-emerald-500/30 uppercase tracking-wider">
+            13-Card Pool Rummy
           </span>
         </div>
 
@@ -203,6 +203,8 @@ export default function HomePage() {
                 <LogOut className="w-4 h-4" />
               </button>
             </div>
+          ) : isLoading ? (
+            <div className="h-9 w-28 rounded-xl bg-zinc-900 border border-zinc-800 animate-pulse" />
           ) : (
             <Link
               href="/login"
@@ -228,7 +230,7 @@ export default function HomePage() {
             <div className="flex items-center gap-2 mb-2">
               <Sparkles className="w-4 h-4 text-amber-400" />
               <span className="text-xs font-bold text-amber-400 uppercase tracking-widest">
-                Classic 13-Card Indian Rummy
+                RummyGo • 13-Card Pool Rummy
               </span>
             </div>
             <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight mb-3">
@@ -522,7 +524,7 @@ export default function HomePage() {
               <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] text-zinc-400 space-y-1">
                 <div className="flex justify-between">
                   <span>Game Type:</span>
-                  <strong className="text-white">13-Card Points Rummy</strong>
+                  <strong className="text-white">Pool {targetPoints} Rummy</strong>
                 </div>
                 <div className="flex justify-between">
                   <span>Turn Time Limit:</span>
@@ -534,7 +536,10 @@ export default function HomePage() {
                 </div>
                 <div className="flex justify-between">
                   <span>Drops:</span>
-                  <strong className="text-white">First 20 pts • Middle 40 pts</strong>
+                  <strong className="text-white">
+                    First {targetPoints >= 201 ? 24 : 20} pts • Middle{" "}
+                    {targetPoints >= 201 ? 48 : 40} pts
+                  </strong>
                 </div>
               </div>
 

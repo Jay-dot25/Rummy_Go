@@ -93,7 +93,7 @@ export const RoomInviteToast: React.FC = () => {
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-[0.18em] text-[#f6e09e]">
                     <Sparkles className="h-3 w-3" />
-                    Direct Table Invite
+                    RummyGo Table Invite
                   </span>
                   <span className="text-[10px] font-mono text-slate-400">
                     {secondsLeft}s
@@ -106,9 +106,9 @@ export const RoomInviteToast: React.FC = () => {
                   </span>{" "}
                   invited you to a{" "}
                   <span className="font-bold text-emerald-300">
-                    Pool {poolTarget}
+                    RummyGo Pool {poolTarget}
                   </span>{" "}
-                  Rummy table!
+                  table!
                 </p>
 
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-emerald-100/80">

@@ -2,7 +2,9 @@
 
 import confetti from "canvas-confetti";
 import {
+  AlertTriangle,
   Award,
+  BookOpen,
   Camera,
   CameraOff,
   CheckCircle2,
@@ -736,11 +738,11 @@ const TableStage: React.FC<TableStageProps> = ({
 
                 {/* Faint Luxury Serif Watermark */}
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center opacity-[0.07] select-none">
-                  <span className="font-serif-luxury text-3xl sm:text-5xl lg:text-6xl mobile-landscape:text-2xl font-bold tracking-[0.26em] text-[#f6e09e]">
-                    ROYAL 13
+                  <span className="font-serif-luxury text-3xl sm:text-5xl lg:text-6xl mobile-landscape:text-2xl font-bold tracking-[0.22em] text-[#f6e09e]">
+                    RummyGo
                   </span>
-                  <span className="text-[9px] sm:text-xs tracking-[0.38em] uppercase text-[#f6e09e] mt-1">
-                    Indian Points Rummy
+                  <span className="text-[9px] sm:text-xs tracking-[0.34em] uppercase text-[#f6e09e] mt-1">
+                    Pool {gameState?.targetPoints ?? 101} Rummy
                   </span>
                 </div>
 
@@ -1168,6 +1170,8 @@ export const Table: React.FC<TableProps> = ({
   const [copiedCode, setCopiedCode] = useState(false);
   const [showScoreboard, setShowScoreboard] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showRulesModal, setShowRulesModal] = useState(false);
+  const [showDropConfirm, setShowDropConfirm] = useState(false);
   const [showChatDrawer, setShowChatDrawer] = useState(false);
   const [chatDraft, setChatDraft] = useState("");
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -1417,6 +1421,13 @@ export const Table: React.FC<TableProps> = ({
 
   const roundNumber = gameState?.roundNumber ?? 1;
   const targetPoints = gameState?.targetPoints ?? 101;
+  const isPool201 = targetPoints >= 201;
+  const firstDropPenalty = isPool201 ? 24 : 20;
+  const middleDropPenalty = isPool201 ? 48 : 40;
+  const isPlayerFirstDrop = currentPlayerInfo ? !currentPlayerInfo.hasDrawn : true;
+  const activeDropPenalty = isPlayerFirstDrop
+    ? firstDropPenalty
+    : middleDropPenalty;
   const activeSurvivorsCount = useMemo(() => {
     if (!gameState) return 0;
     return gameState.players.filter(
@@ -1516,7 +1527,7 @@ export const Table: React.FC<TableProps> = ({
 
     if (typeof document !== "undefined") {
       if (turnId === currentUserId) {
-        document.title = "🔔 YOUR TURN! — Royal 13 Rummy";
+        document.title = "🔔 YOUR TURN! — RummyGo";
       } else if (originalTitleRef.current !== null) {
         document.title = originalTitleRef.current;
       }
@@ -1606,7 +1617,7 @@ export const Table: React.FC<TableProps> = ({
       onDrawWithSound={handleDrawWithSound}
       onDiscardWithSound={handleDiscardWithSound}
       onSubmitMelds={onSubmitMelds}
-      onDrop={onDrop}
+      onDrop={() => setShowDropConfirm(true)}
       onSort={onSort}
       onSendReaction={onSendReaction}
       onOpenChat={() => setShowChatDrawer(true)}
@@ -1685,9 +1696,9 @@ export const Table: React.FC<TableProps> = ({
         </div>
       )}
 
-      {/* BAND 1: SINGLE-ROW ROYAL 13 GLASSMORPHIC TOP HUD BAR */}
+      {/* BAND 1: SINGLE-ROW RUMMYGO GLASSMORPHIC TOP HUD BAR */}
       <header className="shrink-0 h-11 sm:h-12 mobile-landscape:h-9 w-full flex items-center justify-between gap-2 px-2.5 sm:px-4 mobile-landscape:px-2 glass-panel border-x-0 border-t-0 border-b border-white/10 z-30">
-        {/* Left: Royal 13 Gold Star Emblem + Room Code + Live Video Pill */}
+        {/* Left: RummyGo Gold Star Emblem + Room Code + Live Video Pill */}
         <div className="flex items-center gap-2 min-w-0">
           <div className="flex items-center gap-1.5 shrink-0">
             <div className="w-7 h-7 sm:w-8 sm:h-8 mobile-landscape:w-6 mobile-landscape:h-6 rounded-xl bg-gradient-to-br from-[#f6e09e] via-[#d4af37] to-[#8c6b1c] flex items-center justify-center shadow-md shadow-amber-500/20">
@@ -1695,10 +1706,10 @@ export const Table: React.FC<TableProps> = ({
             </div>
             <div className="hidden sm:flex flex-col leading-none">
               <span className="font-serif-luxury text-sm font-bold tracking-wide text-[#f6e09e]">
-                Royal 13
+                RummyGo
               </span>
-              <span className="text-[9px] uppercase tracking-[0.2em] text-slate-400">
-                Points Rummy
+              <span className="text-[9px] uppercase tracking-[0.18em] text-slate-400">
+                Pool {targetPoints} Rummy
               </span>
             </div>
           </div>
@@ -1812,6 +1823,15 @@ export const Table: React.FC<TableProps> = ({
             <span className="hidden lg:inline mobile-landscape:hidden">
               {isCompactVideo ? "Compact Video" : "Standard Video"}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowRulesModal(true)}
+            className="p-1.5 mobile-landscape:p-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-white/10 text-amber-200 transition"
+            title="RummyGo Rules & Drop Penalties"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
           </button>
 
           <button
@@ -2059,7 +2079,7 @@ export const Table: React.FC<TableProps> = ({
               <div className="flex items-center gap-2">
                 <Settings className="w-4 h-4 text-[#f6e09e]" />
                 <h3 className="text-base font-bold text-white">
-                  Royal 13 Settings
+                  RummyGo Settings
                 </h3>
               </div>
               <button
@@ -2162,6 +2182,184 @@ export const Table: React.FC<TableProps> = ({
                     {isCompactVideo ? "Compact Video" : "Standard Video"}
                   </span>
                 </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* DROP CONFIRMATION MODAL (Pool 101: 20/40 pts | Pool 201: 24/48 pts) */}
+      {showDropConfirm && gameState && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowDropConfirm(false)}
+        >
+          <div
+            className="glass-panel w-full max-w-sm rounded-3xl border border-red-400/45 overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-red-400" />
+                <h3 className="text-base font-bold text-white">
+                  Confirm Round Drop
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDropConfirm(false)}
+                className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Are you sure you want to drop out of Round {roundNumber}? You
+                will sit out until the next round begins.
+              </p>
+
+              <div className="rounded-2xl bg-red-950/40 border border-red-400/35 p-3.5 text-center space-y-1">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-red-300">
+                  {isPlayerFirstDrop
+                    ? "Initial (First) Drop"
+                    : "Middle Drop"}{" "}
+                  • Pool {targetPoints} Rummy
+                </div>
+                <div className="text-2xl font-black font-mono text-red-200">
+                  +{activeDropPenalty} pts
+                </div>
+                <div className="text-[10px] text-slate-400">
+                  Pool {targetPoints} Penalties: First Drop {firstDropPenalty} pts • Middle Drop{" "}
+                  {middleDropPenalty} pts
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowDropConfirm(false)}
+                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-white/10 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDropConfirm(false);
+                    onDrop();
+                  }}
+                  className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black shadow-lg shadow-red-600/30 transition"
+                >
+                  Confirm Drop (+{activeDropPenalty} pts)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* IN-GAME RUMMYGO RULES & DROP PENALTIES MODAL */}
+      {showRulesModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowRulesModal(false)}
+        >
+          <div
+            className="glass-panel w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl border border-amber-400/45 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
+              <div className="flex items-center gap-2">
+                <BookOpen className="w-4 h-4 text-[#f6e09e]" />
+                <h3 className="text-base font-bold text-white">
+                  RummyGo — Pool {targetPoints} Rules
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRulesModal(false)}
+                className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs text-slate-300">
+              <div className="rounded-2xl bg-slate-900/80 border border-white/10 p-3.5 space-y-1.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#f6e09e]">
+                  Valid 13-Card Declaration
+                </div>
+                <ul className="list-disc pl-4 space-y-1 text-[11px]">
+                  <li>
+                    <strong className="text-emerald-300">1st Life (Pure Sequence):</strong>{" "}
+                    3+ consecutive cards of the same suit with no jokers.
+                  </li>
+                  <li>
+                    <strong className="text-amber-300">2nd Life (Second Sequence):</strong>{" "}
+                    Another Pure or Impure Sequence (jokers allowed).
+                  </li>
+                  <li>
+                    Remaining cards must form valid Sequences or Sets (same rank, different suits).
+                  </li>
+                </ul>
+              </div>
+
+              <div className="rounded-2xl bg-slate-900/80 border border-white/10 p-3.5 space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#f6e09e]">
+                  Drop Penalties &amp; Scoring
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div
+                    className={`rounded-xl p-2.5 border ${
+                      !isPool201
+                        ? "bg-amber-500/15 border-amber-400/55"
+                        : "bg-slate-950/70 border-white/10"
+                    }`}
+                  >
+                    <div className="font-bold text-white text-[11px] mb-1">
+                      101 Pool
+                    </div>
+                    <div className="text-[11px] text-slate-300">
+                      First Drop: <strong className="text-amber-300">20 pts</strong>
+                    </div>
+                    <div className="text-[11px] text-slate-300">
+                      Middle Drop: <strong className="text-red-300">40 pts</strong>
+                    </div>
+                  </div>
+                  <div
+                    className={`rounded-xl p-2.5 border ${
+                      isPool201
+                        ? "bg-amber-500/15 border-amber-400/55"
+                        : "bg-slate-950/70 border-white/10"
+                    }`}
+                  >
+                    <div className="font-bold text-white text-[11px] mb-1">
+                      201 Pool
+                    </div>
+                    <div className="text-[11px] text-slate-300">
+                      First Drop: <strong className="text-amber-300">24 pts</strong>
+                    </div>
+                    <div className="text-[11px] text-slate-300">
+                      Middle Drop: <strong className="text-red-300">48 pts</strong>
+                    </div>
+                  </div>
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  Max deadwood / Wrong Declaration: <strong className="text-red-300">80 pts</strong>. Players reaching{" "}
+                  <strong className="text-white">{targetPoints}+ pts</strong> are eliminated.
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-emerald-950/35 border border-emerald-400/30 p-3.5 space-y-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                  First-Turn Open Joker Rule
+                </div>
+                <p className="text-[11px] leading-relaxed">
+                  If the initial open card dealt at the start of a round is a Printed or Wildcard Joker, the{" "}
+                  <strong className="text-white">first player</strong> may pick it up on Turn 1. Any Joker discarded later in the round cannot be picked from the Open Pile.
+                </p>
               </div>
             </div>
           </div>

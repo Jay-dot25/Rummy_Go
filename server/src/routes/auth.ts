@@ -17,7 +17,7 @@ export interface AuthenticatedRequest extends Request {
 }
 
 export function generateToken(payload: AuthTokenPayload): string {
-  return jwt.sign(payload, config.jwtSecret, { expiresIn: "7d" });
+  return jwt.sign(payload, config.jwtSecret, { expiresIn: "30d" });
 }
 
 // User Registration

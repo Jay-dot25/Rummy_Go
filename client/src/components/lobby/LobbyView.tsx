@@ -7,6 +7,7 @@ import {
   ChevronUp,
   Clock,
   Copy,
+  Loader2,
   Lock,
   LogOut,
   Mic,
@@ -55,6 +56,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 }) => {
   const user = useAuthStore((s) => s.user);
   const lobbyPlayers = useGameStore((s) => s.lobbyPlayers);
+  const isLobbySynced = useGameStore((s) => s.isLobbySynced);
   const socketError = useGameStore((s) => s.error);
   const { isConnected: isVideoConnected, getPlayerMedia } = useLiveKitMedia();
   const { isCameraOff, isMicMuted, toggleCamera, toggleMic } = useVideoStore();
@@ -227,11 +229,11 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
   // Part 2 Item 8: One-tap native Share Invite with clipboard fallback
   const handleOneTapShare = async () => {
-    const shareText = `Join my Royal 13 Rummy table (Pool ${poolTarget}) with live video! Room Code: ${roomCode}`;
+    const shareText = `Join my RummyGo table (Pool ${poolTarget} Rummy) with live video! Room Code: ${roomCode}`;
     try {
       if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
         await navigator.share({
-          title: `Royal 13 Rummy — Room ${roomCode}`,
+          title: `RummyGo — Room ${roomCode}`,
           text: shareText,
           url: inviteUrl,
         });
@@ -296,11 +298,14 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             )}
           </div>
           <h1 className="text-xl sm:text-2xl font-black text-white tracking-wide">
-            {roomData?.roomName || `${roomCode} Rummy Table`}
+            {roomData?.roomName || `RummyGo Table ${roomCode}`}
           </h1>
           <p className="text-xs text-zinc-400 mt-0.5">
-            13-Card Indian Rummy • Pool {poolTarget} (Eliminated at {poolTarget}+ pts) •{" "}
-            {roomData?.turnTimeLimitSeconds ?? 30}s Turn • 2-{roomData?.maxPlayers || 6} Players
+            RummyGo • Pool {poolTarget} Rummy (Eliminated at {poolTarget}+ pts) •{" "}
+            {roomData?.turnTimeLimitSeconds ?? 30}s Turn •{" "}
+            {(roomData?.maxPlayers || 6) <= 2
+              ? "2 Players"
+              : `2–${roomData?.maxPlayers || 6} Players`}
           </p>
         </div>
 
@@ -566,13 +571,29 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
       {/* Virtual Lobby Table with Persistent LiveKit Video Tiles */}
       <div className="w-full relative min-h-[380px] rounded-3xl bg-felt-pattern border-4 border-amber-600/40 shadow-2xl p-4 sm:p-6 flex flex-col items-center justify-between">
-        <div className="w-full flex items-center justify-between gap-3 mb-4 flex-wrap">
-          <span className="text-xs font-bold text-emerald-200/90 uppercase tracking-widest flex items-center gap-1.5">
-            <Users className="w-4 h-4 text-amber-400" />
-            <span>
-              Seated ({lobbyPlayers.length} / {roomData?.maxPlayers || 6})
-            </span>
-          </span>
+        {!isLobbySynced && lobbyPlayers.length === 0 && !displayedError ? (
+          <div className="flex-1 flex flex-col items-center justify-center gap-3 py-16 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-950/80 border border-amber-400/45 flex items-center justify-center shadow-lg">
+              <Loader2 className="w-6 h-6 text-amber-300 animate-spin" />
+            </div>
+            <div>
+              <div className="text-sm font-black text-white tracking-wide">
+                Seating you at RummyGo Table #{roomCode}...
+              </div>
+              <p className="text-xs text-emerald-200/75 mt-1">
+                Syncing room seats and live video connection
+              </p>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="w-full flex items-center justify-between gap-3 mb-4 flex-wrap">
+              <span className="text-xs font-bold text-emerald-200/90 uppercase tracking-widest flex items-center gap-1.5">
+                <Users className="w-4 h-4 text-amber-400" />
+                <span>
+                  Seated ({lobbyPlayers.length} / {roomData?.maxPlayers || 6})
+                </span>
+              </span>
 
           {/* Persistent Waiting-Room Mic & Camera Controls */}
           <div className="flex items-center gap-2">
@@ -803,6 +824,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             </button>
           )}
         </div>
+          </>
+        )}
       </div>
     </div>
   );

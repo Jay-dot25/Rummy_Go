@@ -44,6 +44,7 @@ export interface PlayerPublicInfo {
   isReady: boolean;
   connectionStatus: "CONNECTED" | "DISCONNECTED";
   hasDropped: boolean;
+  hasDrawn?: boolean;
   isEliminated?: boolean;
   offlineTurnsMissed?: number;
   canPlayCurrentRound?: boolean;
@@ -103,6 +104,8 @@ export interface PublicGameState {
   wildJoker: Card | null;
   wildRank?: Rank;
   topDiscardCard: Card | null;
+  isInitialOpenCard?: boolean;
+  turnCount?: number;
   recentDiscards?: Card[];
   closedDeckCount: number;
   discardPileCount: number;

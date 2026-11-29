@@ -181,11 +181,12 @@ export default function RoomPage() {
 
   const combinedError = roomError || socketError;
 
-  // If loading authentication
-  if (isLoading) {
+  // If loading authentication or initial room metadata for an authenticated user
+  if (isLoading || (isAuthenticated && roomLoading && !roomData && !isRoomNotFound)) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-zinc-950 text-amber-400 font-bold">
-        Loading Rummy Room...
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-zinc-950 text-amber-400 font-bold">
+        <div className="w-8 h-8 rounded-full border-2 border-amber-400/30 border-t-amber-400 animate-spin" />
+        <span className="text-sm tracking-wide">Loading RummyGo Room...</span>
       </div>
     );
   }
@@ -197,7 +198,7 @@ export default function RoomPage() {
         <div className="w-full max-w-md rounded-3xl bg-zinc-900/90 border border-amber-500/30 p-6 sm:p-8 shadow-2xl">
           <div className="flex flex-col items-center text-center mb-6">
             <span className="text-3xl mb-1">♠♥♦♣</span>
-            <h2 className="text-2xl font-black text-white">Join Rummy Table</h2>
+            <h2 className="text-2xl font-black text-white">Join RummyGo Table</h2>
             <p className="text-xs text-amber-400 font-mono mt-1 font-bold">
               Room Code: {roomCode}
             </p>

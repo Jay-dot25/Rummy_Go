@@ -342,6 +342,117 @@ test("FIX 6: drawCard from OPEN / DISCARD rejects Printed Joker and Wildcard Jok
 });
 
 // =========================================================================
+// 5b. FIRST-TURN OPEN JOKER RULE (INITIAL DEALT JOKER ALLOWED ON TURN 0, LATER DISCARDS LOCKED)
+// =========================================================================
+test("FIRST-TURN OPEN JOKER: First player CAN draw an initial dealt Printed or Wildcard Joker on Turn 0, but CANNOT draw any Joker discarded later", () => {
+  // Case A: Initial dealt open card is a Printed Joker -> Turn 0 first player CAN pick it up
+  const gameA = new Game("first-open-pj", "room-jk-a", "JKR002", { targetPoints: 101 });
+  try {
+    gameA.addPlayer("p1", "Alice", "", 1);
+    gameA.addPlayer("p2", "Bob", "", 2);
+    gameA.startRound();
+
+    // Simulate round start where initial dealt open card is a Printed Joker
+    const initialPrintedJoker = {
+      id: "INITIAL_PRINTED_JOKER",
+      suit: "JOKER",
+      rank: "PRINTED_JOKER",
+      isWildJoker: true,
+      isPrintedJoker: true,
+    };
+    gameA["discardPile"] = [initialPrintedJoker];
+
+    const preState = gameA.getPublicState();
+    assert.strictEqual(preState.isInitialOpenCard, true, "Initial dealt open card flag must be true on turn 0");
+    assert.strictEqual(preState.turnCount, 0, "turnCount must start at 0");
+
+    // First player picks up the initial dealt Printed Joker -> ALLOWED!
+    const drawRes = gameA.drawCard("p1", "OPEN");
+    assert.strictEqual(drawRes.drawnCard.id, "INITIAL_PRINTED_JOKER");
+    assert.strictEqual(drawRes.publicState.isInitialOpenCard, false, "isInitialOpenCard becomes false once picked");
+
+    // Now Alice discards that Printed Joker back onto the Open Pile -> turnCount becomes 1, isInitialOpenCard stays false
+    const discRes = gameA.discardCard("p1", "INITIAL_PRINTED_JOKER");
+    assert.strictEqual(discRes.publicState.isInitialOpenCard, false);
+    assert.strictEqual(discRes.publicState.turnCount, 1);
+
+    // Bob (Player 2) tries to pick up the Printed Joker Alice just discarded -> MUST BE REJECTED!
+    assert.throws(
+      () => gameA.drawCard("p2", "DISCARD"),
+      /Cannot pick a Joker from the Open Pile/,
+      "Players must NOT be able to pick a Printed Joker discarded by another player"
+    );
+    assert.throws(
+      () => gameA.drawCard("p2", "OPEN"),
+      /Cannot pick a Joker from the Open Pile/
+    );
+  } finally {
+    gameA.stopTimer();
+  }
+
+  // Case B: Initial dealt open card is a Wildcard Joker -> Turn 0 first player CAN pick it up;
+  // discarding a Wildcard Joker later in the round remains locked!
+  const gameB = new Game("first-open-wj", "room-jk-b", "JKR003", { targetPoints: 201 });
+  try {
+    gameB.addPlayer("p1", "Alice", "", 1);
+    gameB.addPlayer("p2", "Bob", "", 2);
+    gameB.startRound();
+
+    const wildRank = gameB.getPublicState().wildRank;
+    const initialWildJoker = {
+      id: "INITIAL_WILD_JOKER",
+      suit: "DIAMONDS",
+      rank: wildRank,
+      isWildJoker: true,
+      isPrintedJoker: false,
+    };
+    gameB["discardPile"] = [initialWildJoker];
+
+    assert.strictEqual(gameB.getPublicState().isInitialOpenCard, true);
+    const drawRes = gameB.drawCard("p1", "DISCARD");
+    assert.strictEqual(drawRes.drawnCard.id, "INITIAL_WILD_JOKER");
+
+    // Alice discards that Wildcard Joker -> Bob CANNOT draw it from Open Pile!
+    gameB.discardCard("p1", "INITIAL_WILD_JOKER");
+    assert.throws(
+      () => gameB.drawCard("p2", "DISCARD"),
+      /Cannot pick a Joker from the Open Pile/,
+      "Players must NOT be able to pick a Wildcard Joker discarded later in the round"
+    );
+  } finally {
+    gameB.stopTimer();
+  }
+});
+
+// =========================================================================
+// 5c. AUTH 30-DAY PERSISTENT JWT EXPIRY
+// =========================================================================
+test("AUTH PERSISTENCE: generateToken issues a 30-day JWT for persistent login across restarts", () => {
+  const prevSecret = process.env.JWT_SECRET;
+  if (!process.env.JWT_SECRET) {
+    process.env.JWT_SECRET = "test_rummygo_jwt_secret_30d";
+  }
+  try {
+    const { generateToken } = require("../dist/routes/auth");
+    const token = generateToken({ userId: "u-persist", username: "ReturningAce", isGuest: true });
+    const decoded = jwt.decode(token);
+    assert.ok(decoded && typeof decoded === "object", "Decoded JWT payload must exist");
+    const ttlSeconds = decoded.exp - decoded.iat;
+    assert.strictEqual(
+      ttlSeconds,
+      30 * 24 * 60 * 60,
+      "JWT lifetime must be exactly 30 days (2592000 seconds)"
+    );
+  } finally {
+    if (prevSecret === undefined) {
+      delete process.env.JWT_SECRET;
+    } else {
+      process.env.JWT_SECRET = prevSecret;
+    }
+  }
+});
+
+// =========================================================================
 // 6 & 7. REAL SOCKET.IO ROOM MANAGER: BLOCK JOIN AFTER START, WAITING-ONLY KICK & RESTART_MATCH
 // =========================================================================
 test("FIX 5 & 7: Socket.IO RoomManager blocks non-member JOIN_ROOM after start, restricts KICK_PLAYER to WAITING, and supports host-only RESTART_MATCH", async (t) => {

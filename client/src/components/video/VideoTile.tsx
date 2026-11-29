@@ -274,7 +274,7 @@ export const VideoTile: React.FC<VideoTileProps> = ({
         </div>
 
         {/* BOTTOM GRADIENT BAR: Truncated Name + Gold Points Badge + ELIMINATED / OFFLINE / DROPPED Status Pills */}
-        <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/95 via-black/75 to-transparent px-2 pb-1.5 pt-4 mobile-landscape:px-1.5 mobile-landscape:pb-1 mobile-landscape:pt-2.5 z-10">
+        <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/95 via-black/75 to-transparent px-3 pb-2 pt-4 mobile-landscape:px-2.5 mobile-landscape:pb-1.5 mobile-landscape:pt-2.5 z-10">
           <div className="flex items-center justify-between gap-1.5 leading-none">
             <div className="flex items-center gap-1 min-w-0">
               <span className="truncate text-[10px] sm:text-xs mobile-landscape:text-[9px] font-bold text-white drop-shadow">

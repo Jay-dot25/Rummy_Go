@@ -42,7 +42,7 @@ function extractAvatarSeed(profileImage: string | undefined, fallback: string): 
 }
 
 export default function ProfilePage() {
-  const { user, isAuthenticated, initAuth, updateUser } = useAuthStore();
+  const { user, isAuthenticated, isLoading, initAuth, updateUser } = useAuthStore();
   const {
     friends,
     pendingRequests,
@@ -156,6 +156,14 @@ export default function ProfilePage() {
       );
     }
   };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-zinc-950 text-amber-400 font-bold">
+        Loading RummyGo Profile...
+      </div>
+    );
+  }
 
   if (!isAuthenticated || !user) {
     return (

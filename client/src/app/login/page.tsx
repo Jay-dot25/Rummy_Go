@@ -77,9 +77,9 @@ function LoginForm() {
           <span className="text-2xl text-red-500">♦</span>
           <span className="text-2xl">♣</span>
         </div>
-        <h1 className="text-2xl font-black text-white tracking-wide">INDIAN RUMMY LIVE</h1>
+        <h1 className="font-serif-luxury text-3xl font-black text-[#f6e09e] tracking-wide">RummyGo</h1>
         <p className="text-xs text-zinc-400 mt-1">
-          Real-time multiplayer with private cards & video calling
+          13-Card Pool Rummy with private cards &amp; live video calling
         </p>
       </div>
 
@@ -256,7 +256,7 @@ function LoginForm() {
 
       <div className="mt-6 text-center">
         <Link href="/rules" className="text-xs text-amber-400/80 hover:text-amber-300 underline">
-          Learn 13-Card Indian Rummy Rules & Scoring
+          Learn RummyGo 13-Card Pool Rules &amp; Scoring
         </Link>
       </div>
     </div>
