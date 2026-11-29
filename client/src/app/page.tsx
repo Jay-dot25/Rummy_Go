@@ -18,13 +18,9 @@ import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { FriendsDrawer } from "../components/friends/FriendsDrawer";
 import { api } from "../lib/api";
-import {
-  formatTableModeSubtitle,
-  GAME_MODE_OPTIONS,
-} from "../lib/gameModes";
 import { useAuthStore } from "../store/useAuthStore";
 import { useFriendsStore } from "../store/useFriendsStore";
-import { GameMode, MatchHistoryItem } from "../types";
+import { MatchHistoryItem } from "../types";
 
 export default function HomePage() {
   const router = useRouter();
@@ -34,14 +30,6 @@ export default function HomePage() {
   const fetchFriends = useFriendsStore((s) => s.fetchFriends);
 
   const [joinCode, setJoinCode] = useState("");
-  const [roomName, setRoomName] = useState("");
-  const [maxPlayers, setMaxPlayers] = useState(6);
-  const [gameMode, setGameMode] = useState<GameMode>("POOL_RUMMY");
-  const [targetPoints, setTargetPoints] = useState<101 | 201>(101);
-  const [turnTimeLimitSeconds, setTurnTimeLimitSeconds] = useState(30);
-  const [entryPoints, setEntryPoints] = useState(80);
-  const [roomPassword, setRoomPassword] = useState("");
-  const [showCreateModal, setShowCreateModal] = useState(false);
   const [showFriendsDrawer, setShowFriendsDrawer] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,35 +49,6 @@ export default function HomePage() {
 
   const onlineFriendsCount = friends.filter((f) => f.isOnline).length;
   const pendingRequestsCount = pendingRequests.length;
-
-  const handleCreateRoom = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setActionLoading(true);
-
-    try {
-      if (!isAuthenticated) {
-        const guestRes = await api.guestLogin({ displayName: "HostPlayer" });
-        useAuthStore.getState().setUserSession(guestRes.user, guestRes.token);
-      }
-
-      const res = await api.createRoom({
-        roomName: roomName || `${user?.username || "Player"}'s Room`,
-        maxPlayers,
-        gameMode,
-        targetPoints,
-        entryPoints,
-        turnTimeLimitSeconds,
-        password: roomPassword.trim() || undefined,
-      });
-
-      router.push(`/room/${res.room.roomCode}`);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to create room");
-    } finally {
-      setActionLoading(false);
-    }
-  };
 
   const handleJoinByCode = (e: React.FormEvent) => {
     e.preventDefault();
@@ -247,13 +206,13 @@ export default function HomePage() {
             </p>
 
             <div className="flex flex-wrap items-center gap-3">
-              <button
-                onClick={() => setShowCreateModal(true)}
+              <Link
+                href="/create"
                 className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-300 text-zinc-950 font-extrabold text-xs uppercase tracking-wider transition shadow-xl shadow-amber-500/30 flex items-center gap-2"
               >
                 <Plus className="w-4 h-4" />
                 <span>Create Private Table</span>
-              </button>
+              </Link>
 
               <button
                 onClick={handleQuickPlay}
@@ -393,226 +352,6 @@ export default function HomePage() {
           </div>
         )}
       </main>
-
-      {/* Create Room Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 overflow-y-auto">
-          <div className="w-full max-w-md rounded-2xl bg-zinc-900 border border-amber-500/40 p-6 shadow-2xl my-auto">
-            <h2 className="text-lg font-black text-white mb-1">Create Private Rummy Room</h2>
-            <p className="text-xs text-zinc-400 mb-4">
-              Configure your table. An invitation code and share link will be generated.
-            </p>
-
-            <form onSubmit={handleCreateRoom} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
-                  Room Name
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Friends Casino Night"
-                  value={roomName}
-                  onChange={(e) => setRoomName(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
-                  Maximum Players
-                </label>
-                <div className="grid grid-cols-5 gap-2">
-                  {[2, 3, 4, 5, 6].map((num) => (
-                    <button
-                      key={num}
-                      type="button"
-                      onClick={() => setMaxPlayers(num)}
-                      className={`py-2 rounded-xl text-xs font-bold border transition ${
-                        maxPlayers === num
-                          ? "bg-amber-500 text-zinc-950 border-amber-400 shadow"
-                          : "bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-white"
-                      }`}
-                    >
-                      {num}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
-                  Game Mode
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {GAME_MODE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setGameMode(opt.id)}
-                      className={`py-2 px-2.5 rounded-xl border transition text-left ${
-                        gameMode === opt.id
-                          ? "bg-amber-500 text-zinc-950 border-amber-400 shadow"
-                          : "bg-zinc-950 text-zinc-300 border-zinc-800 hover:text-white hover:border-zinc-700"
-                      }`}
-                    >
-                      <div className="text-[11px] font-black leading-tight">
-                        {opt.label}
-                      </div>
-                      <div
-                        className={`text-[9.5px] font-medium mt-0.5 leading-snug ${
-                          gameMode === opt.id
-                            ? "text-zinc-900/85"
-                            : "text-zinc-500"
-                        }`}
-                      >
-                        {opt.subtitle}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
-                  Pool Target Points
-                </label>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {([101, 201] as const).map((pts) => (
-                    <button
-                      key={pts}
-                      type="button"
-                      onClick={() => setTargetPoints(pts)}
-                      className={`py-2.5 px-3 rounded-xl border transition text-left ${
-                        targetPoints === pts
-                          ? "bg-amber-500 text-zinc-950 border-amber-400 shadow"
-                          : "bg-zinc-950 text-zinc-300 border-zinc-800 hover:text-white hover:border-zinc-700"
-                      }`}
-                    >
-                      <div className="text-xs font-black">{pts} Points Pool</div>
-                      <div
-                        className={`text-[10px] font-medium ${
-                          targetPoints === pts ? "text-zinc-900/80" : "text-zinc-500"
-                        }`}
-                      >
-                        Eliminated at {pts}+ pts
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
-                    Turn Timer
-                  </label>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {[20, 30, 45, 60].map((sec) => (
-                      <button
-                        key={sec}
-                        type="button"
-                        onClick={() => setTurnTimeLimitSeconds(sec)}
-                        className={`py-1.5 rounded-xl text-xs font-bold border transition ${
-                          turnTimeLimitSeconds === sec
-                            ? "bg-amber-500 text-zinc-950 border-amber-400 shadow"
-                            : "bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-white"
-                        }`}
-                      >
-                        {sec}s
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
-                    Entry Points
-                  </label>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {[80, 100, 160, 200].map((pts) => (
-                      <button
-                        key={pts}
-                        type="button"
-                        onClick={() => setEntryPoints(pts)}
-                        className={`py-1.5 rounded-xl text-xs font-bold border transition ${
-                          entryPoints === pts
-                            ? "bg-amber-500 text-zinc-950 border-amber-400 shadow"
-                            : "bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-white"
-                        }`}
-                      >
-                        {pts} pts
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
-                  Room Password (Optional)
-                </label>
-                <input
-                  type="password"
-                  placeholder="Leave blank for open invite link"
-                  value={roomPassword}
-                  onChange={(e) => setRoomPassword(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-amber-400"
-                />
-              </div>
-
-              <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] text-zinc-400 space-y-1">
-                <div className="flex justify-between">
-                  <span>Game Type:</span>
-                  <strong className="text-white">
-                    {formatTableModeSubtitle(gameMode, targetPoints)}
-                  </strong>
-                </div>
-                <div className="flex justify-between">
-                  <span>Turn Time Limit:</span>
-                  <strong className="text-amber-300">{turnTimeLimitSeconds} Seconds</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span>Entry Points / Stake:</span>
-                  <strong className="text-amber-300">{entryPoints} Points</strong>
-                </div>
-                {gameMode === "LEAST_COUNT" ? (
-                  <div className="flex justify-between">
-                    <span>Rules:</span>
-                    <strong className="text-emerald-300">
-                      7 Cards • Same-Rank Discard • Show (+50 False)
-                    </strong>
-                  </div>
-                ) : (
-                  <div className="flex justify-between">
-                    <span>Drops:</span>
-                    <strong className="text-white">
-                      First {targetPoints >= 201 ? 24 : 20} pts • Middle{" "}
-                      {targetPoints >= 201 ? 48 : 40} pts
-                    </strong>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-semibold hover:bg-zinc-700 transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={actionLoading}
-                  className="px-6 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black uppercase tracking-wider transition shadow-lg shadow-amber-500/20"
-                >
-                  {actionLoading ? "Creating..." : "Create & Play"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

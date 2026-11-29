@@ -14,14 +14,20 @@ import React, { useMemo } from "react";
 import { Card } from "@/components/game/Card";
 import {
   parseDragDataTransfer,
+  RUMMY_DRAG_MIME,
+  serializeDragItem,
   TableDragItem,
   TableDropZone,
 } from "@/components/game/dragTypes";
 import { MeldGroupView } from "@/components/game/MeldGroup";
 import { ClientEvaluator } from "@/lib/clientEvaluator";
-import { calculateLeastCountHandScore } from "@/lib/gameModes";
+import {
+  calculateLeastCountHandScore,
+  getLeastCountCardPoints,
+} from "@/lib/gameModes";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
+import { Card as CardType } from "@/types";
 
 interface CardHandProps {
   activeDrag: TableDragItem | null;
@@ -41,6 +47,16 @@ interface CardHandProps {
   onHoverZone: (zone: TableDropZone | null) => void;
   onDropOnZone: (item: TableDragItem, zone: TableDropZone) => void;
   onTouchDragStart: (e: React.TouchEvent, item: TableDragItem) => void;
+}
+
+interface LeastCountRankCluster {
+  rank: string;
+  label: string;
+  cards: CardType[];
+  isPrintedJokerCluster: boolean;
+  isWildCluster: boolean;
+  pointsEach: number;
+  matchesOpen: boolean;
 }
 
 export const CardHand: React.FC<CardHandProps> = ({
@@ -70,6 +86,7 @@ export const CardHand: React.FC<CardHandProps> = ({
     selectedCardIds,
     jokerUnlockPending,
     toggleCardSelection,
+    selectCardIds,
     clearSelection,
     groupSelectedCards,
     ungroupMeld,
@@ -90,16 +107,71 @@ export const CardHand: React.FC<CardHandProps> = ({
   const myPlayer = gameState?.players.find((p) => p.id === user?.id);
   const hasUnlockedJoker = !isClosedJoker || !gameState?.wildJokerHidden;
 
-  // Least Count live score + multi-select same-rank validation
+  // Live hand cards
   const flatHandCards = useMemo(() => {
     if (isLeastCount) return privateHand;
     return handGroups.flat();
   }, [isLeastCount, privateHand, handGroups]);
 
+  // Closed Joker 13-card unlock condition (cannot unlock while holding 14 cards)
+  const totalHandCardCount = flatHandCards.length;
+  const isHoldingFourteenCards = totalHandCardCount !== 13;
+
+  // Least Count: live score + auto-grouped rank clusters + same-rank multi-select validation
   const leastCountScore = useMemo(() => {
     if (!isLeastCount) return 0;
     return calculateLeastCountHandScore(flatHandCards, gameState?.wildRank);
   }, [isLeastCount, flatHandCards, gameState?.wildRank]);
+
+  const isLeastCountShowEligible = leastCountScore <= 5;
+  const canCallLeastCountShow = isDiscardPhase && isLeastCountShowEligible;
+
+  const leastCountClusters = useMemo<LeastCountRankCluster[]>(() => {
+    if (!isLeastCount || flatHandCards.length === 0) return [];
+    const order: string[] = [];
+    const byRank = new Map<string, CardType[]>();
+    for (const card of flatHandCards) {
+      const key = card.rank;
+      if (!byRank.has(key)) {
+        order.push(key);
+        byRank.set(key, []);
+      }
+      byRank.get(key)!.push(card);
+    }
+
+    const topOpenRank = gameState?.topDiscardCard?.rank;
+    return order.map((rank) => {
+      const cards = byRank.get(rank)!;
+      const sample = cards[0];
+      const isPrintedJokerCluster =
+        sample.isPrintedJoker || rank === "PRINTED_JOKER";
+      const isWildCluster =
+        !isPrintedJokerCluster &&
+        Boolean(
+          sample.isWildJoker ||
+            (gameState?.wildRank && rank === gameState.wildRank)
+        );
+      const label = isPrintedJokerCluster
+        ? "★ JKR"
+        : isWildCluster
+        ? `${rank} ★`
+        : rank;
+      return {
+        rank,
+        label,
+        cards,
+        isPrintedJokerCluster,
+        isWildCluster,
+        pointsEach: getLeastCountCardPoints(sample, gameState?.wildRank),
+        matchesOpen: Boolean(topOpenRank && topOpenRank === rank),
+      };
+    });
+  }, [
+    isLeastCount,
+    flatHandCards,
+    gameState?.topDiscardCard?.rank,
+    gameState?.wildRank,
+  ]);
 
   const selectedLeastCountCards = useMemo(() => {
     if (!isLeastCount || selectedCardIds.length === 0) return [];
@@ -187,6 +259,7 @@ export const CardHand: React.FC<CardHandProps> = ({
       !isClosedJoker ||
       hasUnlockedJoker ||
       jokerUnlockPending ||
+      isHoldingFourteenCards ||
       selectedCardIds.length < 3 ||
       !onRequestJokerUnlock
     ) {
@@ -210,9 +283,55 @@ export const CardHand: React.FC<CardHandProps> = ({
     toggleCardSelection(cardId);
   };
 
+  const handleSelectLeastCountCluster = (clusterCards: CardType[]) => {
+    if (shouldSuppressClick()) return;
+    const ids = clusterCards.map((c) => c.id);
+    const allAlreadySelected =
+      ids.length === selectedCardIds.length &&
+      ids.every((id) => selectedCardIds.includes(id));
+    if (allAlreadySelected) {
+      clearSelection();
+    } else {
+      selectCardIds(ids);
+    }
+  };
+
+  // Build drag item for a Least Count card (if card is part of a valid same-rank multi-selection, drag all selected cards!)
+  const buildLeastCountDragItem = (card: CardType): TableDragItem => {
+    if (
+      selectedCardIds.length > 1 &&
+      leastCountSelectionValid &&
+      selectedCardIds.includes(card.id)
+    ) {
+      return {
+        kind: "HAND_CARD",
+        cardId: card.id,
+        cardIds: [...selectedCardIds],
+        card,
+      };
+    }
+    return {
+      kind: "HAND_CARD",
+      cardId: card.id,
+      cardIds: [card.id],
+      card,
+    };
+  };
+
   const isDrawDrag =
     activeDrag?.kind === "DRAW_CLOSED" || activeDrag?.kind === "DRAW_OPEN";
   const isHandDrag = activeDrag?.kind === "HAND_CARD";
+  const draggingCardId =
+    activeDrag?.kind === "HAND_CARD" ? activeDrag.cardId : null;
+  const draggingCardIdsSet = useMemo(() => {
+    if (activeDrag?.kind !== "HAND_CARD") return new Set<string>();
+    return new Set(
+      activeDrag.cardIds && activeDrag.cardIds.length > 0
+        ? activeDrag.cardIds
+        : [activeDrag.cardId]
+    );
+  }, [activeDrag]);
+
   const newGroupTargetIndex = handGroups.length;
   const isNewGroupTargeted =
     activeDrag !== null &&
@@ -222,7 +341,9 @@ export const CardHand: React.FC<CardHandProps> = ({
     isDrawDrag &&
     (hoveredZone?.zone === "hand-tray" ||
       hoveredZone?.zone === "meld-group" ||
-      hoveredZone?.zone === "new-group");
+      hoveredZone?.zone === "new-group" ||
+      hoveredZone?.zone === "lc-card" ||
+      hoveredZone?.zone === "lc-cluster");
 
   const handleTrayDragOver = (e: React.DragEvent) => {
     if (!isDrawDrag) return;
@@ -268,7 +389,7 @@ export const CardHand: React.FC<CardHandProps> = ({
                 ? "Select cards of the exact same rank only"
                 : leastCountMatchesOpenRank
                 ? "Matches top Open Card — discard without drawing!"
-                : "Discard selected card(s)"
+                : "Discard selected card(s) or drag directly to Open Pile"
             }
             className={`px-2.5 py-1 mobile-landscape:px-2 mobile-landscape:py-0.5 rounded-lg text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-bold transition whitespace-nowrap ${
               isDiscardPhase && leastCountSelectionValid
@@ -287,12 +408,20 @@ export const CardHand: React.FC<CardHandProps> = ({
 
           <button
             type="button"
-            onClick={() => isDiscardPhase && onCallShow?.()}
-            disabled={!isDiscardPhase}
-            title="Reveal all hands and compare lowest score"
+            onClick={() => canCallLeastCountShow && onCallShow?.()}
+            disabled={!canCallLeastCountShow}
+            title={
+              !isLeastCountShowEligible
+                ? "Score must be ≤ 5 pts to Show"
+                : !isDiscardPhase
+                ? "You can call Show on your turn before discarding"
+                : "Your score is ≤ 5 pts — reveal all hands and compare lowest score!"
+            }
             className={`flex items-center gap-1 px-3 py-1 mobile-landscape:px-2 mobile-landscape:py-0.5 rounded-lg text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-black uppercase tracking-wider transition whitespace-nowrap ${
-              isDiscardPhase
-                ? "bg-gradient-to-r from-[#f6e09e] to-[#d4af37] hover:brightness-110 text-slate-950 shadow-md shadow-amber-500/30"
+              canCallLeastCountShow
+                ? "bg-gradient-to-r from-emerald-300 via-[#f6e09e] to-[#d4af37] hover:brightness-110 text-slate-950 shadow-lg shadow-amber-400/40 ring-2 ring-emerald-300/70 animate-pulse"
+                : isLeastCountShowEligible
+                ? "bg-amber-500/20 text-amber-200/80 border border-amber-400/40 cursor-not-allowed"
                 : "bg-slate-800/50 text-slate-500 border border-white/5 cursor-not-allowed"
             }`}
           >
@@ -302,16 +431,29 @@ export const CardHand: React.FC<CardHandProps> = ({
 
           <div className="h-4 w-px bg-white/15 hidden sm:block mobile-landscape:block" />
 
-          {/* Live Least Count Hand Score */}
+          {/* Live Least Count Hand Score + ≤ 5 pts Show Eligibility Hint */}
           <div
-            className={`px-2.5 py-1 mobile-landscape:px-2 mobile-landscape:py-0.5 rounded-lg border text-[10px] sm:text-[11px] mobile-landscape:text-[9px] font-mono font-bold whitespace-nowrap ${
-              leastCountScore <= 10
-                ? "bg-emerald-500/20 border-emerald-400/60 text-emerald-200"
+            className={`flex items-center gap-1.5 px-2.5 py-1 mobile-landscape:px-2 mobile-landscape:py-0.5 rounded-lg border text-[10px] sm:text-[11px] mobile-landscape:text-[9px] font-mono font-bold whitespace-nowrap ${
+              isLeastCountShowEligible
+                ? "bg-emerald-500/20 border-emerald-400/70 text-emerald-200"
                 : "bg-slate-900/80 border-amber-400/35 text-amber-200"
             }`}
-            title="Live Least Count Score (Jokers=0, Ace=1, 2–10=Face, J/Q/K=10)"
+            title={
+              isLeastCountShowEligible
+                ? "Score is ≤ 5 pts — SHOW is unlocked on your turn!"
+                : "Score must be ≤ 5 pts to Show (Jokers=0, Ace=1, 2–10=Face, J/Q/K=10)"
+            }
           >
-            Score: {leastCountScore} pts
+            <span>Score: {leastCountScore} pts</span>
+            <span
+              className={`font-sans text-[9px] mobile-landscape:text-[8px] font-bold px-1.5 py-0.5 rounded-full leading-none ${
+                isLeastCountShowEligible
+                  ? "bg-emerald-400/25 text-emerald-200"
+                  : "bg-white/5 text-slate-400"
+              }`}
+            >
+              {isLeastCountShowEligible ? "Show Ready ✓" : "≤ 5 pts to Show"}
+            </span>
           </div>
 
           {isMustDrawPhase && (
@@ -397,7 +539,7 @@ export const CardHand: React.FC<CardHandProps> = ({
             <span>Drop</span>
           </button>
 
-          {/* Closed Joker Mode: Show Pure Life to Unlock Joker button / Unlocked status */}
+          {/* Closed Joker Mode: Show Pure Life to Unlock Joker button (ONLY enabled at 13 cards) */}
           {isClosedJoker && (
             <>
               <div className="h-4 w-px bg-white/15 hidden sm:block mobile-landscape:block" />
@@ -414,30 +556,46 @@ export const CardHand: React.FC<CardHandProps> = ({
                   </span>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  onClick={handleRequestJokerUnlockClick}
-                  disabled={
-                    !isPlaying ||
-                    Boolean(myPlayer?.hasDropped) ||
-                    selectedCardIds.length < 3
-                  }
-                  title={
-                    selectedCardIds.length < 3
-                      ? "Select 3+ cards forming a Pure Sequence to unlock the Closed Joker"
-                      : "Send selected Pure Sequence for verification to unlock Wildcard Joker"
-                  }
-                  className={`flex items-center gap-1 px-2.5 py-1 mobile-landscape:px-2 mobile-landscape:py-0.5 rounded-lg text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-extrabold transition whitespace-nowrap ${
-                    isPlaying &&
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={handleRequestJokerUnlockClick}
+                    disabled={
+                      !isPlaying ||
+                      Boolean(myPlayer?.hasDropped) ||
+                      isHoldingFourteenCards ||
+                      selectedCardIds.length < 3
+                    }
+                    title={
+                      isHoldingFourteenCards
+                        ? "Discard down to 13 cards first to unlock the Joker"
+                        : selectedCardIds.length < 3
+                        ? "Select 3+ cards forming a Pure Sequence to unlock the Closed Joker"
+                        : "Send selected Pure Sequence for verification to unlock Wildcard Joker"
+                    }
+                    className={`flex items-center gap-1 px-2.5 py-1 mobile-landscape:px-2 mobile-landscape:py-0.5 rounded-lg text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-extrabold transition whitespace-nowrap ${
+                      isPlaying &&
+                      !myPlayer?.hasDropped &&
+                      !isHoldingFourteenCards &&
+                      selectedCardIds.length >= 3
+                        ? "bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-slate-950 shadow-md shadow-amber-500/35 animate-pulse"
+                        : "bg-amber-500/10 text-amber-200/60 border border-amber-400/25 cursor-not-allowed"
+                    }`}
+                  >
+                    <KeyRound className="w-3 h-3 shrink-0" />
+                    <span>Show Pure Life to Unlock Joker</span>
+                  </button>
+                  {isPlaying &&
                     !myPlayer?.hasDropped &&
-                    selectedCardIds.length >= 3
-                      ? "bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-slate-950 shadow-md shadow-amber-500/35 animate-pulse"
-                      : "bg-amber-500/10 text-amber-200/70 border border-amber-400/30 cursor-not-allowed"
-                  }`}
-                >
-                  <KeyRound className="w-3 h-3 shrink-0" />
-                  <span>Show Pure Life to Unlock Joker</span>
-                </button>
+                    totalHandCardCount === 14 && (
+                      <span
+                        className="hidden sm:inline-block mobile-landscape:hidden px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/35 text-amber-200 text-[9px] font-bold whitespace-nowrap"
+                        title="Discard down to 13 cards first to unlock the Joker"
+                      >
+                        Discard to 13 cards first
+                      </span>
+                    )}
+                </div>
               )}
             </>
           )}
@@ -481,7 +639,7 @@ export const CardHand: React.FC<CardHandProps> = ({
         </div>
       )}
 
-      {/* Glassmorphic 13-Card Hand Tray (also accepts drag-to-draw drops from Closed Deck / Open Pile) */}
+      {/* Glassmorphic Hand Tray (also accepts drag-to-draw drops from Closed Deck / Open Pile) */}
       <div
         data-drop-zone="hand-tray"
         onDragOver={handleTrayDragOver}
@@ -497,40 +655,194 @@ export const CardHand: React.FC<CardHandProps> = ({
         {/* Drag-to-Draw Hint Banner */}
         {isDrawDrag && (
           <div className="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 z-30 px-2.5 py-0.5 rounded-full bg-emerald-500/95 text-slate-950 text-[10px] font-black uppercase tracking-wider shadow-lg whitespace-nowrap">
-            Drop Here or on a Group to Draw
+            {isLeastCount
+              ? "Drop Here to Draw"
+              : "Drop Here or on a Group to Draw"}
           </div>
         )}
 
         {isLeastCount ? (
-          flatHandCards.length === 0 ? (
+          leastCountClusters.length === 0 ? (
             <div className="h-20 sm:h-24 mobile-landscape:h-16 flex items-center justify-center text-xs text-slate-400">
               Waiting for 7-card Least Count deal...
             </div>
           ) : (
-            <div className="flex items-end justify-center gap-1.5 sm:gap-2.5 mobile-landscape:gap-1 w-max mx-auto px-2 py-1">
-              {flatHandCards.map((card) => {
-                const isSelected = selectedCardIds.includes(card.id);
-                const matchesOpen =
-                  Boolean(gameState?.topDiscardCard) &&
-                  card.rank === gameState?.topDiscardCard?.rank;
+            <div className="flex items-end justify-center gap-2 sm:gap-2.5 mobile-landscape:gap-1.5 w-max mx-auto px-1.5 py-0.5">
+              {leastCountClusters.map((cluster) => {
+                const clusterCardIds = cluster.cards.map((c) => c.id);
+                const isClusterAllSelected =
+                  clusterCardIds.length > 0 &&
+                  clusterCardIds.every((id) => selectedCardIds.includes(id));
+                const isClusterHovered =
+                  isHandDrag &&
+                  hoveredZone?.zone === "lc-cluster" &&
+                  hoveredZone.rank === cluster.rank;
+
                 return (
                   <div
-                    key={card.id}
-                    className={`relative flex flex-col items-center transition-transform ${
-                      isSelected ? "-translate-y-2.5" : ""
+                    key={cluster.rank}
+                    data-drop-zone="lc-cluster"
+                    data-lc-rank={cluster.rank}
+                    onDragOver={(e) => {
+                      if (!isHandDrag && !isDrawDrag) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      e.dataTransfer.dropEffect = isDrawDrag ? "copy" : "move";
+                      onHoverZone(
+                        isDrawDrag
+                          ? { zone: "hand-tray" }
+                          : { zone: "lc-cluster", rank: cluster.rank }
+                      );
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const item = parseDragDataTransfer(
+                        e.dataTransfer,
+                        activeDrag
+                      );
+                      if (item) {
+                        if (item.kind === "HAND_CARD") {
+                          onDropOnZone(item, {
+                            zone: "lc-cluster",
+                            rank: cluster.rank,
+                          });
+                        } else {
+                          onDropOnZone(item, { zone: "hand-tray" });
+                        }
+                      }
+                      onEndDrag();
+                    }}
+                    className={`flex flex-col items-center px-1.5 py-1 mobile-landscape:px-1 mobile-landscape:py-0.5 rounded-xl mobile-landscape:rounded-lg border transition-all shrink-0 ${
+                      isClusterHovered
+                        ? "bg-emerald-900/50 border-[#f6e09e] ring-2 ring-[#f6e09e]/60"
+                        : cluster.matchesOpen && isDiscardPhase
+                        ? "bg-emerald-950/55 border-emerald-400/55 shadow-[0_0_14px_rgba(52,211,153,0.2)]"
+                        : cluster.cards.length > 1
+                        ? "bg-slate-900/65 border-amber-400/30"
+                        : "bg-slate-950/45 border-white/10"
                     }`}
                   >
-                    {matchesOpen && isDiscardPhase && (
-                      <span className="mb-0.5 px-1.5 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/60 text-emerald-200 text-[8px] font-black uppercase tracking-wider leading-none">
-                        Match
-                      </span>
-                    )}
-                    <Card
-                      card={card}
-                      size="hand"
-                      isSelected={isSelected}
-                      onClick={() => handleCardClick(card.id)}
-                    />
+                    {/* Clickable Rank & Count Pill (click to select whole pair/triple for instant multi-discard) */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelectLeastCountCluster(cluster.cards)
+                      }
+                      title={
+                        cluster.cards.length > 1
+                          ? `Click to select all ${cluster.cards.length}× ${cluster.label} (${cluster.pointsEach} pts each) for multi-discard`
+                          : `${cluster.label} — ${cluster.pointsEach} pts (click to select)`
+                      }
+                      className={`mb-0.5 flex items-center gap-1 px-2 py-0.5 mobile-landscape:px-1.5 rounded-full border text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-extrabold leading-none transition whitespace-nowrap ${
+                        isClusterAllSelected
+                          ? "bg-gradient-to-r from-[#f6e09e] to-[#d4af37] text-slate-950 border-amber-200 shadow"
+                          : cluster.matchesOpen && isDiscardPhase
+                          ? "bg-emerald-500/25 border-emerald-300/75 text-emerald-200 hover:bg-emerald-500/35"
+                          : cluster.isPrintedJokerCluster ||
+                            cluster.isWildCluster
+                          ? "bg-amber-500/20 border-amber-400/55 text-amber-200 hover:bg-amber-500/30"
+                          : cluster.cards.length > 1
+                          ? "bg-sky-500/20 border-sky-400/50 text-sky-200 hover:bg-sky-500/30"
+                          : "bg-slate-800/80 border-white/15 text-slate-300 hover:text-white"
+                      }`}
+                    >
+                      <span>{cluster.label}</span>
+                      {cluster.cards.length > 1 && (
+                        <span className="opacity-90">
+                          ×{cluster.cards.length}
+                        </span>
+                      )}
+                      {cluster.matchesOpen && isDiscardPhase && (
+                        <span className="text-[8px] uppercase">Match ✓</span>
+                      )}
+                    </button>
+
+                    {/* Draggable Cards within the Rank Cluster */}
+                    <div className="flex items-end px-0.5 pt-2.5 pb-0.5 mobile-landscape:pt-2 mobile-landscape:pb-0">
+                      {cluster.cards.map((card, cardIdx) => {
+                        const isSelected = selectedCardIds.includes(card.id);
+                        const isBeingDragged = draggingCardIdsSet.has(card.id);
+                        const isCardDropTarget =
+                          draggingCardId !== null &&
+                          draggingCardId !== card.id &&
+                          hoveredZone?.zone === "lc-card" &&
+                          hoveredZone.cardId === card.id;
+
+                        return (
+                          <div
+                            key={card.id}
+                            draggable
+                            data-drop-zone="lc-card"
+                            data-lc-card-id={card.id}
+                            data-lc-rank={cluster.rank}
+                            onDragStart={(e) => {
+                              const dragItem = buildLeastCountDragItem(card);
+                              e.dataTransfer.effectAllowed = "move";
+                              e.dataTransfer.setData(
+                                RUMMY_DRAG_MIME,
+                                serializeDragItem(dragItem)
+                              );
+                              e.dataTransfer.setData("text/plain", card.id);
+                              onStartDrag(dragItem);
+                            }}
+                            onDragOver={(e) => {
+                              if (!isHandDrag && !isDrawDrag) return;
+                              e.preventDefault();
+                              e.stopPropagation();
+                              e.dataTransfer.dropEffect = isDrawDrag
+                                ? "copy"
+                                : "move";
+                              onHoverZone(
+                                isDrawDrag
+                                  ? { zone: "hand-tray" }
+                                  : { zone: "lc-card", cardId: card.id }
+                              );
+                            }}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              const item = parseDragDataTransfer(
+                                e.dataTransfer,
+                                activeDrag
+                              );
+                              if (item) {
+                                if (item.kind === "HAND_CARD") {
+                                  onDropOnZone(item, {
+                                    zone: "lc-card",
+                                    cardId: card.id,
+                                  });
+                                } else {
+                                  onDropOnZone(item, { zone: "hand-tray" });
+                                }
+                              }
+                              onEndDrag();
+                            }}
+                            onDragEnd={onEndDrag}
+                            onTouchStart={(e) =>
+                              onTouchDragStart(e, buildLeastCountDragItem(card))
+                            }
+                            className={`relative z-10 hover:z-30 transition-all touch-pan-x ${
+                              cardIdx > 0
+                                ? "-ml-3 sm:-ml-4 mobile-landscape:-ml-2.5"
+                                : ""
+                            } ${
+                              isCardDropTarget
+                                ? "pl-2 border-l-2 border-[#f6e09e]"
+                                : ""
+                            }`}
+                          >
+                            <Card
+                              card={card}
+                              size="hand"
+                              isSelected={isSelected}
+                              isDragging={isBeingDragged}
+                              onClick={() => handleCardClick(card.id)}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 );
               })}

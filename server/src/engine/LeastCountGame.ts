@@ -766,13 +766,27 @@ export class LeastCountGame {
   }
 
   /**
-   * Least Count Show action: called by the active turn player BEFORE discarding.
+   * Least Count Show action: called by the active turn player BEFORE discarding,
+   * ONLY when their current hand score is <= 5 points.
    */
   public callShow(playerId: string): {
     showResult: LeastCountShowResult;
     publicState: PublicGameState;
   } {
     this.validateTurn(playerId, "DISCARD");
+    const player = this.players.get(playerId);
+    if (!player) {
+      throw new Error("Player not found");
+    }
+    const handScore = LeastCountGame.calculateHandScore(
+      player.hand,
+      this.wildRank
+    );
+    if (handScore > 5) {
+      throw new Error(
+        "You can only press Show when your score is 5 points or less."
+      );
+    }
     return this.resolveShow(playerId, false);
   }
 

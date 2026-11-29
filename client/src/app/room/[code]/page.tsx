@@ -5,13 +5,17 @@ import {
   ArrowLeft,
   ArrowRight,
   Lock,
+  Maximize2,
+  RotateCw,
   Sparkles,
+  X,
 } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { Table } from "@/components/game/Table";
 import { LobbyView } from "@/components/lobby/LobbyView";
 import { VideoOverlay } from "@/components/video/VideoOverlay";
+import { useMobileFullscreenLandscape } from "@/hooks/useMobileFullscreenLandscape";
 import { useSocket } from "@/hooks/useSocket";
 import { api, ApiError } from "@/lib/api";
 import { useAuthStore } from "@/store/useAuthStore";
@@ -47,6 +51,10 @@ export default function RoomPage() {
   );
   const [joiningGuest, setJoiningGuest] = useState(false);
   const [isDirectInvited, setIsDirectInvited] = useState(false);
+  const [dismissedPortraitPrompt, setDismissedPortraitPrompt] = useState(false);
+
+  const { isMobilePortrait, triggerFullscreenAndLandscape } =
+    useMobileFullscreenLandscape({ autoTriggerOnFirstGesture: true });
 
   useEffect(() => {
     initAuth();
@@ -422,6 +430,43 @@ export default function RoomPage() {
   // Persistent LiveKit VideoOverlay stays mounted across WAITING, TOSS, PLAYING, ROUND_END, GAME_OVER & RESTART_MATCH
   return (
     <VideoOverlay roomCode={roomCode}>
+      {/* Subtle one-tap Rotate & Fullscreen prompt when entering a room in mobile portrait mode */}
+      {!isActiveGameView && isMobilePortrait && !dismissedPortraitPrompt && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-zinc-900/95 border border-amber-400/45 px-3.5 py-2.5 shadow-2xl backdrop-blur-md flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center shrink-0">
+              <RotateCw className="w-4 h-4" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-white leading-tight truncate">
+                Best played in Landscape
+              </div>
+              <div className="text-[10px] text-zinc-400 truncate">
+                Tap for fullscreen table view
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => void triggerFullscreenAndLandscape()}
+              className="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-zinc-950 text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow"
+            >
+              <Maximize2 className="w-3 h-3" />
+              <span>Rotate &amp; Fullscreen</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDismissedPortraitPrompt(true)}
+              aria-label="Dismiss rotate prompt"
+              className="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {isActiveGameView ? (
         <div className="h-[100dvh] w-full overflow-hidden">
           <Table

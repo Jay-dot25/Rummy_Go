@@ -3,10 +3,7 @@
 import { motion } from "framer-motion";
 import { Maximize2, RotateCw, Smartphone } from "lucide-react";
 import React, { useCallback, useState } from "react";
-
-interface LockableScreenOrientation extends ScreenOrientation {
-  lock?: (orientation: "landscape" | "landscape-primary" | "landscape-secondary") => Promise<void>;
-}
+import { requestFullscreenAndLandscape } from "@/hooks/useMobileFullscreenLandscape";
 
 /**
  * Mobile Portrait Lock Overlay.
@@ -22,23 +19,10 @@ export const RotateDeviceOverlay: React.FC = () => {
     setHelperNote(null);
 
     try {
-      const rootEl = document.documentElement;
-      if (rootEl.requestFullscreen && !document.fullscreenElement) {
-        await rootEl.requestFullscreen();
-      }
-    } catch {
-      // Fullscreen may be unavailable or rejected (e.g. iOS Safari) — continue gracefully
-    }
-
-    try {
-      const orientation = window.screen?.orientation as LockableScreenOrientation | undefined;
-      if (orientation && typeof orientation.lock === "function") {
-        await orientation.lock("landscape");
-      } else {
+      const { orientationOk } = await requestFullscreenAndLandscape();
+      if (!orientationOk) {
         setHelperNote("Turn off Portrait Lock and rotate your phone sideways.");
       }
-    } catch {
-      setHelperNote("Turn off Portrait Lock and rotate your phone sideways.");
     } finally {
       setIsAttempting(false);
     }
@@ -73,7 +57,7 @@ export const RotateDeviceOverlay: React.FC = () => {
 
         <div className="space-y-1.5">
           <h2 className="text-base font-black text-white leading-snug">
-            Rotate your device to Landscape (16:9) to play
+            Rotate to Landscape &amp; Fullscreen
           </h2>
           <p className="text-xs text-zinc-400 leading-relaxed">
             Your game table and live video call stay connected while you rotate.
@@ -87,7 +71,7 @@ export const RotateDeviceOverlay: React.FC = () => {
           className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-zinc-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition disabled:opacity-60"
         >
           <Maximize2 className="w-4 h-4 shrink-0" />
-          <span>{isAttempting ? "Rotating..." : "Fullscreen & Rotate"}</span>
+          <span>{isAttempting ? "Rotating..." : "Rotate & Fullscreen"}</span>
         </button>
 
         {helperNote && (

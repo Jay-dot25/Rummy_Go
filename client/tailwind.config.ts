@@ -10,7 +10,7 @@ const config: Config = {
     extend: {
       screens: {
         "mobile-portrait": { raw: "(orientation: portrait) and (max-width: 767px)" },
-        "mobile-landscape": { raw: "(orientation: landscape) and (max-height: 500px)" },
+        "mobile-landscape": { raw: "(orientation: landscape) and (max-height: 520px)" },
       },
       colors: {
         table: {

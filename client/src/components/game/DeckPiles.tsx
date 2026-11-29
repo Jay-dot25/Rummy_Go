@@ -191,6 +191,19 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
   );
 
   const isDraggingHandCard = activeDrag?.kind === "HAND_CARD";
+  const draggingCardCount =
+    activeDrag?.kind === "HAND_CARD" &&
+    activeDrag.cardIds &&
+    activeDrag.cardIds.length > 0
+      ? activeDrag.cardIds.length
+      : 1;
+  const draggingMatchesOpenInLeastCount = Boolean(
+    isLeastCount &&
+      activeDrag?.kind === "HAND_CARD" &&
+      activeDrag.card &&
+      topDiscard &&
+      activeDrag.card.rank === topDiscard.rank
+  );
   const isDiscardZoneActive = isDraggingHandCard && isDiscardPhase;
   const isDiscardZoneHovered =
     isDraggingHandCard && hoveredZone?.zone === "discard-pile";
@@ -468,12 +481,22 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
           {isDiscardZoneActive && (
             <div
               className={`pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 z-40 px-2.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider whitespace-nowrap shadow-lg transition-all ${
-                isDiscardZoneHovered
+                draggingMatchesOpenInLeastCount
+                  ? isDiscardZoneHovered
+                    ? "bg-emerald-400 text-slate-950 scale-110"
+                    : "bg-emerald-500/90 text-slate-950"
+                  : isDiscardZoneHovered
                   ? "bg-amber-400 text-slate-950 scale-110"
                   : "bg-amber-500/85 text-slate-950/90 opacity-90"
               }`}
             >
-              Drop to Discard
+              {draggingMatchesOpenInLeastCount
+                ? draggingCardCount > 1
+                  ? `Drop Match (${draggingCardCount}) ✓`
+                  : "Drop Match (No Draw!) ✓"
+                : draggingCardCount > 1
+                ? `Drop to Discard (${draggingCardCount})`
+                : "Drop to Discard"}
             </div>
           )}
 
@@ -636,21 +659,48 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
         {isLeastCount ? (
           gameState.previousOpenCard && gameState.turnPhase === "MUST_DRAW" ? (
             <div className="relative flex flex-col items-center">
-              <button
-                type="button"
-                disabled={!canPickPreviousOpen}
+              <div
+                draggable={canPickPreviousOpen}
+                onDragStart={(e) => {
+                  if (!canPickPreviousOpen || !gameState.previousOpenCard) {
+                    e.preventDefault();
+                    return;
+                  }
+                  const dragItem: TableDragItem = {
+                    kind: "DRAW_OPEN",
+                    card: gameState.previousOpenCard,
+                  };
+                  e.dataTransfer.effectAllowed = "copy";
+                  e.dataTransfer.setData(
+                    RUMMY_DRAG_MIME,
+                    serializeDragItem(dragItem)
+                  );
+                  e.dataTransfer.setData("text/plain", "DRAW_OPEN");
+                  onStartDrag(dragItem);
+                }}
+                onDragEnd={onEndDrag}
+                onTouchStart={(e) => {
+                  if (canPickPreviousOpen && gameState.previousOpenCard) {
+                    onTouchDragStart(e, {
+                      kind: "DRAW_OPEN",
+                      card: gameState.previousOpenCard,
+                    });
+                  }
+                }}
                 onClick={() => {
                   if (shouldSuppressClick()) return;
                   if (canPickPreviousOpen) onDraw("DISCARD");
                 }}
                 className={`relative z-10 rounded-lg transition-all ${
                   canPickPreviousOpen
-                    ? "cursor-pointer draw-highlight ring-2 ring-emerald-300 shadow-[0_0_24px_rgba(52,211,153,0.55)] hover:scale-105"
+                    ? "cursor-grab active:cursor-grabbing touch-none draw-highlight ring-2 ring-emerald-300 shadow-[0_0_24px_rgba(52,211,153,0.55)] hover:scale-105"
                     : "opacity-75 cursor-default"
+                } ${
+                  activeDrag?.kind === "DRAW_OPEN" ? "opacity-60 scale-95" : ""
                 }`}
                 title={
                   canPickPreviousOpen
-                    ? "Pick up the previous Open Card (including Jokers!)"
+                    ? "Click or drag to your hand to pick up the previous Open Card (including Jokers!)"
                     : "Previous Open Card"
                 }
               >
@@ -664,7 +714,7 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
                     Pick Prev
                   </div>
                 )}
-              </button>
+              </div>
               <span className="mt-1.5 mobile-landscape:mt-1 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-bold uppercase tracking-wider text-emerald-200 leading-none">
                 Prev Open
               </span>

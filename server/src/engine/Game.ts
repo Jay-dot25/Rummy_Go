@@ -1645,6 +1645,11 @@ export class Game {
     if (this.pendingJokerUnlock) {
       throw new Error("Another Pure Life verification is already in progress");
     }
+    if (requester.hand.length !== 13) {
+      throw new Error(
+        "You can only unlock the Closed Joker when holding 13 cards (discard first)."
+      );
+    }
     if (!Array.isArray(cardIds) || cardIds.length < 3) {
       throw new Error("Select at least 3 cards forming a Pure Sequence to unlock the Joker");
     }

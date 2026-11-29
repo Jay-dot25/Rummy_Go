@@ -70,6 +70,7 @@ interface GameStoreState {
   showDeclareModal: boolean;
   declareCardId: string | null;
   pendingDrawTargetGroupIndex: number | null;
+  leastCountOrderRoundKey: string | null;
 
   setGameState: (state: PublicGameState | null) => void;
   setPrivateHand: (cards: Card[], options?: SetPrivateHandOptions) => void;
@@ -101,6 +102,7 @@ interface GameStoreState {
   addReaction: (reaction: TableReaction) => void;
   removeReaction: (reactionId: string) => void;
   toggleCardSelection: (cardId: string) => void;
+  selectCardIds: (cardIds: string[]) => void;
   clearSelection: () => void;
   groupSelectedCards: () => void;
   ungroupMeld: (groupIndex: number) => void;
@@ -109,6 +111,8 @@ interface GameStoreState {
     targetGroupIndex: number,
     targetCardIndex?: number
   ) => void;
+  reorderLeastCountCard: (draggedCardId: string, targetCardId: string) => void;
+  reorderLeastCountCluster: (draggedCardId: string, targetRank: string) => void;
   setHandGroups: (groups: Card[][]) => void;
   setShowDeclareModal: (show: boolean, declareCardId?: string | null) => void;
   returnToLobby: () => void;
@@ -138,6 +142,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   showDeclareModal: false,
   declareCardId: null,
   pendingDrawTargetGroupIndex: null,
+  leastCountOrderRoundKey: null,
 
   setGameState: (state) =>
     set((prev) => ({
@@ -153,22 +158,55 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const prunedSelectedCardIds = get().selectedCardIds.filter((id) =>
       validCardIds.has(id)
     );
-    const currentGroups = get().handGroups;
-    const pendingTargetGroup = get().pendingDrawTargetGroupIndex;
+    const currentState = get();
+    const currentGroups = currentState.handGroups;
+    const pendingTargetGroup = currentState.pendingDrawTargetGroupIndex;
+    const gs = currentState.gameState;
+    const isLeastCount = gs?.gameMode === "LEAST_COUNT";
+    const roundKey = gs ? `${gs.gameId}:${gs.roundNumber}` : null;
+
+    // Preserve user's drag-reordered Least Count card sequence within the same round
+    // unless an explicit server sort (options.applyOrder) was requested.
+    let orderedPrivateHand = cards;
+    if (
+      isLeastCount &&
+      !options?.applyOrder &&
+      roundKey !== null &&
+      currentState.leastCountOrderRoundKey === roundKey &&
+      currentState.privateHand.length > 0
+    ) {
+      const incomingById = new Map(cards.map((c) => [c.id, c]));
+      const preserved: Card[] = [];
+      const seen = new Set<string>();
+      for (const prevCard of currentState.privateHand) {
+        const fresh = incomingById.get(prevCard.id);
+        if (fresh) {
+          preserved.push(fresh);
+          seen.add(fresh.id);
+        }
+      }
+      for (const fresh of cards) {
+        if (!seen.has(fresh.id)) {
+          preserved.push(fresh);
+        }
+      }
+      orderedPrivateHand = preserved;
+    }
 
     // Apply incoming order directly when groups are empty or an explicit sort was requested
     if (options?.applyOrder || currentGroups.length === 0) {
       set({
-        privateHand: cards,
-        handGroups: cards.length > 0 ? [cards] : [],
+        privateHand: orderedPrivateHand,
+        handGroups: orderedPrivateHand.length > 0 ? [orderedPrivateHand] : [],
         selectedCardIds: prunedSelectedCardIds,
         pendingDrawTargetGroupIndex: null,
+        leastCountOrderRoundKey: isLeastCount ? roundKey : null,
       });
       return;
     }
 
     // Re-map cards preserving existing groups
-    const cardMap = new Map(cards.map((c) => [c.id, c]));
+    const cardMap = new Map(orderedPrivateHand.map((c) => [c.id, c]));
     const newGroups: Card[][] = [];
     const placedIds = new Set<string>();
 
@@ -183,7 +221,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     }
 
     // Place any newly drawn card(s) into the dropped target meld group (if chosen) or last group
-    const unplaced = cards.filter((c) => !placedIds.has(c.id));
+    const unplaced = orderedPrivateHand.filter((c) => !placedIds.has(c.id));
     if (unplaced.length > 0) {
       if (
         pendingTargetGroup !== null &&
@@ -204,11 +242,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     }
 
     set({
-      privateHand: cards,
+      privateHand: orderedPrivateHand,
       handGroups: newGroups,
       selectedCardIds: prunedSelectedCardIds,
       pendingDrawTargetGroupIndex:
         unplaced.length > 0 ? null : pendingTargetGroup,
+      leastCountOrderRoundKey: isLeastCount ? roundKey : null,
     });
   },
 
@@ -287,6 +326,15 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     } else {
       set({ selectedCardIds: [...selected, cardId] });
     }
+  },
+
+  selectCardIds: (cardIds) => {
+    const validIds = new Set(get().privateHand.map((c) => c.id));
+    set({
+      selectedCardIds: Array.from(new Set(cardIds)).filter((id) =>
+        validIds.has(id)
+      ),
+    });
   },
 
   clearSelection: () => set({ selectedCardIds: [] }),
@@ -391,6 +439,82 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
     const cleanedGroups = nextGroups.filter((group) => group.length > 0);
     set({ handGroups: cleanedGroups });
+  },
+
+  reorderLeastCountCard: (draggedCardId, targetCardId) => {
+    if (!draggedCardId || !targetCardId || draggedCardId === targetCardId) {
+      return;
+    }
+    const { privateHand, gameState } = get();
+    const draggedCard = privateHand.find((c) => c.id === draggedCardId);
+    const targetCard = privateHand.find((c) => c.id === targetCardId);
+    if (!draggedCard || !targetCard) return;
+
+    const roundKey = gameState
+      ? `${gameState.gameId}:${gameState.roundNumber}`
+      : null;
+
+    // Reorder within the same rank cluster
+    if (draggedCard.rank === targetCard.rank) {
+      const next = [...privateHand];
+      const fromIdx = next.findIndex((c) => c.id === draggedCardId);
+      const toIdx = next.findIndex((c) => c.id === targetCardId);
+      if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      set({
+        privateHand: next,
+        handGroups: [next],
+        leastCountOrderRoundKey: roundKey,
+      });
+      return;
+    }
+
+    // Different rank -> move the dragged card's rank cluster to the target rank cluster's slot
+    get().reorderLeastCountCluster(draggedCardId, targetCard.rank);
+  },
+
+  reorderLeastCountCluster: (draggedCardId, targetRank) => {
+    const { privateHand, gameState } = get();
+    const draggedCard = privateHand.find((c) => c.id === draggedCardId);
+    if (!draggedCard || draggedCard.rank === targetRank) return;
+
+    // Build rank clusters in current order
+    const clusterOrder: string[] = [];
+    const clusterMap = new Map<string, Card[]>();
+    for (const card of privateHand) {
+      const key = card.rank;
+      if (!clusterMap.has(key)) {
+        clusterOrder.push(key);
+        clusterMap.set(key, []);
+      }
+      clusterMap.get(key)!.push(card);
+    }
+
+    const fromClusterIdx = clusterOrder.indexOf(draggedCard.rank);
+    const toClusterIdx = clusterOrder.indexOf(targetRank);
+    if (
+      fromClusterIdx === -1 ||
+      toClusterIdx === -1 ||
+      fromClusterIdx === toClusterIdx
+    ) {
+      return;
+    }
+
+    const nextOrder = [...clusterOrder];
+    const [movedRank] = nextOrder.splice(fromClusterIdx, 1);
+    nextOrder.splice(toClusterIdx, 0, movedRank);
+
+    const nextHand = nextOrder.flatMap((r) => clusterMap.get(r) ?? []);
+    const roundKey = gameState
+      ? `${gameState.gameId}:${gameState.roundNumber}`
+      : null;
+
+    set({
+      privateHand: nextHand,
+      handGroups: [nextHand],
+      leastCountOrderRoundKey: roundKey,
+    });
   },
 
   setHandGroups: (groups) => set({ handGroups: groups }),

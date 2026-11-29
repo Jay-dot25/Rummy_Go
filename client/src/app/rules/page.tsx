@@ -212,7 +212,7 @@ export default function RulesPage() {
           </p>
           <ul className="list-disc pl-5 text-xs text-zinc-300 space-y-1.5">
             <li>
-              <strong className="text-white">Pure Life Unlock:</strong> Select 3+ cards forming a valid Pure Sequence and click{" "}
+              <strong className="text-white">Pure Life Unlock (13 Cards Only):</strong> While holding <strong className="text-white">13 cards</strong> (if you drew your 14th card, discard down to 13 first), select 3+ cards forming a valid Pure Sequence and click{" "}
               <strong className="text-amber-300">Show Pure Life to Unlock Joker</strong>. The next active player sees your selected cards for 10 seconds to Accept or Reject, with the server Evaluator enforcing final validity on Accept, Reject, or Timeout.
             </li>
             <li>
@@ -245,9 +245,9 @@ export default function RulesPage() {
               </p>
             </div>
             <div className="p-3 rounded-xl bg-zinc-950/80 border border-zinc-800 space-y-1 sm:col-span-2">
-              <strong className="text-amber-300 block">SHOW Resolution &amp; Pool Elimination</strong>
+              <strong className="text-amber-300 block">SHOW Resolution (≤ 5 pts Required) &amp; Pool Elimination</strong>
               <p className="text-zinc-400 text-[11px]">
-                Call <strong className="text-amber-300">SHOW</strong> on your turn before discarding: <strong className="text-emerald-400">Valid Show</strong> (strictly lowest) = Caller 0 pts, others exact hand sum • <strong className="text-amber-300">Tied Lowest</strong> = Caller 0 pts, tied player(s) +1 pt, others hand sum • <strong className="text-rose-400">False Show</strong> (someone strictly lower) = Caller +50 pts penalty, lowest player(s) 0 pts, others hand sum. Players reaching 101+ or 201+ are eliminated.
+                Call <strong className="text-amber-300">SHOW</strong> on your turn before discarding (only allowed when your live hand score is <strong className="text-emerald-400">5 points or less</strong>): <strong className="text-emerald-400">Valid Show</strong> (strictly lowest) = Caller 0 pts, others exact hand sum • <strong className="text-amber-300">Tied Lowest</strong> = Caller 0 pts, tied player(s) +1 pt, others hand sum • <strong className="text-rose-400">False Show</strong> (someone strictly lower) = Caller +50 pts penalty, lowest player(s) 0 pts, others hand sum. Players reaching 101+ or 201+ are eliminated.
               </p>
             </div>
           </div>

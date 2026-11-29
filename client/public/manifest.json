@@ -1,0 +1,19 @@
+{
+  "name": "RummyGo",
+  "short_name": "RummyGo",
+  "description": "Play 13-Card Pool Rummy, Closed Joker Rummy, and 7-Card Least Count in private tables with friends and live video.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#09090b",
+  "theme_color": "#052619",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

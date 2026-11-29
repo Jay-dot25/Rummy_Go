@@ -310,6 +310,54 @@ test("CLOSED_JOKER: Open Pile Joker pickup is ALLOWED until jokerRevealedToAll =
   game.stopTimer();
 });
 
+test("CLOSED_JOKER: requestJokerUnlock() fails when holding 14 cards and succeeds once discarded down to 13 cards", () => {
+  const game = new Game("g_cj_13only", "r_cj_13only", "CJ13C", {
+    gameMode: "CLOSED_JOKER",
+    targetPoints: 101,
+    tossDurationMs: 0,
+  });
+  addTestPlayers(game, 2);
+  game.startRound();
+
+  game.wildJoker = mkCard("HEARTS", "K", { id: "WJ_KH", isWildJoker: true });
+  game.wildRank = "K";
+
+  const activeId = game.getCurrentTurnPlayerId();
+  const activePlayer = game.players.get(activeId);
+
+  // Give active player 2 cards of a pure sequence (4♠, 5♠) and ensure 6♠ is on top of Open Pile
+  // so drawing their 14th card completes the Pure Life (4♠, 5♠, 6♠)
+  activePlayer.hand[0] = mkCard("SPADES", "4", { id: "C14_4S" });
+  activePlayer.hand[1] = mkCard("SPADES", "5", { id: "C14_5S" });
+  const discardCandidate = mkCard("CLUBS", "9", { id: "C14_9C" });
+  activePlayer.hand[2] = discardCandidate;
+  game.discardPile.push(mkCard("SPADES", "6", { id: "C14_6S" }));
+
+  // Draw the 14th card -> player now holds 14 cards including Pure Sequence (4♠,5♠,6♠)
+  game.drawCard(activeId, "DISCARD");
+  assert.strictEqual(activePlayer.hand.length, 14);
+
+  // Attempting to unlock the Closed Joker with 14 cards MUST fail
+  assert.throws(
+    () => game.requestJokerUnlock(activeId, ["C14_4S", "C14_5S", "C14_6S"]),
+    /You can only unlock the Closed Joker when holding 13 cards \(discard first\)\./
+  );
+  assert.strictEqual(game.getPublicStateForPlayer(activeId).wildJokerHidden, true);
+
+  // Discard 1 card down to 13 cards
+  game.discardCard(activeId, "C14_9C");
+  assert.strictEqual(activePlayer.hand.length, 13);
+
+  // Now unlocking the Closed Joker with 13 cards MUST succeed
+  const req = game.requestJokerUnlock(activeId, ["C14_4S", "C14_5S", "C14_6S"]);
+  const res = game.resolveJokerUnlock(req.requestId, req.verifierId, "ACCEPT");
+  assert.strictEqual(res.unlocked, true);
+  assert.strictEqual(game.getPublicStateForPlayer(activeId).wildJokerHidden, false);
+  assert.strictEqual(game.getPublicStateForPlayer(activeId).wildJoker.id, "WJ_KH");
+
+  game.stopTimer();
+});
+
 test("CLOSED_JOKER: preserves Pool 201 drop penalties (24 / 48) and reveals wildJoker at ROUND_END", () => {
   const game = new Game("g_cj_201", "r_cj_201", "CJ201", {
     gameMode: "CLOSED_JOKER",
@@ -512,8 +560,32 @@ test("LEAST_COUNT: Rule B (non-matching discard -> MUST_DRAW from previousOpenCa
   game.stopTimer();
 });
 
-test("LEAST_COUNT: callShow resolution — Valid Show (0), Tied Show (0 vs +1), False Show (+50 vs 0), and Pool 101 Elimination", () => {
-  // 1) VALID SHOW (Caller strictly lowest)
+test("LEAST_COUNT: callShow rejects score > 5 and resolves Valid Show (0), Tied Show (0 vs +1), False Show (+50 vs 0) when score <= 5, plus Pool 101 Elimination", () => {
+  // 0) REJECT SHOW when caller hand score > 5 (e.g., 6 pts and 8 pts)
+  const gReject = new LeastCountGame("g_lc_rej", "r_lc_rej", "LCREJ5", {
+    targetPoints: 101,
+    tossDurationMs: 0,
+  });
+  addTestPlayers(gReject, 2);
+  gReject.startRound();
+  gReject.wildRank = "K";
+  const rTurn = gReject.getCurrentTurnPlayerId();
+  gReject.players.get(rTurn).hand = [mkCard("SPADES", "6")]; // raw = 6 (> 5)
+  assert.throws(
+    () => gReject.callShow(rTurn),
+    /You can only press Show when your score is 5 points or less\./
+  );
+  assert.strictEqual(gReject.status, "PLAYING");
+
+  gReject.players.get(rTurn).hand = [mkCard("HEARTS", "4"), mkCard("CLUBS", "4")]; // raw = 8 (> 5)
+  assert.throws(
+    () => gReject.callShow(rTurn),
+    /You can only press Show when your score is 5 points or less\./
+  );
+  assert.strictEqual(gReject.status, "PLAYING");
+  gReject.stopTimer();
+
+  // 1) VALID SHOW (Caller strictly lowest with score <= 5, including boundary score 5)
   const gValid = new LeastCountGame("g_lc_v", "r_lc_v", "LCVALD", {
     targetPoints: 101,
     tossDurationMs: 0,
@@ -527,7 +599,7 @@ test("LEAST_COUNT: callShow resolution — Valid Show (0), Tied Show (0 vs +1), 
   gValid.players.get(vTurn).hand = [
     mkCard("SPADES", "A"), // 1
     mkCard("HEARTS", "2", { isWildJoker: true }), // 0
-  ]; // raw = 1
+  ]; // raw = 1 (<= 5)
   gValid.players.get(vOther1).hand = [mkCard("CLUBS", "5")]; // raw = 5
   gValid.players.get(vOther2).hand = [mkCard("DIAMONDS", "K"), mkCard("SPADES", "4")]; // raw = 14
 
@@ -538,7 +610,7 @@ test("LEAST_COUNT: callShow resolution — Valid Show (0), Tied Show (0 vs +1), 
   assert.strictEqual(vRes.publicState.roundScores[vOther2].points, 14);
   gValid.stopTimer();
 
-  // 2) TIED SHOW (Caller tied for lowest -> Caller 0, Tied player +1, Higher player exact sum)
+  // 2) TIED SHOW (Caller tied for lowest with score <= 5 -> Caller 0, Tied player +1, Higher player exact sum)
   const gTied = new LeastCountGame("g_lc_t", "r_lc_t", "LCTIED", {
     targetPoints: 101,
     tossDurationMs: 0,
@@ -549,7 +621,7 @@ test("LEAST_COUNT: callShow resolution — Valid Show (0), Tied Show (0 vs +1), 
   const tTurn = gTied.getCurrentTurnPlayerId();
   const [tTied, tHigh] = gTied.turnOrder.filter((id) => id !== tTurn);
 
-  gTied.players.get(tTurn).hand = [mkCard("SPADES", "4")]; // 4
+  gTied.players.get(tTurn).hand = [mkCard("SPADES", "4")]; // 4 (<= 5)
   gTied.players.get(tTied).hand = [mkCard("HEARTS", "3"), mkCard("CLUBS", "A")]; // 4 (tied!)
   gTied.players.get(tHigh).hand = [mkCard("DIAMONDS", "Q"), mkCard("SPADES", "5")]; // 15
 
@@ -564,7 +636,7 @@ test("LEAST_COUNT: callShow resolution — Valid Show (0), Tied Show (0 vs +1), 
   );
   gTied.stopTimer();
 
-  // 3) FALSE SHOW (Another player strictly lower -> Caller +50, Lowest 0, Others exact sum) + Elimination!
+  // 3) FALSE SHOW (Caller score == 5 <= 5, but opponent strictly lower (3) -> Caller +50, Lowest 0) + Pool 101 Elimination!
   const gFalse = new LeastCountGame("g_lc_f", "r_lc_f", "LCFALS", {
     targetPoints: 101,
     tossDurationMs: 0,
@@ -577,7 +649,7 @@ test("LEAST_COUNT: callShow resolution — Valid Show (0), Tied Show (0 vs +1), 
 
   // Give caller 60 existing points so +50 false show -> 110 >= 101 -> ELIMINATED & GAME_OVER!
   gFalse.players.get(fTurn).totalScore = 60;
-  gFalse.players.get(fTurn).hand = [mkCard("SPADES", "8")]; // raw = 8
+  gFalse.players.get(fTurn).hand = [mkCard("SPADES", "5")]; // raw = 5 (boundary <= 5 allowed)
   gFalse.players.get(fOpp).hand = [mkCard("HEARTS", "3")]; // raw = 3 (strictly lower!)
 
   const fRes = gFalse.callShow(fTurn);
@@ -845,6 +917,24 @@ test("Integration: REST room creation, Host UPDATE_ROOM_SETTINGS, CLOSED_JOKER s
     activeSock.emit("DRAW_CARD", { source: "CLOSED" });
     await afterDrawP;
 
+    // Attempting CALL_SHOW with score > 5 MUST emit ERROR
+    const otherPlayerId = activeTurnId === u1.id ? u2.id : u1.id;
+    lcGame.players.get(otherPlayerId).hand = [
+      mkCard("SPADES", "10", { id: "LC_HIGH_10S" }),
+    ];
+    const showErrP = waitForEvent(otherSock, "ERROR");
+    otherSock.emit("CALL_SHOW");
+    const showErr = await showErrP;
+    assert.match(
+      showErr.message,
+      /You can only press Show when your score is 5 points or less\./
+    );
+
+    // Reducing score to <= 5 allows CALL_SHOW to resolve cleanly
+    lcGame.players.get(otherPlayerId).hand = [
+      mkCard("SPADES", "A", { id: "LC_LOW_AS" }),
+      mkCard("HEARTS", "2", { id: "LC_LOW_2H" }),
+    ];
     const showEndP = waitForEvent(
       s1,
       "GAME_STATE_UPDATE",

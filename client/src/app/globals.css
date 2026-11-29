@@ -204,7 +204,7 @@ body {
 }
 
 /* Tighter Mobile 16:9 Landscape clamp() Bounds (844x390, 667x375) — strictly zero-scroll */
-@media (max-height: 500px) and (orientation: landscape) {
+@media (max-height: 520px) and (orientation: landscape) {
   [data-players="2"] .royal-video-opp {
     width: clamp(160px, 34vw, 280px);
     height: clamp(64px, 19vh, 84px);

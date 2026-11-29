@@ -17,9 +17,11 @@ import {
   Mic,
   MicOff,
   Minimize2,
+  MoreVertical,
   Play,
   RefreshCw,
   RotateCcw,
+  RotateCw,
   Send,
   Settings,
   ShieldCheck,
@@ -48,6 +50,7 @@ import {
   getPlayerInitials,
   VideoTile,
 } from "@/components/video/VideoTile";
+import { useMobileFullscreenLandscape } from "@/hooks/useMobileFullscreenLandscape";
 import { ClientEvaluator } from "@/lib/clientEvaluator";
 import { formatTableModeSubtitle } from "@/lib/gameModes";
 import { soundEffects } from "@/lib/soundEffects";
@@ -320,6 +323,22 @@ function resolvePointDropZone(
   }
 
   if (item.kind === "HAND_CARD") {
+    const lcCardNode = el.closest("[data-lc-card-id]");
+    if (lcCardNode) {
+      const lcCardId = lcCardNode.getAttribute("data-lc-card-id");
+      if (lcCardId) {
+        return { zone: "lc-card", cardId: lcCardId };
+      }
+    }
+
+    const lcClusterNode = el.closest("[data-lc-rank]");
+    if (lcClusterNode) {
+      const lcRank = lcClusterNode.getAttribute("data-lc-rank");
+      if (lcRank) {
+        return { zone: "lc-cluster", rank: lcRank };
+      }
+    }
+
     const cardNode = el.closest("[data-card-index]");
     if (cardNode) {
       const gStr = cardNode.getAttribute("data-group-index");
@@ -393,6 +412,8 @@ const TableStage: React.FC<TableStageProps> = ({
     activeReactions,
     clearSelection,
     moveCard,
+    reorderLeastCountCard,
+    reorderLeastCountCluster,
     setPendingDrawTargetGroup,
     setError,
     setShowDeclareModal,
@@ -472,20 +493,39 @@ const TableStage: React.FC<TableStageProps> = ({
 
   const handleDropOnZone = useCallback(
     (item: TableDragItem, zone: TableDropZone) => {
+      const isLeastCount = gameState?.gameMode === "LEAST_COUNT";
+
       if (item.kind === "HAND_CARD") {
         if (zone.zone === "discard-pile") {
           if (isDiscardPhase) {
-            onDiscardWithSound(item.cardId);
+            if (isLeastCount) {
+              const idsToDiscard =
+                item.cardIds && item.cardIds.length > 0
+                  ? item.cardIds
+                  : [item.cardId];
+              if (onDiscardCardsWithSound) {
+                onDiscardCardsWithSound(idsToDiscard);
+              } else {
+                onDiscardWithSound(item.cardId);
+              }
+            } else {
+              onDiscardWithSound(item.cardId);
+            }
             clearSelection();
           } else {
             showTransientHint(
-              "Draw a card on your turn before discarding to the Open Pile."
+              isLeastCount
+                ? gameState?.turnPhase === "MUST_DRAW" && isMyTurn
+                  ? "Draw a card from Closed Deck or Prev Open first."
+                  : "Wait for your turn to discard onto the Open Pile."
+                : "Draw a card on your turn before discarding to the Open Pile."
             );
           }
           return;
         }
 
         if (zone.zone === "declare-slot") {
+          if (isLeastCount) return;
           if (isDiscardPhase) {
             setShowDeclareModal(true, item.cardId);
           } else {
@@ -493,6 +533,16 @@ const TableStage: React.FC<TableStageProps> = ({
               "You can only declare during your Discard phase (with 14 cards)."
             );
           }
+          return;
+        }
+
+        if (zone.zone === "lc-card") {
+          reorderLeastCountCard(item.cardId, zone.cardId);
+          return;
+        }
+
+        if (zone.zone === "lc-cluster") {
+          reorderLeastCountCluster(item.cardId, zone.rank);
           return;
         }
 
@@ -512,7 +562,9 @@ const TableStage: React.FC<TableStageProps> = ({
         if (
           zone.zone === "hand-tray" ||
           zone.zone === "meld-group" ||
-          zone.zone === "new-group"
+          zone.zone === "new-group" ||
+          zone.zone === "lc-card" ||
+          zone.zone === "lc-cluster"
         ) {
           if (!isDrawPhase) {
             showTransientHint("Wait for your Draw phase to draw a card.");
@@ -528,12 +580,18 @@ const TableStage: React.FC<TableStageProps> = ({
       }
     },
     [
+      gameState?.gameMode,
+      gameState?.turnPhase,
+      isMyTurn,
       isDiscardPhase,
       isDrawPhase,
       onDiscardWithSound,
+      onDiscardCardsWithSound,
       onDrawWithSound,
       clearSelection,
       moveCard,
+      reorderLeastCountCard,
+      reorderLeastCountCluster,
       setPendingDrawTargetGroup,
       setShowDeclareModal,
       showTransientHint,
@@ -725,13 +783,21 @@ const TableStage: React.FC<TableStageProps> = ({
             }`}
           >
             {hoveredZone?.zone === "discard-pile"
-              ? "Drop to Discard"
+              ? activeDrag.kind === "HAND_CARD" &&
+                activeDrag.cardIds &&
+                activeDrag.cardIds.length > 1
+                ? `Drop to Discard (${activeDrag.cardIds.length})`
+                : "Drop to Discard"
               : hoveredZone?.zone === "declare-slot"
               ? "Drop to Declare"
               : activeDrag.kind === "DRAW_CLOSED"
               ? "Draw Closed Deck"
               : activeDrag.kind === "DRAW_OPEN"
               ? "Draw Open Card"
+              : activeDrag.kind === "HAND_CARD" &&
+                activeDrag.cardIds &&
+                activeDrag.cardIds.length > 1
+              ? `Moving ${activeDrag.cardIds.length} Cards`
               : "Moving Card"}
           </span>
         </div>
@@ -1205,6 +1271,7 @@ export const Table: React.FC<TableProps> = ({
   const [showScoreboard, setShowScoreboard] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [showDropConfirm, setShowDropConfirm] = useState(false);
   const [showChatDrawer, setShowChatDrawer] = useState(false);
   const [chatDraft, setChatDraft] = useState("");
@@ -1214,6 +1281,12 @@ export const Table: React.FC<TableProps> = ({
     id: number;
     text: string;
   } | null>(null);
+
+  const {
+    isMobileGameplay,
+    isFullscreen,
+    triggerFullscreenAndLandscape,
+  } = useMobileFullscreenLandscape({ autoTriggerOnFirstGesture: true });
 
   // Riffle Shuffle & Staggered 13-Card Deal-In Animation State
   const [isShuffling, setIsShuffling] = useState(false);
@@ -1740,7 +1813,11 @@ export const Table: React.FC<TableProps> = ({
       {moveFeedToast && !error && (
         <div
           key={moveFeedToast.id}
-          className="pointer-events-none fixed top-12 sm:top-14 mobile-landscape:top-9 left-1/2 -translate-x-1/2 z-40 glass-pill px-3.5 py-1 rounded-full border border-[#f6e09e]/45 text-[10px] sm:text-xs font-semibold text-amber-100 shadow-xl whitespace-nowrap"
+          className={`pointer-events-none fixed ${
+            isMobileGameplay
+              ? "top-2"
+              : "top-12 sm:top-14 mobile-landscape:top-2"
+          } left-1/2 -translate-x-1/2 z-40 glass-pill px-3.5 py-1 rounded-full border border-[#f6e09e]/45 text-[10px] sm:text-xs font-semibold text-amber-100 shadow-xl whitespace-nowrap`}
         >
           {moveFeedToast.text}
         </div>
@@ -1752,7 +1829,13 @@ export const Table: React.FC<TableProps> = ({
         (currentPlayerInfo.isEliminated ||
           currentPlayerInfo.hasDropped ||
           currentPlayerInfo.canPlayCurrentRound === false) && (
-          <div className="pointer-events-none fixed top-[74px] sm:top-[82px] mobile-landscape:top-[58px] left-1/2 -translate-x-1/2 z-40 px-3 py-1 rounded-full bg-slate-950/90 border border-rose-400/50 text-rose-200 text-[10px] sm:text-xs font-bold shadow-lg whitespace-nowrap">
+          <div
+            className={`pointer-events-none fixed ${
+              isMobileGameplay
+                ? "top-9"
+                : "top-[74px] sm:top-[82px] mobile-landscape:top-9"
+            } left-1/2 -translate-x-1/2 z-40 px-3 py-1 rounded-full bg-slate-950/90 border border-rose-400/50 text-rose-200 text-[10px] sm:text-xs font-bold shadow-lg whitespace-nowrap`}
+          >
             {currentPlayerInfo.isEliminated
               ? `Eliminated (${currentPlayerInfo.score}/${targetPoints} pts) — Spectating live table`
               : "Sitting out this round — you will automatically rejoin next round"}
@@ -1761,7 +1844,13 @@ export const Table: React.FC<TableProps> = ({
 
       {/* Error Toast */}
       {error && (
-        <div className="fixed top-14 mobile-landscape:top-10 left-1/2 -translate-x-1/2 z-50 bg-red-600/95 text-white font-bold text-xs px-4 py-2 rounded-xl shadow-2xl border border-red-400 animate-bounce">
+        <div
+          className={`fixed ${
+            isMobileGameplay
+              ? "top-2"
+              : "top-14 mobile-landscape:top-2"
+          } left-1/2 -translate-x-1/2 z-50 bg-red-600/95 text-white font-bold text-xs px-4 py-2 rounded-xl shadow-2xl border border-red-400 animate-bounce`}
+        >
           {error}
         </div>
       )}
@@ -1770,7 +1859,11 @@ export const Table: React.FC<TableProps> = ({
       {jokerUnlockNotice && !error && (
         <div
           key={jokerUnlockNotice.id}
-          className={`fixed top-14 mobile-landscape:top-10 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl text-xs font-extrabold shadow-2xl border flex items-center gap-2 ${
+          className={`fixed ${
+            isMobileGameplay
+              ? "top-2"
+              : "top-14 mobile-landscape:top-2"
+          } left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl text-xs font-extrabold shadow-2xl border flex items-center gap-2 ${
             jokerUnlockNotice.unlocked
               ? "bg-emerald-600/95 border-emerald-300 text-white"
               : "bg-red-600/95 border-red-300 text-white"
@@ -1867,8 +1960,12 @@ export const Table: React.FC<TableProps> = ({
         </div>
       )}
 
-      {/* BAND 1: SINGLE-ROW RUMMYGO GLASSMORPHIC TOP HUD BAR */}
-      <header className="shrink-0 h-11 sm:h-12 mobile-landscape:h-9 w-full flex items-center justify-between gap-2 px-2.5 sm:px-4 mobile-landscape:px-2 glass-panel border-x-0 border-t-0 border-b border-white/10 z-30">
+      {/* BAND 1: SINGLE-ROW RUMMYGO GLASSMORPHIC TOP HUD BAR (Hidden on mobile viewports max-height: 520px landscape or mobile UA) */}
+      <header
+        className={`${
+          isMobileGameplay ? "hidden" : "flex mobile-landscape:hidden"
+        } shrink-0 h-11 sm:h-12 w-full items-center justify-between gap-2 px-2.5 sm:px-4 glass-panel border-x-0 border-t-0 border-b border-white/10 z-30`}
+      >
         {/* Left: RummyGo Gold Star Emblem + Room Code + Live Video Pill */}
         <div className="flex items-center gap-2 min-w-0">
           <div className="flex items-center gap-1.5 shrink-0">
@@ -2027,6 +2124,153 @@ export const Table: React.FC<TableProps> = ({
           </button>
         </div>
       </header>
+
+      {/* HEADERLESS MOBILE GAMEPLAY: TINY FLOATING CORNER MENU PILL + LIGHTWEIGHT OVERLAY */}
+      <div
+        className={`${
+          isMobileGameplay ? "flex" : "hidden mobile-landscape:flex"
+        } fixed top-2 right-2 z-40 items-center gap-1.5`}
+      >
+        {gameState &&
+          (gameState.status === "PLAYING" || gameState.status === "SHOW") && (
+            <div
+              className={`flex items-center gap-1 px-2 py-1 rounded-full border text-[10px] font-mono font-bold shadow-lg backdrop-blur-md ${
+                displayedSeconds <= 5
+                  ? "bg-red-600/85 border-red-300/70 text-white animate-pulse"
+                  : "bg-slate-950/80 border-amber-400/40 text-[#f6e09e]"
+              }`}
+            >
+              <Clock className="w-2.5 h-2.5 shrink-0" />
+              <span>{displayedSeconds}s</span>
+            </div>
+          )}
+
+        <button
+          type="button"
+          onClick={() => setShowMobileMenu((v) => !v)}
+          aria-label="Open table menu"
+          title="Table Menu (Scoreboard, Rules, Settings, Leave)"
+          className="glass-panel flex items-center gap-1 px-2 py-1.5 rounded-full border border-amber-400/45 text-[#f6e09e] hover:bg-slate-800/90 active:scale-95 transition shadow-xl"
+        >
+          <Settings className="w-3.5 h-3.5" />
+          <MoreVertical className="w-3.5 h-3.5 -ml-0.5" />
+        </button>
+      </div>
+
+      {showMobileMenu && (
+        <div
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-start justify-end p-2.5"
+          onClick={() => setShowMobileMenu(false)}
+        >
+          <div
+            className="glass-panel w-56 rounded-2xl border border-amber-400/45 shadow-2xl overflow-hidden mt-8"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Compact Table Info Row */}
+            <div className="px-3.5 py-2.5 border-b border-white/10 flex items-center justify-between gap-2 bg-slate-950/60">
+              <div className="min-w-0">
+                <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold truncate">
+                  {activeModeSubtitle}
+                </div>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <span className="text-xs font-mono font-black text-[#f6e09e]">
+                    #{roomCode}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={copyCode}
+                    className="text-slate-400 hover:text-white transition"
+                    title="Copy Room Code"
+                  >
+                    {copiedCode ? (
+                      <span className="text-[10px] text-emerald-400 font-bold">
+                        ✓
+                      </span>
+                    ) : (
+                      <Copy className="w-3 h-3" />
+                    )}
+                  </button>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMobileMenu(false)}
+                className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition"
+                aria-label="Close table menu"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* Lightweight Quick Actions */}
+            <div className="p-1.5 space-y-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMobileMenu(false);
+                  setShowScoreboard(true);
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 text-left text-xs font-bold text-amber-200 transition"
+              >
+                <Trophy className="w-3.5 h-3.5 text-[#f6e09e] shrink-0" />
+                <span>Scoreboard</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMobileMenu(false);
+                  setShowRulesModal(true);
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 text-left text-xs font-bold text-slate-100 transition"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span>Rules</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMobileMenu(false);
+                  setShowSettings(true);
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 text-left text-xs font-bold text-slate-100 transition"
+              >
+                <Settings className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                <span>Settings</span>
+              </button>
+
+              {!isFullscreen && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMobileMenu(false);
+                    void triggerFullscreenAndLandscape();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 text-left text-xs font-bold text-emerald-300 transition"
+                >
+                  <RotateCw className="w-3.5 h-3.5 shrink-0" />
+                  <span>Rotate &amp; Fullscreen</span>
+                </button>
+              )}
+
+              <div className="h-px bg-white/10 my-1" />
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMobileMenu(false);
+                  onExit();
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-red-950/60 hover:bg-red-900/80 text-left text-xs font-bold text-red-200 transition"
+              >
+                <LogOut className="w-3.5 h-3.5 shrink-0" />
+                <span>Leave Table</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* BAND 2 + BAND 3 (LiveKit VideoOverlay is mounted persistently in room/[code]/page.tsx) */}
       <VideoErrorBoundary fallback={stageElement}>
@@ -2528,7 +2772,7 @@ export const Table: React.FC<TableProps> = ({
                   Closed Joker Rummy Rules
                 </div>
                 <p className="text-[11px] leading-relaxed">
-                  The Wildcard Joker starts face-down (<strong className="text-amber-300">? Closed Joker</strong>). Select 3+ cards forming a Pure Sequence and click <strong className="text-white">Show Pure Life to Unlock Joker</strong> to reveal it for yourself. Until every active player unlocks the Joker, discarded Jokers may be picked from the Open Pile.
+                  The Wildcard Joker starts face-down (<strong className="text-amber-300">? Closed Joker</strong>). Select 3+ cards forming a Pure Sequence while holding <strong className="text-white">13 cards</strong> (discard first if holding 14) and click <strong className="text-white">Show Pure Life to Unlock Joker</strong>. Until every active player unlocks the Joker, discarded Jokers may be picked from the Open Pile.
                 </p>
               </div>
 
@@ -2537,7 +2781,7 @@ export const Table: React.FC<TableProps> = ({
                   Least Count (7-Card Show) Rules
                 </div>
                 <p className="text-[11px] leading-relaxed">
-                  7 cards each; Jokers = <strong className="text-emerald-300">0</strong>, Ace = <strong className="text-white">1</strong>, 2–10 = face value, J/Q/K = <strong className="text-white">10</strong>. Discard 1+ cards of the same rank: match the Open Card rank to skip drawing, or draw from Closed Deck / Previous Open Card. Call <strong className="text-amber-300">SHOW</strong> before discarding — Valid Show = <strong className="text-emerald-300">0</strong>, Tied = <strong className="text-amber-300">0 vs +1</strong>, False Show = <strong className="text-rose-300">+50 penalty</strong>!
+                  7 cards each; Jokers = <strong className="text-emerald-300">0</strong>, Ace = <strong className="text-white">1</strong>, 2–10 = face value, J/Q/K = <strong className="text-white">10</strong>. Discard 1+ cards of the same rank: match the Open Card rank to skip drawing, or draw from Closed Deck / Previous Open Card. Call <strong className="text-amber-300">SHOW</strong> before discarding when your hand score is <strong className="text-emerald-300">≤ 5 pts</strong> — Valid Show = <strong className="text-emerald-300">0</strong>, Tied = <strong className="text-amber-300">0 vs +1</strong>, False Show = <strong className="text-rose-300">+50 penalty</strong>!
                 </p>
               </div>
             </div>
