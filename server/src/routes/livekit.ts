@@ -3,7 +3,7 @@ import jwt from "jsonwebtoken";
 import { AccessToken } from "livekit-server-sdk";
 import { config } from "../config";
 import { prisma } from "../db/prisma";
-import { AuthTokenPayload } from "./auth";
+import { AuthTokenPayload, ensureUserExistsFromToken } from "../middleware/auth";
 
 export interface RoomMembershipChecker {
   isActiveMember(roomCode: string, userId: string): boolean;
@@ -26,7 +26,18 @@ export function createLiveKitRouter(roomManager?: RoomMembershipChecker): Router
     let user: AuthTokenPayload;
     try {
       const authToken = authHeader.split(" ")[1];
-      user = jwt.verify(authToken, config.jwtSecret) as AuthTokenPayload;
+      const decoded = jwt.verify(authToken, config.jwtSecret) as AuthTokenPayload;
+      const ensured = await ensureUserExistsFromToken(decoded);
+      if (!ensured) {
+        res.status(401).json({ error: "Session expired — please sign in again" });
+        return;
+      }
+      user = {
+        id: ensured.id,
+        userId: ensured.id,
+        username: ensured.username,
+        isGuest: ensured.isGuest,
+      };
     } catch {
       res.status(401).json({ error: "Invalid or expired token" });
       return;

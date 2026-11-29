@@ -1,28 +1,7 @@
-import { NextFunction, Response, Router } from "express";
-import jwt from "jsonwebtoken";
-import { config } from "../config";
+import { Response, Router } from "express";
 import { FriendshipRecord, prisma, UserRecord } from "../db/prisma";
+import { AuthenticatedRequest, authMiddleware } from "../middleware/auth";
 import { RoomManager } from "../socket/roomManager";
-import { AuthenticatedRequest, AuthTokenPayload } from "./auth";
-
-function authenticate(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): void {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    res.status(401).json({ error: "Token required" });
-    return;
-  }
-  try {
-    const token = authHeader.split(" ")[1];
-    req.user = jwt.verify(token, config.jwtSecret) as AuthTokenPayload;
-    next();
-  } catch {
-    res.status(401).json({ error: "Invalid token" });
-  }
-}
 
 export function createFriendsRouter(roomManager?: RoomManager): Router {
   const router = Router();
@@ -30,7 +9,7 @@ export function createFriendsRouter(roomManager?: RoomManager): Router {
   // GET /api/friends - Accepted friends (with live isOnline & inRoomCode) + incoming/outgoing pending requests
   router.get(
     "/",
-    authenticate,
+    authMiddleware,
     async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       try {
         const user = req.user;
@@ -107,7 +86,7 @@ export function createFriendsRouter(roomManager?: RoomManager): Router {
   // POST /api/friends/request - Send friend request by targetUserId or username
   router.post(
     "/request",
-    authenticate,
+    authMiddleware,
     async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       try {
         const user = req.user;
@@ -238,7 +217,7 @@ export function createFriendsRouter(roomManager?: RoomManager): Router {
   // POST /api/friends/respond - Accept or decline a pending request
   router.post(
     "/respond",
-    authenticate,
+    authMiddleware,
     async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       try {
         const user = req.user;
@@ -313,7 +292,7 @@ export function createFriendsRouter(roomManager?: RoomManager): Router {
   // DELETE /api/friends/:friendId - Remove a friend (matches friendship id OR friend's userId)
   router.delete(
     "/:friendId",
-    authenticate,
+    authMiddleware,
     async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       try {
         const user = req.user;
@@ -366,7 +345,7 @@ export function createFriendsRouter(roomManager?: RoomManager): Router {
   // GET /api/friends/history - Match history and recent games
   router.get(
     "/history",
-    authenticate,
+    authMiddleware,
     async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       try {
         const user = req.user;

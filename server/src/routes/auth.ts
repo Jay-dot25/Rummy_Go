@@ -3,18 +3,15 @@ import { Request, Response, Router } from "express";
 import jwt from "jsonwebtoken";
 import { config } from "../config";
 import { prisma } from "../db/prisma";
+import {
+  AuthenticatedRequest,
+  AuthTokenPayload,
+  ensureUserExistsFromToken,
+} from "../middleware/auth";
+
+export { AuthenticatedRequest, AuthTokenPayload };
 
 export const authRouter = Router();
-
-export interface AuthTokenPayload {
-  userId: string;
-  username: string;
-  isGuest: boolean;
-}
-
-export interface AuthenticatedRequest extends Request {
-  user?: AuthTokenPayload;
-}
 
 export function generateToken(payload: AuthTokenPayload): string {
   return jwt.sign(payload, config.jwtSecret, { expiresIn: "30d" });
@@ -193,20 +190,9 @@ authRouter.get("/me", async (req: Request, res: Response): Promise<void> => {
     const token = authHeader.split(" ")[1];
     const decoded = jwt.verify(token, config.jwtSecret) as AuthTokenPayload;
 
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.userId },
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        profileImage: true,
-        isGuest: true,
-        createdAt: true,
-      },
-    });
-
+    const user = await ensureUserExistsFromToken(decoded);
     if (!user) {
-      res.status(404).json({ error: "User not found" });
+      res.status(401).json({ error: "Session expired — please sign in again" });
       return;
     }
 
@@ -234,19 +220,9 @@ authRouter.patch("/me", async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    const currentUser = await prisma.user.findUnique({
-      where: { id: decoded.userId },
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        profileImage: true,
-        isGuest: true,
-      },
-    });
-
+    const currentUser = await ensureUserExistsFromToken(decoded);
     if (!currentUser) {
-      res.status(404).json({ error: "User not found" });
+      res.status(401).json({ error: "Session expired — please sign in again" });
       return;
     }
 

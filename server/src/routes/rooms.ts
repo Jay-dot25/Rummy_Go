@@ -1,13 +1,12 @@
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
-import { NextFunction, Request, Response, Router } from "express";
-import jwt from "jsonwebtoken";
+import { Request, Response, Router } from "express";
 import QRCode from "qrcode";
 import { config } from "../config";
 import { prisma, RoomPlayerRecord } from "../db/prisma";
 import { GameMode } from "../engine/types";
+import { AuthenticatedRequest, authMiddleware } from "../middleware/auth";
 import { RoomManager } from "../socket/roomManager";
-import { AuthenticatedRequest, AuthTokenPayload } from "./auth";
 
 const VALID_GAME_MODES = new Set<GameMode>([
   "POOL_RUMMY",
@@ -35,29 +34,13 @@ function generateRoomCode(): string {
   return code;
 }
 
-// Middleware to authenticate user for room actions
-function authenticate(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    res.status(401).json({ error: "Authentication token required" });
-    return;
-  }
-  try {
-    const token = authHeader.split(" ")[1];
-    req.user = jwt.verify(token, config.jwtSecret) as AuthTokenPayload;
-    next();
-  } catch {
-    res.status(401).json({ error: "Invalid token" });
-  }
-}
-
 export function createRoomsRouter(roomManager?: RoomManager): Router {
   const router = Router();
 
   // POST /api/rooms/create - Create private room
   router.post(
     "/create",
-    authenticate,
+    authMiddleware,
     async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       try {
         const user = req.user;

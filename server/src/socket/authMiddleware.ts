@@ -1,12 +1,12 @@
 import jwt from "jsonwebtoken";
 import { Socket } from "socket.io";
 import { config } from "../config";
-import { AuthTokenPayload } from "../routes/auth";
+import { AuthTokenPayload, ensureUserExistsFromToken } from "../middleware/auth";
 
-export function socketAuthMiddleware(
+export async function socketAuthMiddleware(
   socket: Socket,
   next: (err?: Error) => void
-): void {
+): Promise<void> {
   try {
     const authToken = socket.handshake.auth?.token;
     const headerAuth = socket.handshake.headers?.authorization;
@@ -22,7 +22,17 @@ export function socketAuthMiddleware(
     }
 
     const decoded = jwt.verify(token, config.jwtSecret) as AuthTokenPayload;
-    (socket.data as { user?: AuthTokenPayload }).user = decoded;
+    const ensured = await ensureUserExistsFromToken(decoded);
+    if (!ensured) {
+      return next(new Error("Session expired — please sign in again"));
+    }
+
+    (socket.data as { user?: AuthTokenPayload }).user = {
+      id: ensured.id,
+      userId: ensured.id,
+      username: ensured.username,
+      isGuest: ensured.isGuest,
+    };
     next();
   } catch {
     next(new Error("Invalid authentication token"));
