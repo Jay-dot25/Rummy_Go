@@ -9,6 +9,9 @@ import { useGameStore } from "../store/useGameStore";
 import {
   Card,
   FriendPresenceUpdate,
+  GameMode,
+  JokerUnlockRequestPayload,
+  JokerUnlockResultPayload,
   LobbyPlayer,
   PublicGameState,
   RoomInvite,
@@ -44,6 +47,10 @@ export function useSocket(roomCode?: string, options?: UseSocketOptions) {
     setError,
     setKickedMessage,
     setPendingInvite,
+    setPendingJokerVerifyRequest,
+    setJokerUnlockPending,
+    setJokerUnlockNotice,
+    setRoomSettingsOverride,
     addChatMessage,
     clearChatBubble,
     addReaction,
@@ -91,6 +98,57 @@ export function useSocket(roomCode?: string, options?: UseSocketOptions) {
       setLobbyPlayers(data.players);
     });
 
+    socket.on(
+      "ROOM_SETTINGS_UPDATE",
+      (data: { roomCode: string; gameMode: GameMode; targetPoints: number }) => {
+        if (data && data.roomCode) {
+          setRoomSettingsOverride({
+            roomCode: data.roomCode.toUpperCase(),
+            gameMode: data.gameMode,
+            targetPoints: data.targetPoints,
+          });
+        }
+      }
+    );
+
+    socket.on(
+      "PURE_LIFE_VERIFY_REQUEST",
+      (req: JokerUnlockRequestPayload) => {
+        setPendingJokerVerifyRequest(req);
+        soundEffects.playInviteChime(useGameStore.getState().isMuted);
+      }
+    );
+
+    socket.on(
+      "JOKER_UNLOCK_PENDING",
+      (data: {
+        requestId: string;
+        verifierUsername: string;
+        expiresAt: number;
+      }) => {
+        setJokerUnlockPending(data);
+      }
+    );
+
+    socket.on("JOKER_UNLOCK_RESULT", (res: JokerUnlockResultPayload) => {
+      setPendingJokerVerifyRequest(null);
+      setJokerUnlockPending(null);
+      const currentUserId = useAuthStore.getState().user?.id;
+      if (currentUserId === res.requesterId) {
+        setJokerUnlockNotice({
+          id: Date.now(),
+          unlocked: res.unlocked,
+          message: res.reason,
+        });
+        setTimeout(() => {
+          const cur = useGameStore.getState().jokerUnlockNotice;
+          if (cur && Date.now() - cur.id >= 4800) {
+            setJokerUnlockNotice(null);
+          }
+        }, 5000);
+      }
+    });
+
     socket.on("RETURNED_TO_LOBBY", () => {
       resetToLobbyStore();
     });
@@ -115,6 +173,7 @@ export function useSocket(roomCode?: string, options?: UseSocketOptions) {
         fromUsername: fromName,
         fromUserId: fromId,
         targetPoints: invite.targetPoints ?? 101,
+        gameMode: invite.gameMode ?? "POOL_RUMMY",
         playerCount: invite.playerCount,
         maxPlayers: invite.maxPlayers,
         timestamp: invite.timestamp ?? Date.now(),
@@ -183,6 +242,10 @@ export function useSocket(roomCode?: string, options?: UseSocketOptions) {
     setError,
     setKickedMessage,
     setPendingInvite,
+    setPendingJokerVerifyRequest,
+    setJokerUnlockPending,
+    setJokerUnlockNotice,
+    setRoomSettingsOverride,
     addChatMessage,
     clearChatBubble,
     addReaction,
@@ -262,6 +325,35 @@ export function useSocket(roomCode?: string, options?: UseSocketOptions) {
     useGameStore.getState().clearSelection();
   }, []);
 
+  const discardCards = useCallback((cardIds: string[]) => {
+    if (!cardIds || cardIds.length === 0) return;
+    socketRef.current?.emit("DISCARD_CARDS", { cardIds });
+    useGameStore.getState().clearSelection();
+  }, []);
+
+  const callLeastCountShow = useCallback(() => {
+    socketRef.current?.emit("CALL_SHOW");
+  }, []);
+
+  const requestJokerUnlock = useCallback((cardIds: string[]) => {
+    socketRef.current?.emit("REQUEST_JOKER_UNLOCK", { cardIds });
+  }, []);
+
+  const respondJokerUnlock = useCallback(
+    (requestId: string, decision: "ACCEPT" | "REJECT") => {
+      socketRef.current?.emit("RESPOND_JOKER_UNLOCK", { requestId, decision });
+      useGameStore.getState().setPendingJokerVerifyRequest(null);
+    },
+    []
+  );
+
+  const updateRoomSettings = useCallback(
+    (settings: { gameMode?: GameMode; targetPoints?: number }) => {
+      socketRef.current?.emit("UPDATE_ROOM_SETTINGS", settings);
+    },
+    []
+  );
+
   const declareGame = useCallback((melds: Card[][], declareCardId: string) => {
     socketRef.current?.emit("DECLARE", { melds, declareCardId });
   }, []);
@@ -321,6 +413,11 @@ export function useSocket(roomCode?: string, options?: UseSocketOptions) {
     returnToLobby,
     drawCard,
     discardCard,
+    discardCards,
+    callLeastCountShow,
+    requestJokerUnlock,
+    respondJokerUnlock,
+    updateRoomSettings,
     declareGame,
     submitMelds,
     dropGame,

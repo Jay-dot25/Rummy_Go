@@ -51,6 +51,8 @@ export interface PlayerPublicInfo {
   score: number;
 }
 
+export type GameMode = "POOL_RUMMY" | "CLOSED_JOKER" | "LEAST_COUNT";
+
 export type GameStatus =
   | "WAITING"
   | "TOSS"
@@ -61,7 +63,46 @@ export type GameStatus =
   | "ROUND_END"
   | "GAME_OVER";
 
-export type TurnPhase = "DRAW" | "DISCARD";
+export type TurnPhase = "DRAW" | "DISCARD" | "MUST_DRAW";
+
+export interface JokerUnlockRequestPayload {
+  requestId: string;
+  roomCode: string;
+  requesterId: string;
+  requesterUsername: string;
+  verifierId: string;
+  verifierUsername: string;
+  cards: Card[];
+  expiresAt: number;
+}
+
+export interface JokerUnlockResultPayload {
+  requestId: string;
+  roomCode: string;
+  requesterId: string;
+  requesterUsername: string;
+  verifierId: string;
+  unlocked: boolean;
+  reason: string;
+  jokerRevealedToAll: boolean;
+}
+
+export interface LeastCountShowResult {
+  callerId: string;
+  callerUsername: string;
+  outcome: "VALID" | "TIED" | "FALSE";
+  callerRawScore: number;
+  lowestScore: number;
+  playerOutcomes: Record<
+    string,
+    {
+      rawScore: number;
+      pointsAwarded: number;
+      badge: "VALID_SHOW" | "TIED_SHOW" | "FALSE_SHOW" | "LOWEST_WINNER" | "HAND_SCORE";
+      label: string;
+    }
+  >;
+}
 
 export interface TossResult {
   playerId: string;
@@ -86,6 +127,7 @@ export interface PublicGameState {
   gameId: string;
   roomId: string;
   roomCode: string;
+  gameMode: GameMode;
   status: GameStatus;
   roundNumber: number;
   roundCount: number;
@@ -103,7 +145,11 @@ export interface PublicGameState {
   tossEndsAt?: number | null;
   wildJoker: Card | null;
   wildRank?: Rank;
+  wildJokerHidden?: boolean;
+  jokerRevealedToAll?: boolean;
+  jokerUnlockedPlayerIds?: string[];
   topDiscardCard: Card | null;
+  previousOpenCard?: Card | null;
   isInitialOpenCard: boolean;
   turnCount: number;
   recentDiscards?: Card[];
@@ -120,13 +166,17 @@ export interface PublicGameState {
       | "DROP"
       | "DECLARE"
       | "SUBMIT_MELDS"
-      | "SKIP_OFFLINE";
+      | "SKIP_OFFLINE"
+      | "SHOW"
+      | "UNLOCK_JOKER";
     card?: Card;
+    cards?: Card[];
     timestamp: number;
   };
   winnerId?: string;
   winnerMelds?: Card[][];
   roundRevealedHands?: Record<string, Card[][]>;
+  leastCountShowResult?: LeastCountShowResult;
   submittedMeldPlayerIds?: string[];
   roundScores?: Record<string, { points: number; totalScore: number; reason: string }>;
   roundHistory?: RoundHistoryEntry[];

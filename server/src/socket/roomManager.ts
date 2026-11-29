@@ -3,8 +3,20 @@ import crypto from "crypto";
 import { Server, Socket } from "socket.io";
 import { prisma } from "../db/prisma";
 import { Game } from "../engine/Game";
-import { Card, PublicGameState } from "../engine/types";
+import { LeastCountGame } from "../engine/LeastCountGame";
+import { Card, GameMode, PublicGameState } from "../engine/types";
 import { AuthTokenPayload } from "../routes/auth";
+
+export type ActiveGameInstance = Game | LeastCountGame;
+
+function normalizeGameMode(input: unknown): GameMode {
+  if (typeof input === "string") {
+    const upper = input.trim().toUpperCase();
+    if (upper === "CLOSED_JOKER") return "CLOSED_JOKER";
+    if (upper === "LEAST_COUNT") return "LEAST_COUNT";
+  }
+  return "POOL_RUMMY";
+}
 
 interface ActiveLobbyPlayer {
   userId: string;
@@ -34,6 +46,7 @@ interface PendingRoomInvite {
   fromUsername: string;
   targetUserId: string;
   targetPoints: number;
+  gameMode: GameMode;
   playerCount: number;
   expiresAt: number;
 }
@@ -43,6 +56,7 @@ export interface RoomManagerOptions {
   turnTimeLimitSeconds?: number;
   showTimeLimitSeconds?: number;
   tossDurationMs?: number;
+  jokerUnlockTimeoutMs?: number;
   roundEndAutoAdvanceMs?: number;
 }
 
@@ -59,12 +73,13 @@ export class RoomManager {
   private turnTimeLimitSeconds: number;
   private showTimeLimitSeconds: number;
   private tossDurationMs: number;
+  private jokerUnlockTimeoutMs: number;
   private roundEndAutoAdvanceMs: number;
 
   // roomCode -> Map of userId -> ActiveLobbyPlayer
   private lobbyPlayers: Map<string, Map<string, ActiveLobbyPlayer>> = new Map();
-  // roomCode -> Game instance
-  private activeGames: Map<string, Game> = new Map();
+  // roomCode -> Game or LeastCountGame instance
+  private activeGames: Map<string, ActiveGameInstance> = new Map();
   // userId -> primary active socketId
   private userSockets: Map<string, string> = new Map();
   // Global onlineUsers map: userId -> Set of all currently connected socketIds (multi-tab safe)
@@ -102,6 +117,10 @@ export class RoomManager {
         : !Number.isNaN(envTossMs)
         ? Math.max(0, envTossMs)
         : 3500;
+    this.jokerUnlockTimeoutMs =
+      options.jokerUnlockTimeoutMs !== undefined
+        ? Math.max(50, options.jokerUnlockTimeoutMs)
+        : 10000;
     this.roundEndAutoAdvanceMs =
       options.roundEndAutoAdvanceMs !== undefined
         ? Math.max(0, options.roundEndAutoAdvanceMs)
@@ -128,9 +147,27 @@ export class RoomManager {
   }
 
   /**
-   * Exposes the in-memory Game instance for a room (useful for tests & diagnostics).
+   * Stops all active game & room timers (used for graceful shutdown and tests).
    */
-  public getActiveGame(roomCode: string): Game | undefined {
+  public dispose(): void {
+    for (const game of this.activeGames.values()) {
+      game.stopTimer();
+    }
+    this.activeGames.clear();
+    for (const timer of this.roundEndTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.roundEndTimers.clear();
+    for (const timer of this.hostTransferTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.hostTransferTimers.clear();
+  }
+
+  /**
+   * Exposes the in-memory Game / LeastCountGame instance for a room (useful for tests & diagnostics).
+   */
+  public getActiveGame(roomCode: string): ActiveGameInstance | undefined {
     return this.activeGames.get(roomCode.trim().toUpperCase());
   }
 
@@ -554,14 +591,13 @@ export class RoomManager {
         game.resumeTimer();
       }
 
-      const refreshedState = game.getPublicState();
-      // Broadcast updated public state (connection status + restarted turnEndsAt)
-      this.io.to(roomChannel).emit("GAME_STATE_UPDATE", refreshedState);
+      // Broadcast updated public state (viewer-sanitized in CLOSED_JOKER mode)
+      this.emitGameState(code, game);
       // Also emit directly to reconnecting socket in case mock IO doesn't route room broadcasts
-      socket.emit("GAME_STATE_UPDATE", refreshedState);
+      socket.emit("GAME_STATE_UPDATE", game.getPublicStateForPlayer(user.userId));
 
-      // CRITICAL: Emit private cards ONLY to this player (once cards have been dealt)
-      const privateCards = game.getPlayerCards(user.userId);
+      // CRITICAL: Emit private cards ONLY to this player (sanitized in CLOSED_JOKER mode)
+      const privateCards = game.getPrivateHandForPlayer(user.userId);
       if (privateCards.length > 0) {
         socket.emit("PRIVATE_HAND_UPDATE", {
           type: "PRIVATE_HAND_UPDATE",
@@ -645,7 +681,7 @@ export class RoomManager {
         ) {
           game.setPlayerConnection(userId, "DISCONNECTED");
           const publicState = game.getPublicState();
-          this.io.to(`room_${roomCode}`).emit("GAME_STATE_UPDATE", publicState);
+          this.emitGameState(roomCode, game);
           const anyConnected = publicState.players.some(
             (p) => !p.hasDropped && !p.isEliminated && p.connectionStatus === "CONNECTED"
           );
@@ -777,6 +813,74 @@ export class RoomManager {
       }
     });
 
+    // Event: UPDATE_ROOM_SETTINGS (Host only while in WAITING lobby)
+    socket.on(
+      "UPDATE_ROOM_SETTINGS",
+      async (payload: { gameMode?: unknown; targetPoints?: unknown }) => {
+        const session = this.socketSessions.get(socket.id);
+        if (!session) return;
+        const { roomCode, userId } = session;
+
+        const playersMap = this.lobbyPlayers.get(roomCode);
+        const hostPlayer = playersMap?.get(userId);
+        if (!hostPlayer || !hostPlayer.isHost) {
+          socket.emit("ERROR", {
+            message: "Only the room host can update table settings",
+          });
+          return;
+        }
+
+        const existingGame = this.activeGames.get(roomCode);
+        if (
+          existingGame &&
+          existingGame.status !== "WAITING" &&
+          existingGame.status !== "GAME_OVER"
+        ) {
+          socket.emit("ERROR", {
+            message: "Cannot change mode or pool target while a game is in progress",
+          });
+          return;
+        }
+
+        try {
+          const room = await prisma.room.findUnique({ where: { roomCode } });
+          if (!room) return;
+
+          const nextGameMode =
+            payload?.gameMode !== undefined
+              ? normalizeGameMode(payload.gameMode)
+              : normalizeGameMode(room.gameMode);
+
+          const parsedPts = parseInt(String(payload?.targetPoints ?? ""), 10);
+          const nextTargetPoints =
+            parsedPts === 201
+              ? 201
+              : parsedPts === 101
+              ? 101
+              : room.targetPoints ?? 101;
+
+          await prisma.room.update({
+            where: { roomCode },
+            data: {
+              gameMode: nextGameMode,
+              targetPoints: nextTargetPoints,
+            },
+          });
+
+          this.io.to(`room_${roomCode}`).emit("ROOM_SETTINGS_UPDATE", {
+            roomCode,
+            gameMode: nextGameMode,
+            targetPoints: nextTargetPoints,
+          });
+        } catch (err: unknown) {
+          console.error("UPDATE_ROOM_SETTINGS error:", err);
+          socket.emit("ERROR", {
+            message: getErrorMessage(err, "Failed to update room settings"),
+          });
+        }
+      }
+    );
+
     // Event: START_GAME (Host only)
     socket.on("START_GAME", async () => {
       const session = this.socketSessions.get(socket.id);
@@ -840,17 +944,22 @@ export class RoomManager {
         this.clearRoundEndTimer(roomCode);
         this.returnedToLobby.delete(roomCode);
 
-        // Initialize Game Engine in Pool Points Mode (101 / 201 targetPoints)
+        // Initialize Game Engine in selected mode (POOL_RUMMY | CLOSED_JOKER | LEAST_COUNT)
         const targetPoints = room.targetPoints || 101;
-        const game = new Game(`game_${roomCode}_${Date.now()}`, room.id, roomCode, {
+        const gameMode = normalizeGameMode(room.gameMode);
+        const gameId = `game_${roomCode}_${Date.now()}`;
+
+        const sharedOptions = {
+          gameMode,
           turnTimeLimitSeconds: this.getRoomTurnTimeLimit(roomCode),
           showTimeLimitSeconds: this.showTimeLimitSeconds,
           tossDurationMs: this.tossDurationMs,
+          jokerUnlockTimeoutMs: this.jokerUnlockTimeoutMs,
           targetPoints,
           entryPoints: room.entryPoints,
-          onStateUpdate: (state) => {
+          onStateUpdate: (state: PublicGameState) => {
             console.log(
-              `START_GAME: onStateUpdate called, status=${state.status}, round=${state.roundNumber} (Pool ${state.targetPoints}), turn=${state.currentTurnPlayerId}`
+              `START_GAME: onStateUpdate called, mode=${state.gameMode}, status=${state.status}, round=${state.roundNumber} (Pool ${state.targetPoints}), turn=${state.currentTurnPlayerId}`
             );
             // Keep lobby seat numbers synced with toss-determined seat order
             if (state.status === "TOSS") {
@@ -868,15 +977,15 @@ export class RoomManager {
             } else if (state.status !== "ROUND_END") {
               this.clearRoundEndTimer(roomCode);
             }
-            this.io.to(`room_${roomCode}`).emit("GAME_STATE_UPDATE", state);
+            this.emitGameState(roomCode, game, state.lastAction);
             if (state.status === "ROUND_END" || state.status === "GAME_OVER") {
               void this.persistRoundEnd(game, state);
             }
           },
-          onPrivateUpdate: (playerId, cards) => {
+          onPrivateUpdate: (playerId: string, cards: Card[]) => {
             this.deliverPrivateHand(roomCode, playerId, cards);
           },
-          onRemoveOfflinePlayer: (offlineUserId) => {
+          onRemoveOfflinePlayer: (offlineUserId: string) => {
             const lMap = this.lobbyPlayers.get(roomCode);
             const removed = lMap?.get(offlineUserId);
             if (lMap) {
@@ -891,7 +1000,56 @@ export class RoomManager {
               this.broadcastLobby(roomCode);
             }
           },
-        });
+          onJokerUnlockRequest: (reqPayload: import("../engine/types").JokerUnlockRequestPayload) => {
+            // Send PURE_LIFE_VERIFY_REQUEST ONLY to the verifying next active player
+            const delivered = this.emitToUser(
+              reqPayload.verifierId,
+              "PURE_LIFE_VERIFY_REQUEST",
+              reqPayload
+            );
+            if (delivered === 0) {
+              const fallbackSid = this.lobbyPlayers
+                .get(roomCode)
+                ?.get(reqPayload.verifierId)?.socketId;
+              if (fallbackSid) {
+                this.findSocketById(fallbackSid)?.emit(
+                  "PURE_LIFE_VERIFY_REQUEST",
+                  reqPayload
+                );
+              }
+            }
+            // Inform requester their verification request is awaiting inspection
+            this.emitToUser(reqPayload.requesterId, "JOKER_UNLOCK_PENDING", {
+              requestId: reqPayload.requestId,
+              roomCode,
+              verifierId: reqPayload.verifierId,
+              verifierUsername: reqPayload.verifierUsername,
+              expiresAt: reqPayload.expiresAt,
+            });
+          },
+          onJokerUnlockResult: (resPayload: import("../engine/types").JokerUnlockResultPayload) => {
+            this.emitToUser(
+              resPayload.requesterId,
+              "JOKER_UNLOCK_RESULT",
+              resPayload
+            );
+            this.emitToUser(
+              resPayload.verifierId,
+              "JOKER_UNLOCK_RESULT",
+              resPayload
+            );
+            if (!resPayload.unlocked) {
+              this.emitToUser(resPayload.requesterId, "ERROR", {
+                message: resPayload.reason,
+              });
+            }
+          },
+        };
+
+        const game: ActiveGameInstance =
+          gameMode === "LEAST_COUNT"
+            ? new LeastCountGame(gameId, room.id, roomCode, sharedOptions)
+            : new Game(gameId, room.id, roomCode, sharedOptions);
 
         for (const p of activePlayers) {
           game.addPlayer(p.userId, p.username, p.profileImage, p.seatNumber);
@@ -1096,21 +1254,133 @@ export class RoomManager {
       }
     });
 
-    // Event: DISCARD_CARD
-    socket.on("DISCARD_CARD", ({ cardId }: { cardId: string }) => {
+    // Event: DISCARD_CARD (supports single cardId OR multi-card cardIds in LEAST_COUNT)
+    const handleDiscardEvent = async (payload: {
+      cardId?: string;
+      cardIds?: string[];
+    }) => {
       const session = this.socketSessions.get(socket.id);
       if (!session) return;
       const game = this.activeGames.get(session.roomCode);
       if (!game) return;
 
       try {
-        game.discardCard(session.userId, cardId);
+        if (game instanceof LeastCountGame) {
+          const ids =
+            Array.isArray(payload?.cardIds) && payload.cardIds.length > 0
+              ? payload.cardIds
+              : typeof payload?.cardId === "string" && payload.cardId
+              ? [payload.cardId]
+              : [];
+          const result = game.discardCards(session.userId, ids);
+          if (game.status === "ROUND_END" || game.status === "GAME_OVER") {
+            await this.persistRoundEnd(game, result.publicState);
+          }
+        } else {
+          const cid =
+            typeof payload?.cardId === "string"
+              ? payload.cardId
+              : Array.isArray(payload?.cardIds)
+              ? payload.cardIds[0]
+              : "";
+          game.discardCard(session.userId, cid);
+        }
       } catch (err: unknown) {
         socket.emit("ERROR", {
           message: getErrorMessage(err, "Invalid discard action"),
         });
       }
-    });
+    };
+
+    socket.on("DISCARD_CARD", handleDiscardEvent);
+    socket.on("DISCARD_CARDS", handleDiscardEvent);
+
+    // Event: CALL_SHOW / LEAST_COUNT_SHOW (Least Count mode Show action)
+    const handleLeastCountShow = async () => {
+      const session = this.socketSessions.get(socket.id);
+      if (!session) return;
+      const game = this.activeGames.get(session.roomCode);
+      if (!game) return;
+
+      if (!(game instanceof LeastCountGame)) {
+        socket.emit("ERROR", {
+          message: "Show is only available in Least Count mode",
+        });
+        return;
+      }
+
+      try {
+        const result = game.callShow(session.userId);
+        if (game.status === "ROUND_END" || game.status === "GAME_OVER") {
+          await this.persistRoundEnd(game, result.publicState);
+        }
+      } catch (err: unknown) {
+        socket.emit("ERROR", {
+          message: getErrorMessage(err, "Show failed"),
+        });
+      }
+    };
+    socket.on("CALL_SHOW", handleLeastCountShow);
+    socket.on("LEAST_COUNT_SHOW", handleLeastCountShow);
+
+    // Event: REQUEST_JOKER_UNLOCK (Closed Joker Pure Life verification request)
+    socket.on(
+      "REQUEST_JOKER_UNLOCK",
+      (payload: { cardIds?: unknown }) => {
+        const session = this.socketSessions.get(socket.id);
+        if (!session) return;
+        const game = this.activeGames.get(session.roomCode);
+        if (!game) return;
+
+        if (!(game instanceof Game) || game.gameMode !== "CLOSED_JOKER") {
+          socket.emit("ERROR", {
+            message: "Joker unlock is only available in Closed Joker mode",
+          });
+          return;
+        }
+
+        try {
+          const cardIds = Array.isArray(payload?.cardIds)
+            ? payload.cardIds.filter((id): id is string => typeof id === "string")
+            : [];
+          game.requestJokerUnlock(session.userId, cardIds);
+        } catch (err: unknown) {
+          socket.emit("ERROR", {
+            message: getErrorMessage(err, "Failed to request Joker unlock"),
+          });
+        }
+      }
+    );
+
+    // Event: RESPOND_JOKER_UNLOCK (Verifier clicks Accept / Reject on Pure Life popup)
+    socket.on(
+      "RESPOND_JOKER_UNLOCK",
+      (payload: { requestId?: unknown; decision?: unknown }) => {
+        const session = this.socketSessions.get(socket.id);
+        if (!session) return;
+        const game = this.activeGames.get(session.roomCode);
+        if (!game) return;
+
+        if (!(game instanceof Game) || game.gameMode !== "CLOSED_JOKER") {
+          socket.emit("ERROR", {
+            message: "Joker unlock is only available in Closed Joker mode",
+          });
+          return;
+        }
+
+        try {
+          const requestId =
+            typeof payload?.requestId === "string" ? payload.requestId : "";
+          const decision =
+            payload?.decision === "ACCEPT" ? "ACCEPT" : "REJECT";
+          game.resolveJokerUnlock(requestId, session.userId, decision);
+        } catch (err: unknown) {
+          socket.emit("ERROR", {
+            message: getErrorMessage(err, "Failed to respond to Joker unlock"),
+          });
+        }
+      }
+    );
 
     // Event: DECLARE
     socket.on(
@@ -1120,6 +1390,12 @@ export class RoomManager {
         if (!session) return;
         const game = this.activeGames.get(session.roomCode);
         if (!game) return;
+        if (!(game instanceof Game)) {
+          socket.emit("ERROR", {
+            message: "Declare is not available in Least Count mode — use Show instead",
+          });
+          return;
+        }
 
         try {
           const result = game.declare(session.userId, melds, declareCardId);
@@ -1147,6 +1423,7 @@ export class RoomManager {
         if (!session) return;
         const game = this.activeGames.get(session.roomCode);
         if (!game) return;
+        if (!(game instanceof Game)) return;
 
         try {
           const melds = Array.isArray(payload?.melds) ? payload.melds : [];
@@ -1289,6 +1566,7 @@ export class RoomManager {
 
           const inviteId = crypto.randomUUID();
           const targetPoints = room.targetPoints ?? 101;
+          const gameMode = normalizeGameMode(room.gameMode);
           const pendingInvite: PendingRoomInvite = {
             inviteId,
             roomCode: room.roomCode,
@@ -1297,6 +1575,7 @@ export class RoomManager {
             fromUsername: user.username,
             targetUserId,
             targetPoints,
+            gameMode,
             playerCount: currentPlayerCount,
             expiresAt: Date.now() + 60_000,
           };
@@ -1311,6 +1590,7 @@ export class RoomManager {
             fromUsername: user.username,
             fromUserId: user.userId,
             targetPoints,
+            gameMode,
             playerCount: currentPlayerCount,
             maxPlayers: room.maxPlayers,
             timestamp: Date.now(),
@@ -1468,6 +1748,7 @@ export class RoomManager {
           const inviteId = crypto.randomUUID();
           const currentPlayerCount = this.lobbyPlayers.get(code)?.size ?? 0;
           const targetPoints = room.targetPoints ?? 101;
+          const gameMode = normalizeGameMode(room.gameMode);
           this.pendingRoomInvites.set(inviteId, {
             inviteId,
             roomCode: room.roomCode,
@@ -1476,6 +1757,7 @@ export class RoomManager {
             fromUsername: user.username,
             targetUserId: friendId,
             targetPoints,
+            gameMode,
             playerCount: currentPlayerCount,
             expiresAt: Date.now() + 60_000,
           });
@@ -1489,6 +1771,7 @@ export class RoomManager {
             fromUsername: user.username,
             fromUserId: user.userId,
             targetPoints,
+            gameMode,
             playerCount: currentPlayerCount,
             maxPlayers: room.maxPlayers,
             timestamp: Date.now(),
@@ -1622,7 +1905,7 @@ export class RoomManager {
         if (game && (!player || isActivePlayerSocket)) {
           game.setPlayerConnection(userId, "DISCONNECTED");
           const publicState = game.getPublicState();
-          this.io.to(`room_${roomCode}`).emit("GAME_STATE_UPDATE", publicState);
+          this.emitGameState(roomCode, game);
 
           // Pause turn/show/toss timer if no active (non-dropped) player is connected,
           // preventing the timer from firing for an abandoned game.
@@ -1735,7 +2018,57 @@ export class RoomManager {
     }
   }
 
-  private scheduleAutoNextRound(roomCode: string, game: Game): void {
+  /**
+   * Emits GAME_STATE_UPDATE to room members.
+   * - In CLOSED_JOKER mode: emits viewer-specific state to each connected socket so locked players
+   *   STRICTLY receive wildJoker: null & wildJokerHidden: true while unlocked players receive the revealed joker.
+   * - In POOL_RUMMY / LEAST_COUNT: broadcasts standard shared public state to the room channel.
+   */
+  private emitGameState(
+    roomCode: string,
+    game: ActiveGameInstance,
+    lastAction?: PublicGameState["lastAction"]
+  ): void {
+    if (game.gameMode !== "CLOSED_JOKER") {
+      this.io
+        .to(`room_${roomCode}`)
+        .emit("GAME_STATE_UPDATE", game.getPublicState(lastAction));
+      return;
+    }
+
+    const deliveredSocketIds = new Set<string>();
+
+    // Deliver tailored state to every active socket session in this room
+    for (const [sid, sess] of this.socketSessions.entries()) {
+      if (sess.roomCode !== roomCode) continue;
+      const sock = this.findSocketById(sid);
+      if (sock) {
+        sock.emit(
+          "GAME_STATE_UPDATE",
+          game.getPublicStateForPlayer(sess.userId, lastAction)
+        );
+        deliveredSocketIds.add(sid);
+      }
+    }
+
+    // Also check lobbyPlayers mapping in case a socket wasn't in socketSessions
+    const lMap = this.lobbyPlayers.get(roomCode);
+    if (lMap) {
+      for (const lp of lMap.values()) {
+        if (!lp.socketId || deliveredSocketIds.has(lp.socketId)) continue;
+        const sock = this.findSocketById(lp.socketId);
+        if (sock) {
+          sock.emit(
+            "GAME_STATE_UPDATE",
+            game.getPublicStateForPlayer(lp.userId, lastAction)
+          );
+          deliveredSocketIds.add(lp.socketId);
+        }
+      }
+    }
+  }
+
+  private scheduleAutoNextRound(roomCode: string, game: ActiveGameInstance): void {
     this.clearRoundEndTimer(roomCode);
     if (this.roundEndAutoAdvanceMs <= 0) return;
 
@@ -1757,7 +2090,10 @@ export class RoomManager {
     this.roundEndTimers.set(roomCode, timer);
   }
 
-  private async advanceGameToNextRound(roomCode: string, game: Game): Promise<void> {
+  private async advanceGameToNextRound(
+    roomCode: string,
+    game: ActiveGameInstance
+  ): Promise<void> {
     const nextRoundNumber = game.roundNumber + 1;
     const nextRoundGameId = `${game.id}_r${nextRoundNumber}_${Date.now()}`;
 
@@ -1847,7 +2183,10 @@ export class RoomManager {
     return newHost;
   }
 
-  private persistRoundEnd(game: Game, publicState: PublicGameState): Promise<void> {
+  private persistRoundEnd(
+    game: ActiveGameInstance,
+    publicState: PublicGameState
+  ): Promise<void> {
     const roundGameId = game.currentRoundGameId;
     const existing = this.persistRoundPromises.get(roundGameId);
     if (existing) return existing;

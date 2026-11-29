@@ -18,9 +18,13 @@ import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { FriendsDrawer } from "../components/friends/FriendsDrawer";
 import { api } from "../lib/api";
+import {
+  formatTableModeSubtitle,
+  GAME_MODE_OPTIONS,
+} from "../lib/gameModes";
 import { useAuthStore } from "../store/useAuthStore";
 import { useFriendsStore } from "../store/useFriendsStore";
-import { MatchHistoryItem } from "../types";
+import { GameMode, MatchHistoryItem } from "../types";
 
 export default function HomePage() {
   const router = useRouter();
@@ -32,6 +36,7 @@ export default function HomePage() {
   const [joinCode, setJoinCode] = useState("");
   const [roomName, setRoomName] = useState("");
   const [maxPlayers, setMaxPlayers] = useState(6);
+  const [gameMode, setGameMode] = useState<GameMode>("POOL_RUMMY");
   const [targetPoints, setTargetPoints] = useState<101 | 201>(101);
   const [turnTimeLimitSeconds, setTurnTimeLimitSeconds] = useState(30);
   const [entryPoints, setEntryPoints] = useState(80);
@@ -71,6 +76,7 @@ export default function HomePage() {
       const res = await api.createRoom({
         roomName: roomName || `${user?.username || "Player"}'s Room`,
         maxPlayers,
+        gameMode,
         targetPoints,
         entryPoints,
         turnTimeLimitSeconds,
@@ -435,6 +441,39 @@ export default function HomePage() {
 
               <div>
                 <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
+                  Game Mode
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {GAME_MODE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setGameMode(opt.id)}
+                      className={`py-2 px-2.5 rounded-xl border transition text-left ${
+                        gameMode === opt.id
+                          ? "bg-amber-500 text-zinc-950 border-amber-400 shadow"
+                          : "bg-zinc-950 text-zinc-300 border-zinc-800 hover:text-white hover:border-zinc-700"
+                      }`}
+                    >
+                      <div className="text-[11px] font-black leading-tight">
+                        {opt.label}
+                      </div>
+                      <div
+                        className={`text-[9.5px] font-medium mt-0.5 leading-snug ${
+                          gameMode === opt.id
+                            ? "text-zinc-900/85"
+                            : "text-zinc-500"
+                        }`}
+                      >
+                        {opt.subtitle}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1">
                   Pool Target Points
                 </label>
                 <div className="grid grid-cols-2 gap-2.5">
@@ -524,7 +563,9 @@ export default function HomePage() {
               <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] text-zinc-400 space-y-1">
                 <div className="flex justify-between">
                   <span>Game Type:</span>
-                  <strong className="text-white">Pool {targetPoints} Rummy</strong>
+                  <strong className="text-white">
+                    {formatTableModeSubtitle(gameMode, targetPoints)}
+                  </strong>
                 </div>
                 <div className="flex justify-between">
                   <span>Turn Time Limit:</span>
@@ -534,13 +575,22 @@ export default function HomePage() {
                   <span>Entry Points / Stake:</span>
                   <strong className="text-amber-300">{entryPoints} Points</strong>
                 </div>
-                <div className="flex justify-between">
-                  <span>Drops:</span>
-                  <strong className="text-white">
-                    First {targetPoints >= 201 ? 24 : 20} pts • Middle{" "}
-                    {targetPoints >= 201 ? 48 : 40} pts
-                  </strong>
-                </div>
+                {gameMode === "LEAST_COUNT" ? (
+                  <div className="flex justify-between">
+                    <span>Rules:</span>
+                    <strong className="text-emerald-300">
+                      7 Cards • Same-Rank Discard • Show (+50 False)
+                    </strong>
+                  </div>
+                ) : (
+                  <div className="flex justify-between">
+                    <span>Drops:</span>
+                    <strong className="text-white">
+                      First {targetPoints >= 201 ? 24 : 20} pts • Middle{" "}
+                      {targetPoints >= 201 ? 48 : 40} pts
+                    </strong>
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-2">

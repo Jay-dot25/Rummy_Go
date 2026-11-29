@@ -55,6 +55,7 @@ export interface RoomRecord {
   passwordHash: string | null;
   roundCount: number;
   targetPoints: number;
+  gameMode: string;
   entryPoints: number;
   createdAt: string;
   updatedAt: string;
@@ -231,6 +232,7 @@ const TABLE_COLUMNS: Record<TableName, ReadonlySet<string>> = {
     "password_hash",
     "round_count",
     "target_points",
+    "game_mode",
     "entry_points",
     "created_at",
     "updated_at",
@@ -391,6 +393,7 @@ CREATE TABLE IF NOT EXISTS rooms (
   password_hash TEXT,
   round_count INTEGER DEFAULT 1,
   target_points INTEGER DEFAULT 101,
+  game_mode TEXT DEFAULT 'POOL_RUMMY',
   entry_points INTEGER DEFAULT 80,
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now')),
@@ -468,6 +471,11 @@ CREATE TABLE IF NOT EXISTS friendships (
   // Safe idempotent schema migrations for pre-existing SQLite DB files
   try {
     db.exec("ALTER TABLE rooms ADD COLUMN target_points INTEGER DEFAULT 101;");
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.exec("ALTER TABLE rooms ADD COLUMN game_mode TEXT DEFAULT 'POOL_RUMMY';");
   } catch {
     // Column already exists
   }
@@ -968,6 +976,7 @@ export interface RoomCreateInput {
   passwordHash?: string | null;
   roundCount?: number;
   targetPoints?: number;
+  gameMode?: string;
   entryPoints?: number;
 }
 

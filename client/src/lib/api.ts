@@ -1,5 +1,6 @@
 import {
   FriendItem,
+  GameMode,
   MatchHistoryItem,
   OutgoingFriendRequest,
   PendingFriendRequest,
@@ -83,6 +84,7 @@ export const api = {
     roomName?: string;
     maxPlayers?: number;
     targetPoints?: number;
+    gameMode?: GameMode;
     roundCount?: number;
     entryPoints?: number;
     turnTimeLimitSeconds?: number;

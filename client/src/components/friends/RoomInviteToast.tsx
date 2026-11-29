@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { BellRing, Check, Sparkles, Users, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
+import { formatTableModeSubtitle } from "../../lib/gameModes";
 import { getActiveSocket } from "../../lib/socketRegistry";
 import { useGameStore } from "../../store/useGameStore";
 
@@ -54,6 +55,10 @@ export const RoomInviteToast: React.FC = () => {
   const fromName =
     pendingInvite?.fromUser?.name || pendingInvite?.fromUsername || "A friend";
   const poolTarget = pendingInvite?.targetPoints ?? 101;
+  const inviteModeLabel = formatTableModeSubtitle(
+    pendingInvite?.gameMode,
+    poolTarget
+  );
   const progressPct = Math.max(
     0,
     Math.min(100, (secondsLeft / AUTO_DISMISS_SECONDS) * 100)
@@ -106,7 +111,7 @@ export const RoomInviteToast: React.FC = () => {
                   </span>{" "}
                   invited you to a{" "}
                   <span className="font-bold text-emerald-300">
-                    RummyGo Pool {poolTarget}
+                    RummyGo {inviteModeLabel}
                   </span>{" "}
                   table!
                 </p>

@@ -30,6 +30,7 @@ export default function RoomPage() {
     lobbyPlayers,
     error: socketError,
     kickedMessage,
+    roomSettingsOverride,
     setError,
     resetGame,
   } = useGameStore();
@@ -94,6 +95,24 @@ export default function RoomPage() {
     };
   }, [roomCode]);
 
+  // Sync live host mode / pool target updates into roomData
+  useEffect(() => {
+    if (
+      roomSettingsOverride &&
+      roomSettingsOverride.roomCode === roomCode.toUpperCase()
+    ) {
+      setRoomData((prev) =>
+        prev
+          ? {
+              ...prev,
+              gameMode: roomSettingsOverride.gameMode,
+              targetPoints: roomSettingsOverride.targetPoints,
+            }
+          : prev
+      );
+    }
+  }, [roomSettingsOverride, roomCode]);
+
   const isRoomHost = Boolean(
     roomData?.host?.id && user?.id && roomData.host.id === user.id
   );
@@ -123,6 +142,11 @@ export default function RoomPage() {
     returnToLobby,
     drawCard,
     discardCard,
+    discardCards,
+    callLeastCountShow,
+    requestJokerUnlock,
+    respondJokerUnlock,
+    updateRoomSettings,
     declareGame,
     submitMelds,
     dropGame,
@@ -404,6 +428,10 @@ export default function RoomPage() {
             roomCode={roomCode}
             onDraw={drawCard}
             onDiscard={discardCard}
+            onDiscardCards={discardCards}
+            onCallShow={callLeastCountShow}
+            onRequestJokerUnlock={requestJokerUnlock}
+            onRespondJokerUnlock={respondJokerUnlock}
             onDeclare={declareGame}
             onSubmitMelds={submitMelds}
             onNextRound={nextRound}
@@ -424,6 +452,7 @@ export default function RoomPage() {
             roomError={roomError}
             onToggleReady={toggleReady}
             onStartGame={startGame}
+            onUpdateRoomSettings={updateRoomSettings}
             onKickPlayer={kickPlayer}
             onInviteFriend={inviteFriend}
             onLeaveRoom={handleExitRoom}

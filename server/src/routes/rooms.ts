@@ -5,8 +5,25 @@ import jwt from "jsonwebtoken";
 import QRCode from "qrcode";
 import { config } from "../config";
 import { prisma, RoomPlayerRecord } from "../db/prisma";
+import { GameMode } from "../engine/types";
 import { RoomManager } from "../socket/roomManager";
 import { AuthenticatedRequest, AuthTokenPayload } from "./auth";
+
+const VALID_GAME_MODES = new Set<GameMode>([
+  "POOL_RUMMY",
+  "CLOSED_JOKER",
+  "LEAST_COUNT",
+]);
+
+function normalizeGameMode(input: unknown): GameMode {
+  if (typeof input === "string") {
+    const upper = input.trim().toUpperCase() as GameMode;
+    if (VALID_GAME_MODES.has(upper)) {
+      return upper;
+    }
+  }
+  return "POOL_RUMMY";
+}
 
 // Helper to generate cryptographically secure 6-character room code (e.g. "AB12CD")
 function generateRoomCode(): string {
@@ -54,6 +71,7 @@ export function createRoomsRouter(roomManager?: RoomManager): Router {
           maxPlayers?: unknown;
           roundCount?: unknown;
           targetPoints?: unknown;
+          gameMode?: unknown;
           entryPoints?: unknown;
           turnTimeLimitSeconds?: unknown;
           password?: unknown;
@@ -62,6 +80,7 @@ export function createRoomsRouter(roomManager?: RoomManager): Router {
         const parsedMaxPlayers = parseInt(String(body?.maxPlayers ?? ""), 10);
         const parsedRoundCount = parseInt(String(body?.roundCount ?? ""), 10);
         const parsedTargetPoints = parseInt(String(body?.targetPoints ?? ""), 10);
+        const gameMode = normalizeGameMode(body?.gameMode);
         const parsedEntryPoints = parseInt(String(body?.entryPoints ?? ""), 10);
         const parsedTurnLimit = parseInt(String(body?.turnTimeLimitSeconds ?? ""), 10);
         const roomNameInput = typeof body?.roomName === "string" ? body.roomName.trim() : "";
@@ -97,6 +116,7 @@ export function createRoomsRouter(roomManager?: RoomManager): Router {
             maxPlayers: Math.min(6, Math.max(2, Number.isNaN(parsedMaxPlayers) ? 6 : parsedMaxPlayers)),
             roundCount: Math.max(1, Number.isNaN(parsedRoundCount) ? 1 : parsedRoundCount),
             targetPoints,
+            gameMode,
             entryPoints,
             passwordHash,
             hostId: user.userId,
@@ -119,6 +139,7 @@ export function createRoomsRouter(roomManager?: RoomManager): Router {
             maxPlayers: room.maxPlayers,
             roundCount: room.roundCount,
             targetPoints: room.targetPoints ?? targetPoints,
+            gameMode: normalizeGameMode(room.gameMode ?? gameMode),
             entryPoints: room.entryPoints,
             turnTimeLimitSeconds,
             hasPassword: Boolean(room.passwordHash),
@@ -175,6 +196,7 @@ export function createRoomsRouter(roomManager?: RoomManager): Router {
           maxPlayers: room.maxPlayers,
           roundCount: room.roundCount,
           targetPoints: room.targetPoints ?? 101,
+          gameMode: normalizeGameMode(room.gameMode),
           entryPoints: room.entryPoints,
           turnTimeLimitSeconds,
           hasPassword: Boolean(room.passwordHash),

@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  KeyRound,
   LogOut,
   Maximize2,
   MessageSquare,
@@ -21,11 +22,13 @@ import {
   RotateCcw,
   Send,
   Settings,
+  ShieldCheck,
   Sparkles,
   Trophy,
   Volume2,
   VolumeX,
   X,
+  XCircle,
 } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Card } from "@/components/game/Card";
@@ -46,6 +49,7 @@ import {
   VideoTile,
 } from "@/components/video/VideoTile";
 import { ClientEvaluator } from "@/lib/clientEvaluator";
+import { formatTableModeSubtitle } from "@/lib/gameModes";
 import { soundEffects } from "@/lib/soundEffects";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
@@ -64,6 +68,10 @@ interface TableProps {
   roomCode: string;
   onDraw: (source: "CLOSED" | "DISCARD") => void;
   onDiscard: (cardId: string) => void;
+  onDiscardCards?: (cardIds: string[]) => void;
+  onCallShow?: () => void;
+  onRequestJokerUnlock?: (cardIds: string[]) => void;
+  onRespondJokerUnlock?: (requestId: string, decision: "ACCEPT" | "REJECT") => void;
   onDeclare: (melds: CardType[][], declareCardId: string) => void;
   onSubmitMelds: (melds: CardType[][]) => void;
   onNextRound: () => void;
@@ -101,6 +109,11 @@ function formatMoveFeedMessage(
     case "DRAW_CLOSED":
       return `${action.username} drew from Closed Deck`;
     case "DISCARD":
+      if (action.cards && action.cards.length > 1) {
+        return `${action.username} discarded ${action.cards.length}× ${
+          action.cards[0].isPrintedJoker ? "Joker" : action.cards[0].rank
+        }`;
+      }
       return cardLabel
         ? `${action.username} discarded ${cardLabel}`
         : `${action.username} discarded a card`;
@@ -110,6 +123,10 @@ function formatMoveFeedMessage(
       return `${action.username} skipped (Offline)`;
     case "DECLARE":
       return `${action.username} declared!`;
+    case "SHOW":
+      return `${action.username} called SHOW!`;
+    case "UNLOCK_JOKER":
+      return `${action.username} unlocked the Closed Joker!`;
     case "SUBMIT_MELDS":
       return `${action.username} submitted melds`;
     default:
@@ -257,6 +274,9 @@ interface TableStageProps {
   submittedIds: Set<string>;
   onDrawWithSound: (source: "CLOSED" | "DISCARD") => void;
   onDiscardWithSound: (cardId: string) => void;
+  onDiscardCardsWithSound?: (cardIds: string[]) => void;
+  onCallShow?: () => void;
+  onRequestJokerUnlock?: (cardIds: string[]) => void;
   onSubmitMelds: (melds: CardType[][]) => void;
   onDrop: () => void;
   onSort: (by: "SUIT" | "RANK") => void;
@@ -356,6 +376,9 @@ const TableStage: React.FC<TableStageProps> = ({
   submittedIds,
   onDrawWithSound,
   onDiscardWithSound,
+  onDiscardCardsWithSound,
+  onCallShow,
+  onRequestJokerUnlock,
   onSubmitMelds,
   onDrop,
   onSort,
@@ -393,7 +416,9 @@ const TableStage: React.FC<TableStageProps> = ({
   const currentUserId = user?.id ?? "";
   const isPlaying = gameState?.status === "PLAYING";
   const isMyTurn = isPlaying && gameState?.currentTurnPlayerId === currentUserId;
-  const isDrawPhase = isMyTurn && gameState?.turnPhase === "DRAW";
+  const isDrawPhase =
+    isMyTurn &&
+    (gameState?.turnPhase === "DRAW" || gameState?.turnPhase === "MUST_DRAW");
   const isDiscardPhase = isMyTurn && gameState?.turnPhase === "DISCARD";
 
   // Unified Table-Wide Drag-and-Drop State (Desktop HTML5 + Mobile Touch)
@@ -913,6 +938,9 @@ const TableStage: React.FC<TableStageProps> = ({
             dealBatchKey={dealBatchKey}
             shouldSuppressClick={shouldSuppressClick}
             onDiscard={onDiscardWithSound}
+            onDiscardCards={onDiscardCardsWithSound}
+            onCallShow={onCallShow}
+            onRequestJokerUnlock={onRequestJokerUnlock}
             onDeclare={() => {}}
             onDrop={onDrop}
             onSort={onSort}
@@ -1132,6 +1160,10 @@ export const Table: React.FC<TableProps> = ({
   roomCode,
   onDraw,
   onDiscard,
+  onDiscardCards,
+  onCallShow,
+  onRequestJokerUnlock,
+  onRespondJokerUnlock,
   onDeclare,
   onSubmitMelds,
   onNextRound,
@@ -1152,6 +1184,8 @@ export const Table: React.FC<TableProps> = ({
     showDeclareModal,
     setShowDeclareModal,
     error,
+    pendingJokerVerifyRequest,
+    jokerUnlockNotice,
     isMuted,
     toggleMuted,
     feltTheme,
@@ -1346,15 +1380,15 @@ export const Table: React.FC<TableProps> = ({
       ? 3500
       : (gameState?.turnTimeLimitSeconds ?? 30) * 1000;
 
-  // Smooth 250ms ticker so SVG turn-timer border animates fluidly synced to server turnEndsAt
+  // Smooth 250ms ticker so SVG turn-timer & Pure Life 10s verification bar animate fluidly
   useEffect(() => {
-    if (!activeDeadline) return;
+    if (!activeDeadline && !pendingJokerVerifyRequest) return;
     setNowMs(Date.now());
     const interval = setInterval(() => {
       setNowMs(Date.now());
     }, 250);
     return () => clearInterval(interval);
-  }, [activeDeadline]);
+  }, [activeDeadline, pendingJokerVerifyRequest]);
 
   const remainingMs = activeDeadline ? Math.max(0, activeDeadline - nowMs) : 0;
   const displayedSeconds = activeDeadline
@@ -1599,6 +1633,39 @@ export const Table: React.FC<TableProps> = ({
     Math.max(2, gameState?.players.length ?? 2)
   );
 
+  const handleDiscardCardsWithSound = useCallback(
+    (cardIds: string[]) => {
+      soundEffects.playCardDiscard(isMuted);
+      if (onDiscardCards) {
+        onDiscardCards(cardIds);
+      } else if (cardIds.length === 1) {
+        onDiscard(cardIds[0]);
+      }
+    },
+    [isMuted, onDiscard, onDiscardCards]
+  );
+
+  const activeModeSubtitle = formatTableModeSubtitle(
+    gameState?.gameMode,
+    targetPoints
+  );
+  const isLeastCountMode = gameState?.gameMode === "LEAST_COUNT";
+  const jokerVerifySecondsLeft = pendingJokerVerifyRequest
+    ? Math.max(
+        0,
+        Math.ceil((pendingJokerVerifyRequest.expiresAt - nowMs) / 1000)
+      )
+    : 0;
+  const jokerVerifyProgressPct = pendingJokerVerifyRequest
+    ? Math.max(
+        0,
+        Math.min(
+          100,
+          ((pendingJokerVerifyRequest.expiresAt - nowMs) / 10000) * 100
+        )
+      )
+    : 0;
+
   const stageElement = (
     <TableStage
       turnProgress={turnProgress}
@@ -1616,6 +1683,9 @@ export const Table: React.FC<TableProps> = ({
       submittedIds={submittedIds}
       onDrawWithSound={handleDrawWithSound}
       onDiscardWithSound={handleDiscardWithSound}
+      onDiscardCardsWithSound={handleDiscardCardsWithSound}
+      onCallShow={onCallShow}
+      onRequestJokerUnlock={onRequestJokerUnlock}
       onSubmitMelds={onSubmitMelds}
       onDrop={() => setShowDropConfirm(true)}
       onSort={onSort}
@@ -1696,6 +1766,107 @@ export const Table: React.FC<TableProps> = ({
         </div>
       )}
 
+      {/* Closed Joker Unlock Result Toast */}
+      {jokerUnlockNotice && !error && (
+        <div
+          key={jokerUnlockNotice.id}
+          className={`fixed top-14 mobile-landscape:top-10 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl text-xs font-extrabold shadow-2xl border flex items-center gap-2 ${
+            jokerUnlockNotice.unlocked
+              ? "bg-emerald-600/95 border-emerald-300 text-white"
+              : "bg-red-600/95 border-red-300 text-white"
+          }`}
+        >
+          {jokerUnlockNotice.unlocked ? (
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+          ) : (
+            <XCircle className="w-4 h-4 shrink-0" />
+          )}
+          <span>{jokerUnlockNotice.message}</span>
+        </div>
+      )}
+
+      {/* CLOSED JOKER: PURE LIFE VERIFICATION POPUP FOR NEXT ACTIVE PLAYER */}
+      {pendingJokerVerifyRequest && (
+        <div className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="glass-panel w-full max-w-md rounded-3xl border border-amber-400/60 overflow-hidden shadow-2xl">
+            {/* Live 10s Countdown Bar */}
+            <div className="h-1.5 w-full bg-slate-900">
+              <div
+                className="h-full bg-gradient-to-r from-[#f6e09e] via-[#d4af37] to-emerald-400 transition-[width] duration-200 ease-linear"
+                style={{ width: `${jokerVerifyProgressPct}%` }}
+              />
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-amber-300 shrink-0">
+                    <KeyRound className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm sm:text-base font-black text-white">
+                      Verify Pure Sequence
+                    </h3>
+                    <p className="text-[11px] text-slate-300">
+                      <strong className="text-amber-300">
+                        {pendingJokerVerifyRequest.requesterUsername}
+                      </strong>{" "}
+                      wants to unlock the Closed Joker
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 font-mono text-xs font-black shrink-0">
+                  {jokerVerifySecondsLeft}s
+                </span>
+              </div>
+
+              {/* Submitted Cards Preview */}
+              <div className="rounded-2xl bg-slate-950/75 border border-white/10 p-3 flex flex-wrap items-center justify-center gap-2">
+                {pendingJokerVerifyRequest.cards.map((c) => (
+                  <Card key={c.id} card={c} size="sm" disabled />
+                ))}
+              </div>
+
+              <p className="text-[11px] text-slate-400 text-center leading-relaxed">
+                Confirm if these cards form a valid{" "}
+                <strong className="text-emerald-300">Pure Sequence</strong>{" "}
+                (3+ consecutive same-suit cards, no printed jokers). Server rules
+                enforce final accuracy on Reject or timeout.
+              </p>
+
+              <div className="flex items-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onRespondJokerUnlock?.(
+                      pendingJokerVerifyRequest.requestId,
+                      "REJECT"
+                    )
+                  }
+                  className="flex-1 py-2.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-black uppercase tracking-wider transition flex items-center justify-center gap-1.5 shadow-lg shadow-rose-600/25"
+                >
+                  <XCircle className="w-4 h-4" />
+                  <span>Reject</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onRespondJokerUnlock?.(
+                      pendingJokerVerifyRequest.requestId,
+                      "ACCEPT"
+                    )
+                  }
+                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-emerald-500 hover:brightness-110 text-slate-950 text-xs font-black uppercase tracking-wider transition flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/25"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Accept</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* BAND 1: SINGLE-ROW RUMMYGO GLASSMORPHIC TOP HUD BAR */}
       <header className="shrink-0 h-11 sm:h-12 mobile-landscape:h-9 w-full flex items-center justify-between gap-2 px-2.5 sm:px-4 mobile-landscape:px-2 glass-panel border-x-0 border-t-0 border-b border-white/10 z-30">
         {/* Left: RummyGo Gold Star Emblem + Room Code + Live Video Pill */}
@@ -1708,8 +1879,8 @@ export const Table: React.FC<TableProps> = ({
               <span className="font-serif-luxury text-sm font-bold tracking-wide text-[#f6e09e]">
                 RummyGo
               </span>
-              <span className="text-[9px] uppercase tracking-[0.18em] text-slate-400">
-                Pool {targetPoints} Rummy
+              <span className="text-[9px] uppercase tracking-[0.14em] text-slate-300">
+                {activeModeSubtitle}
               </span>
             </div>
           </div>
@@ -2354,11 +2525,19 @@ export const Table: React.FC<TableProps> = ({
 
               <div className="rounded-2xl bg-emerald-950/35 border border-emerald-400/30 p-3.5 space-y-1">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-                  First-Turn Open Joker Rule
+                  Closed Joker Rummy Rules
                 </div>
                 <p className="text-[11px] leading-relaxed">
-                  If the initial open card dealt at the start of a round is a Printed or Wildcard Joker, the{" "}
-                  <strong className="text-white">first player</strong> may pick it up on Turn 1. Any Joker discarded later in the round cannot be picked from the Open Pile.
+                  The Wildcard Joker starts face-down (<strong className="text-amber-300">? Closed Joker</strong>). Select 3+ cards forming a Pure Sequence and click <strong className="text-white">Show Pure Life to Unlock Joker</strong> to reveal it for yourself. Until every active player unlocks the Joker, discarded Jokers may be picked from the Open Pile.
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-sky-950/35 border border-sky-400/30 p-3.5 space-y-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-sky-300">
+                  Least Count (7-Card Show) Rules
+                </div>
+                <p className="text-[11px] leading-relaxed">
+                  7 cards each; Jokers = <strong className="text-emerald-300">0</strong>, Ace = <strong className="text-white">1</strong>, 2–10 = face value, J/Q/K = <strong className="text-white">10</strong>. Discard 1+ cards of the same rank: match the Open Card rank to skip drawing, or draw from Closed Deck / Previous Open Card. Call <strong className="text-amber-300">SHOW</strong> before discarding — Valid Show = <strong className="text-emerald-300">0</strong>, Tied = <strong className="text-amber-300">0 vs +1</strong>, False Show = <strong className="text-rose-300">+50 penalty</strong>!
                 </p>
               </div>
             </div>
@@ -2377,6 +2556,8 @@ export const Table: React.FC<TableProps> = ({
               <h2 className="font-serif-luxury text-xl sm:text-2xl font-bold text-[#f6e09e]">
                 {isGameOver
                   ? "Match Complete!"
+                  : isLeastCountMode
+                  ? `Least Count — Round ${roundNumber} Summary`
                   : `Round ${roundNumber} Complete!`}
               </h2>
               <p className="text-slate-300 text-xs sm:text-sm">
@@ -2394,10 +2575,31 @@ export const Table: React.FC<TableProps> = ({
                     <strong className="text-white">
                       {winnerPlayer?.username || "Winner"}
                     </strong>{" "}
-                    (0 pts) • Pool {targetPoints} Mode
+                    (0 pts) • {activeModeSubtitle}
                   </>
                 )}
               </p>
+
+              {/* Least Count Show Outcome Banner */}
+              {isLeastCountMode && gameState.leastCountShowResult && (
+                <div className="pt-1 flex justify-center">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border ${
+                      gameState.leastCountShowResult.outcome === "VALID"
+                        ? "bg-emerald-500/20 border-emerald-400/60 text-emerald-200"
+                        : gameState.leastCountShowResult.outcome === "TIED"
+                        ? "bg-amber-500/20 border-amber-400/60 text-amber-200"
+                        : "bg-rose-600/25 border-rose-400/70 text-rose-200"
+                    }`}
+                  >
+                    {gameState.leastCountShowResult.outcome === "VALID"
+                      ? `Valid Show by ${gameState.leastCountShowResult.callerUsername} (${gameState.leastCountShowResult.callerRawScore} pts)`
+                      : gameState.leastCountShowResult.outcome === "TIED"
+                      ? `Tied Show by ${gameState.leastCountShowResult.callerUsername} (Caller 0 • Tied +1)`
+                      : `False Show by ${gameState.leastCountShowResult.callerUsername} (+50 Penalty!)`}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="space-y-2.5">
@@ -2414,6 +2616,10 @@ export const Table: React.FC<TableProps> = ({
 
               {finalRankings.map((entry, idx) => {
                 const roundInfo = gameState.roundScores?.[entry.playerId];
+                const lcOutcome =
+                  gameState.leastCountShowResult?.playerOutcomes?.[
+                    entry.playerId
+                  ];
                 const playerObj = gameState.players.find(
                   (p) => p.id === entry.playerId
                 );
@@ -2433,7 +2639,9 @@ export const Table: React.FC<TableProps> = ({
                     className={`flex flex-col gap-2 p-3 rounded-2xl border ${
                       isGameOver && idx === 0
                         ? "bg-amber-500/15 border-amber-400/55"
-                        : isRoundWinner
+                        : lcOutcome?.badge === "FALSE_SHOW"
+                        ? "bg-rose-950/55 border-rose-400/60"
+                        : isRoundWinner || lcOutcome?.badge === "LOWEST_WINNER"
                         ? "bg-emerald-950/60 border-emerald-500/45"
                         : isEliminated
                         ? "bg-rose-950/35 border-rose-500/40"
@@ -2457,10 +2665,27 @@ export const Table: React.FC<TableProps> = ({
                               {entry.username}
                               {entry.playerId === currentUserId ? " (You)" : ""}
                             </span>
-                            {isRoundWinner && (
-                              <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[9px] font-black uppercase">
-                                Winner
+                            {isLeastCountMode && lcOutcome ? (
+                              <span
+                                className={`px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase border ${
+                                  lcOutcome.badge === "VALID_SHOW" ||
+                                  lcOutcome.badge === "LOWEST_WINNER"
+                                    ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-300"
+                                    : lcOutcome.badge === "TIED_SHOW"
+                                    ? "bg-amber-500/20 border-amber-400/50 text-amber-200"
+                                    : lcOutcome.badge === "FALSE_SHOW"
+                                    ? "bg-rose-600/90 border-rose-300/50 text-white"
+                                    : "bg-slate-800 border-white/15 text-slate-300"
+                                }`}
+                              >
+                                {lcOutcome.label}
                               </span>
+                            ) : (
+                              isRoundWinner && (
+                                <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[9px] font-black uppercase">
+                                  Winner
+                                </span>
+                              )
                             )}
                             {isEliminated && (
                               <span className="px-1.5 py-0.5 rounded-full bg-rose-600/90 border border-rose-300/40 text-white text-[9px] font-black uppercase tracking-wider">
@@ -2494,30 +2719,43 @@ export const Table: React.FC<TableProps> = ({
                       </div>
                     </div>
 
-                    {/* Visual Round-End Hand Reveal: Compact Mini-Cards grouped by Meld */}
+                    {/* Visual Round-End Hand Reveal */}
                     {revealedGroups.length > 0 && (
                       <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-white/10">
-                        {revealedGroups.map((group, gIdx) => {
-                          const evalRes = ClientEvaluator.evaluateMeld(group);
-                          const badge = getMeldBadgeLabel(evalRes.type);
-                          return (
-                            <div
-                              key={gIdx}
-                              className="flex flex-col items-start gap-1 bg-slate-950/75 border border-white/10 rounded-xl px-2 py-1.5"
-                            >
-                              <span
-                                className={`text-[8px] font-bold px-1.5 py-0.5 rounded-full border leading-none ${badge.className}`}
-                              >
-                                {badge.label}
+                        {isLeastCountMode ? (
+                          <div className="flex items-center flex-wrap gap-1.5">
+                            {revealedGroups.flat().map((c) => (
+                              <Card key={c.id} card={c} size="xs" disabled />
+                            ))}
+                            {lcOutcome && (
+                              <span className="ml-1 px-2 py-0.5 rounded-lg bg-slate-950/80 border border-white/10 text-[10px] font-mono text-slate-300">
+                                Hand: {lcOutcome.rawScore} pts
                               </span>
-                              <div className="flex items-center -space-x-2">
-                                {group.map((c) => (
-                                  <Card key={c.id} card={c} size="xs" disabled />
-                                ))}
+                            )}
+                          </div>
+                        ) : (
+                          revealedGroups.map((group, gIdx) => {
+                            const evalRes = ClientEvaluator.evaluateMeld(group);
+                            const badge = getMeldBadgeLabel(evalRes.type);
+                            return (
+                              <div
+                                key={gIdx}
+                                className="flex flex-col items-start gap-1 bg-slate-950/75 border border-white/10 rounded-xl px-2 py-1.5"
+                              >
+                                <span
+                                  className={`text-[8px] font-bold px-1.5 py-0.5 rounded-full border leading-none ${badge.className}`}
+                                >
+                                  {badge.label}
+                                </span>
+                                <div className="flex items-center -space-x-2">
+                                  {group.map((c) => (
+                                    <Card key={c.id} card={c} size="xs" disabled />
+                                  ))}
+                                </div>
                               </div>
-                            </div>
-                          );
-                        })}
+                            );
+                          })
+                        )}
                       </div>
                     )}
                   </div>

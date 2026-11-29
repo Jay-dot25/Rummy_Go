@@ -27,11 +27,16 @@ import {
 import React, { useEffect, useMemo, useState } from "react";
 import { useLiveKitMedia } from "@/components/video/VideoOverlay";
 import { getPlayerInitials, VideoTile } from "@/components/video/VideoTile";
+import {
+  formatModeShortLabel,
+  formatTableModeSubtitle,
+  GAME_MODE_OPTIONS,
+} from "../../lib/gameModes";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useFriendsStore } from "../../store/useFriendsStore";
 import { useGameStore } from "../../store/useGameStore";
 import { useVideoStore } from "../../store/useVideoStore";
-import { PlayerPublicInfo, RoomInfo } from "../../types";
+import { GameMode, PlayerPublicInfo, RoomInfo } from "../../types";
 
 interface LobbyViewProps {
   roomCode: string;
@@ -39,6 +44,10 @@ interface LobbyViewProps {
   roomError?: string | null;
   onToggleReady: () => void;
   onStartGame: () => void;
+  onUpdateRoomSettings?: (settings: {
+    gameMode?: GameMode;
+    targetPoints?: number;
+  }) => void;
   onKickPlayer: (targetUserId: string) => void;
   onInviteFriend: (friendId: string, roomCode: string) => void;
   onLeaveRoom: () => void;
@@ -50,6 +59,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   roomError,
   onToggleReady,
   onStartGame,
+  onUpdateRoomSettings,
   onKickPlayer,
   onInviteFriend,
   onLeaveRoom,
@@ -211,6 +221,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
       : `http://localhost:3000/room/${roomCode}`;
 
   const poolTarget = roomData?.targetPoints ?? 101;
+  const activeGameMode: GameMode = roomData?.gameMode ?? "POOL_RUMMY";
+  const activeModeSubtitle = formatTableModeSubtitle(activeGameMode, poolTarget);
 
   const currentPlayer = lobbyPlayers.find((p) => p.userId === user?.id);
   const isHost = Boolean(currentPlayer?.isHost);
@@ -229,7 +241,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
   // Part 2 Item 8: One-tap native Share Invite with clipboard fallback
   const handleOneTapShare = async () => {
-    const shareText = `Join my RummyGo table (Pool ${poolTarget} Rummy) with live video! Room Code: ${roomCode}`;
+    const shareText = `Join my RummyGo table (${activeModeSubtitle}) with live video! Room Code: ${roomCode}`;
     try {
       if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
         await navigator.share({
@@ -272,45 +284,49 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
       )}
 
       {/* Lobby Header */}
-      <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-zinc-900/85 backdrop-blur-md border border-amber-500/30 shadow-2xl mb-6">
-        <div>
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">
-              Private Table Lobby
-            </span>
-            <span className="bg-emerald-500/20 text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-500/35">
-              Pool {poolTarget} Points
-            </span>
-            <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                isVideoConnected
-                  ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/40"
-                  : "bg-slate-800 text-slate-400 border-slate-700"
-              }`}
-            >
-              {isVideoConnected ? "● Live Video Ready" : "Connecting Video..."}
-            </span>
-            {roomData?.hasPassword && (
-              <span className="bg-amber-500/20 text-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-500/30 flex items-center gap-1">
-                <Lock className="w-3 h-3" />
-                <span>Protected</span>
+      <div className="w-full flex flex-col gap-3 p-4 sm:p-5 rounded-2xl bg-zinc-900/85 backdrop-blur-md border border-amber-500/30 shadow-2xl mb-6">
+        <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 mb-1 flex-wrap">
+              <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">
+                Private Table Lobby
               </span>
-            )}
+              <span className="bg-amber-500/20 text-amber-200 text-[10px] font-black px-2 py-0.5 rounded-full border border-amber-400/40">
+                {formatModeShortLabel(activeGameMode)}
+              </span>
+              <span className="bg-emerald-500/20 text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-500/35">
+                Pool {poolTarget} Points
+              </span>
+              <span
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                  isVideoConnected
+                    ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/40"
+                    : "bg-slate-800 text-slate-400 border-slate-700"
+                }`}
+              >
+                {isVideoConnected ? "● Live Video Ready" : "Connecting Video..."}
+              </span>
+              {roomData?.hasPassword && (
+                <span className="bg-amber-500/20 text-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-500/30 flex items-center gap-1">
+                  <Lock className="w-3 h-3" />
+                  <span>Protected</span>
+                </span>
+              )}
+            </div>
+            <h1 className="text-xl sm:text-2xl font-black text-white tracking-wide">
+              {roomData?.roomName || `RummyGo Table ${roomCode}`}
+            </h1>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              RummyGo • {activeModeSubtitle} (Eliminated at {poolTarget}+ pts) •{" "}
+              {roomData?.turnTimeLimitSeconds ?? 30}s Turn •{" "}
+              {(roomData?.maxPlayers || 6) <= 2
+                ? "2 Players"
+                : `2–${roomData?.maxPlayers || 6} Players`}
+            </p>
           </div>
-          <h1 className="text-xl sm:text-2xl font-black text-white tracking-wide">
-            {roomData?.roomName || `RummyGo Table ${roomCode}`}
-          </h1>
-          <p className="text-xs text-zinc-400 mt-0.5">
-            RummyGo • Pool {poolTarget} Rummy (Eliminated at {poolTarget}+ pts) •{" "}
-            {roomData?.turnTimeLimitSeconds ?? 30}s Turn •{" "}
-            {(roomData?.maxPlayers || 6) <= 2
-              ? "2 Players"
-              : `2–${roomData?.maxPlayers || 6} Players`}
-          </p>
-        </div>
 
-        {/* Room Code & One-Tap Invite Controls */}
-        <div className="flex items-center gap-2 flex-wrap justify-center">
+          {/* Room Code & One-Tap Invite Controls */}
+          <div className="flex items-center gap-2 flex-wrap justify-center">
           <div className="flex items-center gap-2 bg-zinc-950 px-3 py-1.5 rounded-xl border border-zinc-800">
             <span className="text-xs text-zinc-400 font-medium">Code:</span>
             <strong className="text-amber-400 font-mono tracking-widest text-sm font-black">
@@ -392,6 +408,62 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             <LogOut className="w-4 h-4" />
             <span>Leave</span>
           </button>
+        </div>
+        </div>
+
+        {/* Host Mode & Pool Target Selector Bar */}
+        <div className="w-full pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mr-1">
+              Game Mode:
+            </span>
+            {GAME_MODE_OPTIONS.map((opt) => {
+              const selected = activeGameMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={!isHost || !onUpdateRoomSettings}
+                  onClick={() => onUpdateRoomSettings?.({ gameMode: opt.id })}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition ${
+                    selected
+                      ? "bg-amber-400 text-zinc-950 border-amber-300 shadow"
+                      : isHost
+                      ? "bg-zinc-950/80 text-zinc-300 border-zinc-800 hover:border-amber-400/50 hover:text-white"
+                      : "bg-zinc-950/40 text-zinc-500 border-zinc-800/60 cursor-default"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mr-1">
+              Pool Target:
+            </span>
+            {([101, 201] as const).map((pts) => {
+              const selected = poolTarget === pts;
+              return (
+                <button
+                  key={pts}
+                  type="button"
+                  disabled={!isHost || !onUpdateRoomSettings}
+                  onClick={() => onUpdateRoomSettings?.({ targetPoints: pts })}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition ${
+                    selected
+                      ? "bg-emerald-400 text-zinc-950 border-emerald-300 shadow"
+                      : isHost
+                      ? "bg-zinc-950/80 text-zinc-300 border-zinc-800 hover:border-emerald-400/50 hover:text-white"
+                      : "bg-zinc-950/40 text-zinc-500 border-zinc-800/60 cursor-default"
+                  }`}
+                >
+                  {pts} Points
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

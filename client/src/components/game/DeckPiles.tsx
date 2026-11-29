@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Award, Crown, Lock, Sparkles } from "lucide-react";
+import { Award, Crown, HelpCircle, Lock, Sparkles } from "lucide-react";
 import React, { useState } from "react";
 import { Card } from "@/components/game/Card";
 import {
@@ -11,6 +11,7 @@ import {
   TableDragItem,
   TableDropZone,
 } from "@/components/game/dragTypes";
+import { formatTableModeSubtitle } from "@/lib/gameModes";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
 import { Suit } from "@/types";
@@ -142,32 +143,51 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
 
   if (!gameState) return null;
 
+  const gameMode = gameState.gameMode ?? "POOL_RUMMY";
+  const isClosedJoker = gameMode === "CLOSED_JOKER";
+  const isLeastCount = gameMode === "LEAST_COUNT";
+
   const isTossPhase = gameState.status === "TOSS";
   const isPlaying = gameState.status === "PLAYING";
   const isMyTurn = isPlaying && gameState.currentTurnPlayerId === user?.id;
   const isDrawPhase = isMyTurn && gameState.turnPhase === "DRAW";
+  const isMustDrawPhase =
+    isLeastCount && isMyTurn && gameState.turnPhase === "MUST_DRAW";
   const isDiscardPhase = isMyTurn && gameState.turnPhase === "DISCARD";
+  const canDrawFromClosed = isDrawPhase || isMustDrawPhase;
 
-  // First-Turn Open Joker Rule:
-  // If the initial face-up open card dealt at round start is a Joker (isInitialOpenCard && turnCount === 0),
-  // the first player IS allowed to pick it up on their very first turn.
-  // Any Joker discarded later in the round remains locked.
+  // Open Pile Joker Pickup Rule:
+  // - LEAST_COUNT: during MUST_DRAW, player can pick the Previous Open Card (EVEN IF IT IS A JOKER).
+  // - CLOSED_JOKER: while jokerRevealedToAll === false, players ARE allowed to pick up discarded Jokers.
+  //   Once jokerRevealedToAll === true, standard Rummy Joker lock applies.
+  // - POOL_RUMMY: first player may pick initial dealt open Joker on Turn 1; later discarded Jokers are locked.
   const topDiscard = gameState.topDiscardCard;
   const isTopDiscardJoker = Boolean(
     topDiscard &&
       (topDiscard.isPrintedJoker ||
         topDiscard.rank === "PRINTED_JOKER" ||
         topDiscard.isWildJoker ||
-        (gameState.wildRank && topDiscard.rank === gameState.wildRank))
+        (!gameState.wildJokerHidden &&
+          gameState.wildRank &&
+          topDiscard.rank === gameState.wildRank))
   );
   const canPickInitialOpenJoker = Boolean(
     gameState.isInitialOpenCard && (gameState.turnCount ?? 0) === 0
   );
+  const isClosedJokerOpenPickupFree = Boolean(
+    isClosedJoker && !gameState.jokerRevealedToAll
+  );
   const isOpenJokerLocked = Boolean(
-    isTopDiscardJoker && !canPickInitialOpenJoker
+    !isLeastCount &&
+      isTopDiscardJoker &&
+      !canPickInitialOpenJoker &&
+      !isClosedJokerOpenPickupFree
   );
   const canDrawFromOpen = Boolean(
-    isDrawPhase && topDiscard && !isOpenJokerLocked
+    !isLeastCount && isDrawPhase && topDiscard && !isOpenJokerLocked
+  );
+  const canPickPreviousOpen = Boolean(
+    isMustDrawPhase && gameState.previousOpenCard
   );
 
   const isDraggingHandCard = activeDrag?.kind === "HAND_CARD";
@@ -175,18 +195,24 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
   const isDiscardZoneHovered =
     isDraggingHandCard && hoveredZone?.zone === "discard-pile";
   const isDeclareZoneHovered =
-    isDraggingHandCard && hoveredZone?.zone === "declare-slot";
+    !isLeastCount && isDraggingHandCard && hoveredZone?.zone === "declare-slot";
 
   const activePlayer = gameState.players.find(
     (p) => p.id === gameState.currentTurnPlayerId
   );
 
-  const wildRankLabel = gameState.wildJoker
-    ? gameState.wildJoker.isPrintedJoker ||
-      gameState.wildJoker.rank === "PRINTED_JOKER"
-      ? "Ace (A)"
-      : gameState.wildJoker.rank
-    : null;
+  const wildRankLabel =
+    !gameState.wildJokerHidden && gameState.wildJoker
+      ? gameState.wildJoker.isPrintedJoker ||
+        gameState.wildJoker.rank === "PRINTED_JOKER"
+        ? "Ace (A)"
+        : gameState.wildJoker.rank
+      : null;
+
+  const modeSubtitle = formatTableModeSubtitle(
+    gameMode,
+    gameState.targetPoints ?? 101
+  );
 
   const recentDiscards = (gameState.recentDiscards ?? []).slice(-5).reverse();
 
@@ -266,9 +292,7 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
 
       {/* Top Center Glass Table Info Pill */}
       <div className="glass-pill px-3 py-1 mobile-landscape:px-2.5 mobile-landscape:py-0.5 rounded-full flex items-center gap-2 text-[10px] sm:text-[11px] mobile-landscape:text-[9px] text-slate-200 font-medium shadow">
-        <span className="font-semibold text-amber-200">
-          Pool {gameState.targetPoints ?? 101} Rummy
-        </span>
+        <span className="font-semibold text-amber-200">{modeSubtitle}</span>
         <span className="text-white/25">•</span>
         <span>Round {gameState.roundNumber}</span>
         {gameState.deckCount && (
@@ -279,7 +303,15 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
             </span>
           </>
         )}
-        {wildRankLabel && (
+        {isClosedJoker && gameState.wildJokerHidden ? (
+          <>
+            <span className="text-white/25 hidden sm:inline">•</span>
+            <span className="hidden sm:inline-flex items-center gap-1 text-amber-300 font-bold">
+              <HelpCircle className="w-3 h-3" />
+              Closed Joker
+            </span>
+          </>
+        ) : wildRankLabel ? (
           <>
             <span className="text-white/25 hidden sm:inline">•</span>
             <span className="hidden sm:inline-flex items-center gap-1 text-amber-300 font-bold">
@@ -287,22 +319,52 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
               Wild: {wildRankLabel}
             </span>
           </>
-        )}
+        ) : null}
       </div>
 
-      {/* 3-Column Center Felt: Closed Deck (+ Wild Joker) | Open Discard Pile | Finish / Declare Slot */}
+      {/* Center Felt Piles */}
       <div className="flex items-center justify-center gap-6 sm:gap-10 lg:gap-12 mobile-landscape:gap-5 px-4 sm:px-6 mobile-landscape:px-3 py-1.5 sm:py-2 mobile-landscape:py-1">
-        {/* COLUMN 1: CLOSED DECK (Click OR Drag to Hand Tray in DRAW phase) */}
+        {/* COLUMN 1: CLOSED DECK (Click OR Drag to Hand Tray in DRAW / MUST_DRAW phase) */}
         <div className="relative flex flex-col items-center group pl-5 sm:pl-7 mobile-landscape:pl-4">
           {/* Wildcard Joker peeking sideways (-rotate-90) underneath Closed Deck */}
-          {gameState.wildJoker && (
-            <div className="absolute -left-2 sm:-left-3 mobile-landscape:-left-1.5 top-2 mobile-landscape:top-1 -rotate-90 z-0 transition-transform group-hover:-translate-x-1 pointer-events-none">
-              <Card card={gameState.wildJoker} size="deck" disabled />
-              <div className="absolute -top-2 left-1/2 -translate-x-1/2 bg-gradient-to-r from-[#f6e09e] to-[#d4af37] text-slate-950 text-[7px] sm:text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full shadow leading-none whitespace-nowrap">
-                Joker
-              </div>
-            </div>
-          )}
+          <AnimatePresence mode="wait">
+            {isClosedJoker && gameState.wildJokerHidden ? (
+              <motion.div
+                key="closed-joker-hidden"
+                initial={{ opacity: 0.7, scale: 0.94 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ rotateY: 90, opacity: 0 }}
+                transition={{ duration: 0.25 }}
+                className="absolute -left-2 sm:-left-3 mobile-landscape:-left-1.5 top-2 mobile-landscape:top-1 -rotate-90 z-0 transition-transform group-hover:-translate-x-1 pointer-events-none"
+                title="Wildcard Joker is hidden — verify a Pure Sequence to unlock!"
+              >
+                <div className="relative">
+                  <Card faceDown size="deck" disabled />
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <span className="text-lg sm:text-xl font-black text-amber-300 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                      ?
+                    </span>
+                  </div>
+                </div>
+                <div className="absolute -top-2 left-1/2 -translate-x-1/2 bg-slate-950/95 border border-amber-400/75 text-amber-300 text-[7px] sm:text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full shadow leading-none whitespace-nowrap">
+                  ? Closed Joker
+                </div>
+              </motion.div>
+            ) : gameState.wildJoker ? (
+              <motion.div
+                key={`wild-joker-${gameState.wildJoker.id}`}
+                initial={{ rotateY: 90, opacity: 0.35, scale: 0.92 }}
+                animate={{ rotateY: 0, opacity: 1, scale: 1 }}
+                transition={{ type: "spring", stiffness: 260, damping: 22 }}
+                className="absolute -left-2 sm:-left-3 mobile-landscape:-left-1.5 top-2 mobile-landscape:top-1 -rotate-90 z-0 transition-transform group-hover:-translate-x-1 pointer-events-none"
+              >
+                <Card card={gameState.wildJoker} size="deck" disabled />
+                <div className="absolute -top-2 left-1/2 -translate-x-1/2 bg-gradient-to-r from-[#f6e09e] to-[#d4af37] text-slate-950 text-[7px] sm:text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full shadow leading-none whitespace-nowrap">
+                  {isClosedJoker ? "Joker Unlocked" : "Joker"}
+                </div>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
 
           {/* 3D Stacked Closed Deck Layers */}
           <div className="relative z-10">
@@ -310,9 +372,9 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
             <div className="absolute -top-0.5 -left-0.5 w-full h-full rounded-lg card-back opacity-75 pointer-events-none" />
 
             <div
-              draggable={isDrawPhase}
+              draggable={canDrawFromClosed}
               onDragStart={(e) => {
-                if (!isDrawPhase) {
+                if (!canDrawFromClosed) {
                   e.preventDefault();
                   return;
                 }
@@ -327,16 +389,16 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
               }}
               onDragEnd={onEndDrag}
               onTouchStart={(e) => {
-                if (isDrawPhase) {
+                if (canDrawFromClosed) {
                   onTouchDragStart(e, { kind: "DRAW_CLOSED" });
                 }
               }}
               onClick={() => {
                 if (shouldSuppressClick()) return;
-                if (isDrawPhase) onDraw("CLOSED");
+                if (canDrawFromClosed) onDraw("CLOSED");
               }}
               className={`relative rounded-lg transition-transform ${
-                isDrawPhase
+                canDrawFromClosed
                   ? "cursor-grab active:cursor-grabbing touch-none draw-highlight ring-2 ring-[#f6e09e] hover:scale-105"
                   : "cursor-default"
               } ${
@@ -345,16 +407,21 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
                   : ""
               }`}
               title={
-                isDrawPhase
+                canDrawFromClosed
                   ? "Click or drag down to your hand to draw from Closed Deck"
                   : "Closed Deck"
               }
             >
-              <Card faceDown size="deck" disabled={!isDrawPhase} />
+              <Card faceDown size="deck" disabled={!canDrawFromClosed} />
               {/* Remaining Deck Count Badge */}
               <div className="absolute -top-2 -right-2 bg-slate-950/95 text-[#f6e09e] border border-[#d4af37]/60 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-mono font-bold px-1.5 py-0.5 rounded-full shadow-lg leading-none pointer-events-none">
                 {gameState.closedDeckCount}
               </div>
+              {isMustDrawPhase && (
+                <div className="pointer-events-none absolute -bottom-2 left-1/2 -translate-x-1/2 z-20 px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[7px] sm:text-[8px] font-black uppercase tracking-wider whitespace-nowrap shadow-lg animate-pulse">
+                  Draw Closed
+                </div>
+              )}
             </div>
           </div>
 
@@ -533,15 +600,26 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
               </div>
             )}
 
-            {/* Friendly indicator when the initial dealt Open Card is a pickable Turn-1 Joker */}
-            {isTopDiscardJoker && canPickInitialOpenJoker && !isDiscardZoneActive && (
-              <div
-                className="pointer-events-none absolute -bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-950/95 border border-emerald-400/75 text-emerald-200 text-[7px] sm:text-[8px] font-black uppercase tracking-wider whitespace-nowrap shadow-lg"
-                title="First player may pick the initial dealt open Joker on Turn 1"
-              >
-                <span>1st Turn Joker ✓</span>
-              </div>
-            )}
+            {/* Friendly indicator when Open Pile Joker is pickable (Turn-1 open Joker OR Closed Joker before reveal-to-all) */}
+            {!isLeastCount &&
+              isTopDiscardJoker &&
+              (canPickInitialOpenJoker || isClosedJokerOpenPickupFree) &&
+              !isDiscardZoneActive && (
+                <div
+                  className="pointer-events-none absolute -bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-950/95 border border-emerald-400/75 text-emerald-200 text-[7px] sm:text-[8px] font-black uppercase tracking-wider whitespace-nowrap shadow-lg"
+                  title={
+                    isClosedJokerOpenPickupFree
+                      ? "Open Pile Jokers are pickable until all players unlock the Closed Joker"
+                      : "First player may pick the initial dealt open Joker on Turn 1"
+                  }
+                >
+                  <span>
+                    {isClosedJokerOpenPickupFree
+                      ? "Open Joker ✓"
+                      : "1st Turn Joker ✓"}
+                  </span>
+                </div>
+              )}
 
             {/* Discard Count Badge */}
             <div className="absolute -top-2 -right-2 bg-slate-950/95 text-emerald-300 border border-emerald-400/45 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-mono font-bold px-1.5 py-0.5 rounded-full shadow-lg leading-none pointer-events-none">
@@ -554,96 +632,149 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
           </span>
         </div>
 
-        {/* COLUMN 3: FINISH / DECLARE SLOT (Click OR Drop Hand Card to Declare in DISCARD phase) */}
-        <div
-          data-drop-zone="declare-slot"
-          onDragOver={(e) => {
-            if (!isDraggingHandCard) return;
-            e.preventDefault();
-            e.dataTransfer.dropEffect = isDiscardPhase ? "move" : "none";
-            onHoverZone({ zone: "declare-slot" });
-          }}
-          onDragLeave={(e) => {
-            if (
-              hoveredZone?.zone === "declare-slot" &&
-              !e.currentTarget.contains(e.relatedTarget as Node | null)
-            ) {
-              onHoverZone(null);
-            }
-          }}
-          onDrop={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            const item = parseDragDataTransfer(e.dataTransfer, activeDrag);
-            if (item && item.kind === "HAND_CARD") {
-              onDropOnZone(item, { zone: "declare-slot" });
-            }
-            onEndDrag();
-          }}
-          className="relative flex flex-col items-center"
-        >
-          {/* Floating "Drop to Declare" Hint when dragging a hand card over Declare Slot */}
-          {isDraggingHandCard && isDiscardPhase && (
-            <div
-              className={`pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 z-40 px-2.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider whitespace-nowrap shadow-lg transition-all ${
-                isDeclareZoneHovered
-                  ? "bg-emerald-400 text-slate-950 scale-110"
-                  : "bg-emerald-500/85 text-slate-950/90 opacity-90"
-              }`}
-            >
-              Drop to Declare
+        {/* COLUMN 3: LEAST COUNT "PREVIOUS OPEN CARD" (during MUST_DRAW) OR RUMMY FINISH / DECLARE SLOT */}
+        {isLeastCount ? (
+          gameState.previousOpenCard && gameState.turnPhase === "MUST_DRAW" ? (
+            <div className="relative flex flex-col items-center">
+              <button
+                type="button"
+                disabled={!canPickPreviousOpen}
+                onClick={() => {
+                  if (shouldSuppressClick()) return;
+                  if (canPickPreviousOpen) onDraw("DISCARD");
+                }}
+                className={`relative z-10 rounded-lg transition-all ${
+                  canPickPreviousOpen
+                    ? "cursor-pointer draw-highlight ring-2 ring-emerald-300 shadow-[0_0_24px_rgba(52,211,153,0.55)] hover:scale-105"
+                    : "opacity-75 cursor-default"
+                }`}
+                title={
+                  canPickPreviousOpen
+                    ? "Pick up the previous Open Card (including Jokers!)"
+                    : "Previous Open Card"
+                }
+              >
+                <Card
+                  card={gameState.previousOpenCard}
+                  size="deck"
+                  disabled={!canPickPreviousOpen}
+                />
+                {canPickPreviousOpen && (
+                  <div className="pointer-events-none absolute -bottom-2 left-1/2 -translate-x-1/2 z-20 px-1.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[7px] sm:text-[8px] font-black uppercase tracking-wider whitespace-nowrap shadow-lg animate-pulse">
+                    Pick Prev
+                  </div>
+                )}
+              </button>
+              <span className="mt-1.5 mobile-landscape:mt-1 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-bold uppercase tracking-wider text-emerald-200 leading-none">
+                Prev Open
+              </span>
             </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => isDiscardPhase && onOpenDeclare()}
-            disabled={!isDiscardPhase && !isDraggingHandCard}
-            className={`w-14 h-20 sm:w-[68px] sm:h-[98px] lg:w-[78px] lg:h-[112px] mobile-landscape:w-12 mobile-landscape:h-[68px] rounded-lg border-2 border-dashed flex flex-col items-center justify-center gap-1 px-1 text-center transition-all ${
-              isDeclareZoneHovered && isDiscardPhase
-                ? "border-emerald-300 bg-emerald-500/30 text-emerald-100 scale-105 ring-4 ring-emerald-400/80 shadow-[0_0_28px_rgba(52,211,153,0.7)]"
-                : isDraggingHandCard && isDiscardPhase
-                ? "border-emerald-400/80 bg-emerald-500/15 text-emerald-200 ring-2 ring-emerald-400/50 shadow-[0_0_16px_rgba(52,211,153,0.35)]"
-                : isDeclareZoneHovered && !isDiscardPhase
-                ? "border-red-400/80 bg-red-500/15 text-red-200"
-                : isDiscardPhase
-                ? "border-[#f6e09e] bg-amber-500/15 hover:bg-amber-500/25 text-[#f6e09e] cursor-pointer shadow-[0_0_20px_rgba(212,175,55,0.3)] hover:scale-105"
-                : "border-[#d4af37]/35 bg-black/15 text-[#d4af37]/55 cursor-not-allowed"
-            }`}
-            title={
-              isDiscardPhase
-                ? "Click or drag your finish card here to declare"
-                : "Available after drawing a card on your turn"
-            }
+          ) : null
+        ) : (
+          <div
+            data-drop-zone="declare-slot"
+            onDragOver={(e) => {
+              if (!isDraggingHandCard) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = isDiscardPhase ? "move" : "none";
+              onHoverZone({ zone: "declare-slot" });
+            }}
+            onDragLeave={(e) => {
+              if (
+                hoveredZone?.zone === "declare-slot" &&
+                !e.currentTarget.contains(e.relatedTarget as Node | null)
+              ) {
+                onHoverZone(null);
+              }
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const item = parseDragDataTransfer(e.dataTransfer, activeDrag);
+              if (item && item.kind === "HAND_CARD") {
+                onDropOnZone(item, { zone: "declare-slot" });
+              }
+              onEndDrag();
+            }}
+            className="relative flex flex-col items-center"
           >
-            <Award className="w-4 h-4 sm:w-5 sm:h-5 mobile-landscape:w-3.5 mobile-landscape:h-3.5 shrink-0" />
-            <span className="text-[8px] sm:text-[9px] mobile-landscape:text-[7px] font-extrabold uppercase tracking-wider leading-tight">
-              {isDeclareZoneHovered && isDiscardPhase
-                ? "Drop Finish"
-                : "Finish Slot"}
-            </span>
-          </button>
+            {/* Floating "Drop to Declare" Hint when dragging a hand card over Declare Slot */}
+            {isDraggingHandCard && isDiscardPhase && (
+              <div
+                className={`pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 z-40 px-2.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider whitespace-nowrap shadow-lg transition-all ${
+                  isDeclareZoneHovered
+                    ? "bg-emerald-400 text-slate-950 scale-110"
+                    : "bg-emerald-500/85 text-slate-950/90 opacity-90"
+                }`}
+              >
+                Drop to Declare
+              </div>
+            )}
 
-          <span className="mt-1.5 mobile-landscape:mt-1 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-bold uppercase tracking-wider text-amber-200/75 leading-none">
-            Declare
-          </span>
-        </div>
+            <button
+              type="button"
+              onClick={() => isDiscardPhase && onOpenDeclare()}
+              disabled={!isDiscardPhase && !isDraggingHandCard}
+              className={`w-14 h-20 sm:w-[68px] sm:h-[98px] lg:w-[78px] lg:h-[112px] mobile-landscape:w-12 mobile-landscape:h-[68px] rounded-lg border-2 border-dashed flex flex-col items-center justify-center gap-1 px-1 text-center transition-all ${
+                isDeclareZoneHovered && isDiscardPhase
+                  ? "border-emerald-300 bg-emerald-500/30 text-emerald-100 scale-105 ring-4 ring-emerald-400/80 shadow-[0_0_28px_rgba(52,211,153,0.7)]"
+                  : isDraggingHandCard && isDiscardPhase
+                  ? "border-emerald-400/80 bg-emerald-500/15 text-emerald-200 ring-2 ring-emerald-400/50 shadow-[0_0_16px_rgba(52,211,153,0.35)]"
+                  : isDeclareZoneHovered && !isDiscardPhase
+                  ? "border-red-400/80 bg-red-500/15 text-red-200"
+                  : isDiscardPhase
+                  ? "border-[#f6e09e] bg-amber-500/15 hover:bg-amber-500/25 text-[#f6e09e] cursor-pointer shadow-[0_0_20px_rgba(212,175,55,0.3)] hover:scale-105"
+                  : "border-[#d4af37]/35 bg-black/15 text-[#d4af37]/55 cursor-not-allowed"
+              }`}
+              title={
+                isDiscardPhase
+                  ? "Click or drag your finish card here to declare"
+                  : "Available after drawing a card on your turn"
+              }
+            >
+              <Award className="w-4 h-4 sm:w-5 sm:h-5 mobile-landscape:w-3.5 mobile-landscape:h-3.5 shrink-0" />
+              <span className="text-[8px] sm:text-[9px] mobile-landscape:text-[7px] font-extrabold uppercase tracking-wider leading-tight">
+                {isDeclareZoneHovered && isDiscardPhase
+                  ? "Drop Finish"
+                  : "Finish Slot"}
+              </span>
+            </button>
+
+            <span className="mt-1.5 mobile-landscape:mt-1 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-bold uppercase tracking-wider text-amber-200/75 leading-none">
+              Declare
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Bottom Center Turn Status Glass Pill */}
       <div
         className={`glass-pill px-3.5 py-1 mobile-landscape:px-2.5 mobile-landscape:py-0.5 rounded-full text-[10px] sm:text-xs mobile-landscape:text-[9px] font-semibold flex items-center gap-1.5 shadow ${
-          isMyTurn
+          isMustDrawPhase
+            ? "border-emerald-300/80 text-emerald-200"
+            : isMyTurn
             ? "border-[#f6e09e]/60 text-[#f6e09e]"
             : "border-white/10 text-slate-200"
         }`}
       >
         <span
           className={`w-2 h-2 rounded-full shrink-0 ${
-            isMyTurn ? "bg-[#f6e09e] animate-pulse" : "bg-emerald-400"
+            isMustDrawPhase
+              ? "bg-emerald-300 animate-ping"
+              : isMyTurn
+              ? "bg-[#f6e09e] animate-pulse"
+              : "bg-emerald-400"
           }`}
         />
-        {isDrawPhase ? (
+        {isMustDrawPhase ? (
+          <span>
+            Must Draw — Click Closed Deck or Previous Open Card
+          </span>
+        ) : isLeastCount && isDiscardPhase ? (
+          <span>
+            Your Turn — Discard 1+ Same-Rank Cards (match Open Card to skip draw) or SHOW
+          </span>
+        ) : isDrawPhase ? (
           <span>Your Turn — Click or Drag from Closed Deck / Open Pile</span>
         ) : isDiscardPhase ? (
           <span>
@@ -654,7 +785,12 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
           <span>
             <strong className="text-white">{activePlayer.username}</strong> is
             playing (
-            {gameState.turnPhase === "DRAW" ? "Drawing" : "Discarding"})...
+            {gameState.turnPhase === "MUST_DRAW"
+              ? "Must Draw"
+              : gameState.turnPhase === "DRAW"
+              ? "Drawing"
+              : "Discarding"}
+            )...
           </span>
         ) : (
           <span>Table Ready</span>

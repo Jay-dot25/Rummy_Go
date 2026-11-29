@@ -26,10 +26,10 @@ export default function RulesPage() {
             </span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-            RummyGo — 13-Card Pool Rummy Rules
+            RummyGo — Game Modes &amp; Official Rules
           </h1>
           <p className="text-sm text-zinc-400 mt-2">
-            RummyGo uses 1 deck (54 cards) for 2–3 players and 2 decks (108 cards) for 4–6 players. Each player is dealt 13 cards.
+            Play 13-Card Pool Rummy (101/201), Closed Joker Rummy, or 7-Card Least Count. Uses 1 deck (54 cards) for 2–3 players and 2 decks (108 cards) for 4–6 players.
           </p>
         </div>
 
@@ -196,6 +196,59 @@ export default function RulesPage() {
             <div className="flex justify-between py-1.5">
               <span>Winner Score</span>
               <strong className="text-emerald-400 font-mono">0 Points</strong>
+            </div>
+          </div>
+        </div>
+
+        {/* Closed Joker Rummy Mode */}
+        <div className="p-6 rounded-2xl bg-zinc-900/90 border border-amber-500/35 shadow-xl mb-6 space-y-3">
+          <div className="flex items-center gap-2 text-amber-300 font-black text-base">
+            <HelpCircle className="w-5 h-5" />
+            <span>Closed Joker Rummy (13 Cards • Pool 101 / 201)</span>
+          </div>
+          <p className="text-xs text-zinc-300 leading-relaxed">
+            Follows every 13-Card Pool Rummy rule, except the Wildcard Joker starts{" "}
+            <strong className="text-amber-300">face-down (? Closed Joker)</strong> and is hidden by the server for each player individually:
+          </p>
+          <ul className="list-disc pl-5 text-xs text-zinc-300 space-y-1.5">
+            <li>
+              <strong className="text-white">Pure Life Unlock:</strong> Select 3+ cards forming a valid Pure Sequence and click{" "}
+              <strong className="text-amber-300">Show Pure Life to Unlock Joker</strong>. The next active player sees your selected cards for 10 seconds to Accept or Reject, with the server Evaluator enforcing final validity on Accept, Reject, or Timeout.
+            </li>
+            <li>
+              <strong className="text-white">Open Pile Joker Pickup:</strong> Until every active player at the table has unlocked the Closed Joker, players{" "}
+              <strong className="text-emerald-400">ARE allowed</strong> to pick up discarded Jokers from the Open Pile. Once all active players unlock it, standard Rummy Joker locks apply.
+            </li>
+          </ul>
+        </div>
+
+        {/* Least Count Mode */}
+        <div className="p-6 rounded-2xl bg-zinc-900/90 border border-sky-500/35 shadow-xl mb-8 space-y-3">
+          <div className="flex items-center gap-2 text-sky-300 font-black text-base">
+            <Sparkles className="w-5 h-5" />
+            <span>Least Count (7-Card Show • Pool 101 / 201)</span>
+          </div>
+          <p className="text-xs text-zinc-300 leading-relaxed">
+            Fast-paced 7-card point race with no sequences, sets, or drops. Lower score wins!
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="p-3 rounded-xl bg-zinc-950/80 border border-zinc-800 space-y-1">
+              <strong className="text-amber-300 block">Card Values</strong>
+              <p className="text-zinc-400 text-[11px]">
+                Printed &amp; Wildcard Jokers = <strong className="text-emerald-400">0</strong> • Ace = <strong className="text-white">1</strong> • 2–10 = Face Value • J, Q, K = <strong className="text-white">10</strong>.
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-zinc-950/80 border border-zinc-800 space-y-1">
+              <strong className="text-amber-300 block">Discard-First Turn Flow</strong>
+              <p className="text-zinc-400 text-[11px]">
+                Discard 1 or multiple cards of the <strong className="text-white">exact same rank</strong>. If rank matches the top Open Card, you skip drawing (0 cards left auto-wins!). Otherwise, draw 1 card from the Closed Deck or Previous Open Card (even if Joker).
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-zinc-950/80 border border-zinc-800 space-y-1 sm:col-span-2">
+              <strong className="text-amber-300 block">SHOW Resolution &amp; Pool Elimination</strong>
+              <p className="text-zinc-400 text-[11px]">
+                Call <strong className="text-amber-300">SHOW</strong> on your turn before discarding: <strong className="text-emerald-400">Valid Show</strong> (strictly lowest) = Caller 0 pts, others exact hand sum • <strong className="text-amber-300">Tied Lowest</strong> = Caller 0 pts, tied player(s) +1 pt, others hand sum • <strong className="text-rose-400">False Show</strong> (someone strictly lower) = Caller +50 pts penalty, lowest player(s) 0 pts, others hand sum. Players reaching 101+ or 201+ are eliminated.
+              </p>
             </div>
           </div>
         </div>

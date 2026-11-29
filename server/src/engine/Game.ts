@@ -3,7 +3,10 @@ import { Deck } from "./Deck";
 import { Evaluator } from "./Evaluator";
 import {
   Card,
+  GameMode,
   GameStatus,
+  JokerUnlockRequestPayload,
+  JokerUnlockResultPayload,
   PlayerPublicInfo,
   PlayerRanking,
   PublicGameState,
@@ -75,9 +78,11 @@ export interface PlayerInternalState {
 }
 
 export interface GameOptions {
+  gameMode?: GameMode;
   turnTimeLimitSeconds?: number;
   showTimeLimitSeconds?: number;
   tossDurationMs?: number;
+  jokerUnlockTimeoutMs?: number;
   entryPoints?: number;
   roundCount?: number;
   targetPoints?: number;
@@ -85,12 +90,15 @@ export interface GameOptions {
   onPrivateUpdate?: (playerId: string, cards: Card[]) => void;
   onTurnTimeout?: (playerId: string) => void;
   onRemoveOfflinePlayer?: (playerId: string) => void;
+  onJokerUnlockRequest?: (req: JokerUnlockRequestPayload) => void;
+  onJokerUnlockResult?: (res: JokerUnlockResultPayload) => void;
 }
 
 export class Game {
   public readonly id: string;
   public readonly roomId: string;
   public readonly roomCode: string;
+  public readonly gameMode: GameMode;
   public readonly roundCount: number;
   public readonly targetPoints: number;
   public readonly poolMode: boolean;
@@ -110,6 +118,13 @@ export class Game {
   private turnCount: number = 0;
   private wildJoker: Card | null = null;
   private wildRank: Rank = "A";
+
+  // Closed Joker mode state (server-authoritative)
+  private jokerUnlockedPlayerIds: Set<string> = new Set();
+  private jokerRevealedToAll: boolean = false;
+  private pendingJokerUnlock: (JokerUnlockRequestPayload & { serverCards: Card[] }) | null = null;
+  private jokerUnlockTimer: NodeJS.Timeout | null = null;
+  private jokerUnlockTimeoutMs: number;
 
   private timerInterval: NodeJS.Timeout | null = null;
   private tossTimer: NodeJS.Timeout | null = null;
@@ -135,6 +150,8 @@ export class Game {
   private onPrivateUpdate?: (playerId: string, cards: Card[]) => void;
   private onTurnTimeout?: (playerId: string) => void;
   private onRemoveOfflinePlayer?: (playerId: string) => void;
+  private onJokerUnlockRequest?: (req: JokerUnlockRequestPayload) => void;
+  private onJokerUnlockResult?: (res: JokerUnlockResultPayload) => void;
 
   constructor(
     id: string,
@@ -146,6 +163,7 @@ export class Game {
     this.currentRoundGameId = id;
     this.roomId = roomId;
     this.roomCode = roomCode;
+    this.gameMode = options.gameMode === "CLOSED_JOKER" ? "CLOSED_JOKER" : "POOL_RUMMY";
     this.poolMode =
       options.targetPoints !== undefined || options.roundCount === undefined;
     this.targetPoints = Math.max(
@@ -157,11 +175,17 @@ export class Game {
     this.showTimeLimit = options.showTimeLimitSeconds || 30;
     this.tossDurationMs =
       options.tossDurationMs !== undefined ? Math.max(0, options.tossDurationMs) : 3500;
+    this.jokerUnlockTimeoutMs =
+      options.jokerUnlockTimeoutMs !== undefined
+        ? Math.max(50, options.jokerUnlockTimeoutMs)
+        : 10000;
     this.turnTimeRemaining = this.turnTimeLimit;
     this.onStateUpdate = options.onStateUpdate;
     this.onPrivateUpdate = options.onPrivateUpdate;
     this.onTurnTimeout = options.onTurnTimeout;
     this.onRemoveOfflinePlayer = options.onRemoveOfflinePlayer;
+    this.onJokerUnlockRequest = options.onJokerUnlockRequest;
+    this.onJokerUnlockResult = options.onJokerUnlockResult;
   }
 
   /**
@@ -274,6 +298,9 @@ export class Game {
     this.submittedMeldPlayerIds.clear();
     this.roundScores = {};
     this.roundDropRecords.clear();
+    this.jokerUnlockedPlayerIds.clear();
+    this.jokerRevealedToAll = false;
+    this.clearJokerUnlockState();
     this.discardPile = [];
     this.wildJoker = null;
     this.turnEndsAt = null;
@@ -401,6 +428,9 @@ export class Game {
     this.submittedMeldPlayerIds.clear();
     this.roundScores = {};
     this.roundDropRecords.clear();
+    this.jokerUnlockedPlayerIds.clear();
+    this.jokerRevealedToAll = false;
+    this.clearJokerUnlockState();
     this.turnEndsAt = null;
     this.showEndsAt = null;
     this.tossEndsAt = null;
@@ -485,7 +515,7 @@ export class Game {
     // Notify each seated player privately of their new hand (eliminated players get [])
     for (const p of allSeated) {
       if (this.onPrivateUpdate) {
-        this.onPrivateUpdate(p.id, [...p.hand]);
+        this.onPrivateUpdate(p.id, this.getPrivateHandForPlayer(p.id));
       }
     }
 
@@ -580,6 +610,9 @@ export class Game {
     this.roundScores = {};
     this.roundDropRecords.clear();
     this.submittedMeldPlayerIds.clear();
+    this.jokerUnlockedPlayerIds.clear();
+    this.jokerRevealedToAll = false;
+    this.clearJokerUnlockState();
     this.winnerId = undefined;
     this.winnerMelds = undefined;
     this.roundRevealedHands = undefined;
@@ -660,7 +693,9 @@ export class Game {
         this.isInitialOpenCard &&
         this.turnCount === 0 &&
         this.discardPile.length === 1;
-      if (isTopJoker && !canPickInitialOpenJoker) {
+      const canPickClosedJokerModeOpenJoker =
+        this.gameMode === "CLOSED_JOKER" && !this.jokerRevealedToAll;
+      if (isTopJoker && !canPickInitialOpenJoker && !canPickClosedJokerModeOpenJoker) {
         throw new Error("Cannot pick a Joker from the Open Pile");
       }
       drawnCard = this.discardPile.pop()!;
@@ -695,9 +730,9 @@ export class Game {
     player.offlineTurnsMissed = 0;
     this.turnPhase = "DISCARD";
 
-    // Send private update to active player
+    // Send private update to active player (sanitized for Closed Joker mode)
     if (this.onPrivateUpdate) {
-      this.onPrivateUpdate(player.id, [...player.hand]);
+      this.onPrivateUpdate(player.id, this.getPrivateHandForPlayer(player.id));
     }
 
     this.startTurnTimer();
@@ -738,9 +773,9 @@ export class Game {
     this.turnCount += 1;
     player.offlineTurnsMissed = 0;
 
-    // Update player hand privately
+    // Update player hand privately (sanitized for Closed Joker mode)
     if (this.onPrivateUpdate) {
-      this.onPrivateUpdate(player.id, [...player.hand]);
+      this.onPrivateUpdate(player.id, this.getPrivateHandForPlayer(player.id));
     }
 
     const lastAction: PublicGameState["lastAction"] = {
@@ -772,7 +807,7 @@ export class Game {
     if (!player) return [];
     const sorted = Evaluator.sortHand(player.hand, by);
     player.hand = sorted;
-    return [...player.hand];
+    return this.getPrivateHandForPlayer(playerId);
   }
 
   /**
@@ -798,6 +833,7 @@ export class Game {
     player.totalScore += penalty;
     this.turnCount += 1;
     this.roundDropRecords.set(player.id, { points: penalty, reason });
+    this.syncJokerRevealedToAll();
 
     const lastAction: PublicGameState["lastAction"] = {
       playerId,
@@ -1314,6 +1350,7 @@ export class Game {
         current.totalScore += penalty;
         this.turnCount += 1;
         this.roundDropRecords.set(current.id, { points: penalty, reason });
+        this.syncJokerRevealedToAll();
 
         const dropAction: PublicGameState["lastAction"] = {
           playerId: current.id,
@@ -1488,6 +1525,14 @@ export class Game {
     }
   }
 
+  private clearJokerUnlockState(): void {
+    if (this.jokerUnlockTimer) {
+      clearTimeout(this.jokerUnlockTimer);
+      this.jokerUnlockTimer = null;
+    }
+    this.pendingJokerUnlock = null;
+  }
+
   private clearTimers(): void {
     if (this.timerInterval) {
       clearInterval(this.timerInterval);
@@ -1497,6 +1542,266 @@ export class Game {
       clearTimeout(this.tossTimer);
       this.tossTimer = null;
     }
+    this.clearJokerUnlockState();
+  }
+
+  // -------------------------------------------------------------------------
+  // Closed Joker Mode: Server-Authoritative Visibility & Pure Life Unlock Flow
+  // -------------------------------------------------------------------------
+
+  public canViewerSeeWildJoker(viewerPlayerId?: string): boolean {
+    if (this.gameMode !== "CLOSED_JOKER") return true;
+    if (this.status === "ROUND_END" || this.status === "GAME_OVER") return true;
+    if (this.jokerRevealedToAll) return true;
+    if (viewerPlayerId && this.jokerUnlockedPlayerIds.has(viewerPlayerId)) {
+      return true;
+    }
+    return false;
+  }
+
+  public isJokerRevealedToAll(): boolean {
+    return this.gameMode !== "CLOSED_JOKER" || this.jokerRevealedToAll;
+  }
+
+  public hasPlayerUnlockedJoker(playerId: string): boolean {
+    return this.canViewerSeeWildJoker(playerId);
+  }
+
+  private sanitizeCardForViewer(card: Card, viewerCanSeeWild: boolean): Card {
+    if (viewerCanSeeWild || this.gameMode !== "CLOSED_JOKER") {
+      return { ...card };
+    }
+    // Strip rank-based wild joker flag so clients cannot inspect frames to infer the hidden joker
+    return {
+      ...card,
+      isWildJoker: Boolean(card.isPrintedJoker || card.rank === "PRINTED_JOKER"),
+    };
+  }
+
+  public getPrivateHandForPlayer(playerId: string): Card[] {
+    const hand = this.players.get(playerId)?.hand || [];
+    const canSeeWild = this.canViewerSeeWildJoker(playerId);
+    return hand.map((c) => this.sanitizeCardForViewer(c, canSeeWild));
+  }
+
+  private syncJokerRevealedToAll(): boolean {
+    if (this.gameMode !== "CLOSED_JOKER") return false;
+    if (this.jokerRevealedToAll) return false;
+    const activePlayers = Array.from(this.players.values()).filter(
+      (p) => !p.hasDropped && !p.isEliminated && p.canPlayCurrentRound
+    );
+    if (
+      activePlayers.length > 0 &&
+      activePlayers.every((p) => this.jokerUnlockedPlayerIds.has(p.id))
+    ) {
+      this.jokerRevealedToAll = true;
+      return true;
+    }
+    return false;
+  }
+
+  private findNextActiveVerifier(requesterId: string): PlayerInternalState | null {
+    if (this.turnOrder.length === 0) return null;
+    const startIdx = this.turnOrder.indexOf(requesterId);
+    const len = this.turnOrder.length;
+    for (let offset = 1; offset < len; offset++) {
+      const idx = ((startIdx === -1 ? 0 : startIdx) + offset) % len;
+      const candidateId = this.turnOrder[idx];
+      if (candidateId === requesterId) continue;
+      const candidate = this.players.get(candidateId);
+      if (
+        candidate &&
+        !candidate.hasDropped &&
+        !candidate.isEliminated &&
+        candidate.canPlayCurrentRound
+      ) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Closed Joker Mode: Active player selects 3+ cards and requests Pure Life verification
+   * from the next active player in turn order (10-second timeout).
+   */
+  public requestJokerUnlock(
+    requesterId: string,
+    cardIds: string[]
+  ): JokerUnlockRequestPayload {
+    if (this.gameMode !== "CLOSED_JOKER") {
+      throw new Error("Joker unlock is only available in Closed Joker mode");
+    }
+    if (this.status !== "PLAYING") {
+      throw new Error("Can only unlock the Joker during active gameplay");
+    }
+    const requester = this.players.get(requesterId);
+    if (!requester || requester.hasDropped || requester.isEliminated || !requester.canPlayCurrentRound) {
+      throw new Error("Only active players in the current round can unlock the Joker");
+    }
+    if (this.jokerUnlockedPlayerIds.has(requesterId) || this.jokerRevealedToAll) {
+      throw new Error("You have already unlocked the Wildcard Joker");
+    }
+    if (this.pendingJokerUnlock) {
+      throw new Error("Another Pure Life verification is already in progress");
+    }
+    if (!Array.isArray(cardIds) || cardIds.length < 3) {
+      throw new Error("Select at least 3 cards forming a Pure Sequence to unlock the Joker");
+    }
+
+    const uniqueIds = Array.from(new Set(cardIds));
+    if (uniqueIds.length !== cardIds.length) {
+      throw new Error("Duplicate card IDs are not allowed");
+    }
+
+    // Rebuild selected cards strictly from server-held hand (anti-cheat)
+    const handMap = new Map<string, Card>();
+    for (const c of requester.hand) {
+      handMap.set(c.id, c);
+    }
+    const serverCards: Card[] = [];
+    for (const cid of uniqueIds) {
+      const actual = handMap.get(cid);
+      if (!actual) {
+        throw new Error("Selected cards must belong to your current hand");
+      }
+      serverCards.push(actual);
+    }
+
+    const verifier = this.findNextActiveVerifier(requesterId);
+    if (!verifier) {
+      throw new Error("No active opponent available to verify your Pure Sequence");
+    }
+
+    const verifierCanSeeWild = this.canViewerSeeWildJoker(verifier.id);
+    const sanitizedCardsForVerifier = serverCards.map((c) =>
+      this.sanitizeCardForViewer(c, verifierCanSeeWild)
+    );
+
+    const requestId = crypto.randomUUID();
+    const expiresAt = Date.now() + this.jokerUnlockTimeoutMs;
+    const payload: JokerUnlockRequestPayload = {
+      requestId,
+      roomCode: this.roomCode,
+      requesterId: requester.id,
+      requesterUsername: requester.username,
+      verifierId: verifier.id,
+      verifierUsername: verifier.username,
+      cards: sanitizedCardsForVerifier,
+      expiresAt,
+    };
+
+    this.pendingJokerUnlock = { ...payload, serverCards };
+
+    this.jokerUnlockTimer = setTimeout(() => {
+      this.jokerUnlockTimer = null;
+      if (this.pendingJokerUnlock?.requestId === requestId) {
+        this.resolveJokerUnlock(requestId, verifier.id, "TIMEOUT");
+      }
+    }, this.jokerUnlockTimeoutMs);
+
+    if (typeof this.jokerUnlockTimer.unref === "function") {
+      this.jokerUnlockTimer.unref();
+    }
+
+    if (this.onJokerUnlockRequest) {
+      this.onJokerUnlockRequest(payload);
+    }
+
+    return payload;
+  }
+
+  /**
+   * Resolves a pending Closed Joker Pure Life verification request.
+   * - Accept + valid Pure Sequence => Unlock!
+   * - Reject OR Timeout => Server auto-verifies: if valid Pure Sequence, unlock anyway
+   *   (prevents trolling/stalling); if invalid, notify requester "Not a valid Pure Sequence".
+   * - Accept + invalid Pure Sequence => Server blocks unlock ("Not a valid Pure Sequence").
+   */
+  public resolveJokerUnlock(
+    requestId: string,
+    responderId: string,
+    decision: "ACCEPT" | "REJECT" | "TIMEOUT"
+  ): JokerUnlockResultPayload {
+    const pending = this.pendingJokerUnlock;
+    if (!pending || pending.requestId !== requestId) {
+      throw new Error("No matching Pure Life verification request found");
+    }
+    if (decision !== "TIMEOUT" && responderId !== pending.verifierId) {
+      throw new Error("Only the designated verifying player can respond to this request");
+    }
+
+    this.clearJokerUnlockState();
+
+    // Server-authoritative Pure Sequence check using server-held cards
+    const isValidPure = Evaluator.isValidPureSequence(pending.serverCards);
+
+    let result: JokerUnlockResultPayload;
+
+    if (isValidPure) {
+      this.jokerUnlockedPlayerIds.add(pending.requesterId);
+      const justRevealedAll = this.syncJokerRevealedToAll();
+
+      // Re-send updated private hand with real wild-joker markers to requester
+      // (and to all active players if everyone is now unlocked)
+      if (this.onPrivateUpdate) {
+        if (justRevealedAll) {
+          for (const p of this.players.values()) {
+            if (!p.isEliminated && p.hand.length > 0) {
+              this.onPrivateUpdate(p.id, this.getPrivateHandForPlayer(p.id));
+            }
+          }
+        } else {
+          this.onPrivateUpdate(
+            pending.requesterId,
+            this.getPrivateHandForPlayer(pending.requesterId)
+          );
+        }
+      }
+
+      const reason =
+        decision === "ACCEPT"
+          ? "Pure Sequence verified — Wildcard Joker unlocked!"
+          : decision === "REJECT"
+          ? "Server verified your Pure Sequence — Wildcard Joker unlocked!"
+          : "Verification timed out; server verified your Pure Sequence — Wildcard Joker unlocked!";
+
+      result = {
+        requestId,
+        roomCode: this.roomCode,
+        requesterId: pending.requesterId,
+        requesterUsername: pending.requesterUsername,
+        verifierId: pending.verifierId,
+        unlocked: true,
+        reason,
+        jokerRevealedToAll: this.jokerRevealedToAll,
+      };
+
+      const unlockAction: PublicGameState["lastAction"] = {
+        playerId: pending.requesterId,
+        username: pending.requesterUsername,
+        type: "UNLOCK_JOKER",
+        timestamp: Date.now(),
+      };
+      this.broadcastState(unlockAction);
+    } else {
+      result = {
+        requestId,
+        roomCode: this.roomCode,
+        requesterId: pending.requesterId,
+        requesterUsername: pending.requesterUsername,
+        verifierId: pending.verifierId,
+        unlocked: false,
+        reason: "Not a valid Pure Sequence",
+        jokerRevealedToAll: this.jokerRevealedToAll,
+      };
+    }
+
+    if (this.onJokerUnlockResult) {
+      this.onJokerUnlockResult(result);
+    }
+
+    return result;
   }
 
   private endRound(
@@ -1593,10 +1898,18 @@ export class Game {
   }
 
   /**
-   * Sanitized public game state - strictly hides other players' cards!
+   * Sanitized public game state tailored for a specific viewer.
+   * - Strictly hides all other players' cards.
+   * - In CLOSED_JOKER mode, sends wildJoker: null & wildJokerHidden: true (and strips wild flags
+   *   from open/recent discards) unless viewerPlayerId has unlocked the joker, all active players
+   *   have unlocked it, or the round/match has ended.
    */
-  public getPublicState(lastAction?: PublicGameState["lastAction"]): PublicGameState {
+  public getPublicStateForPlayer(
+    viewerPlayerId?: string,
+    lastAction?: PublicGameState["lastAction"]
+  ): PublicGameState {
     const currentId = this.getCurrentTurnPlayerId();
+    const canSeeWild = this.canViewerSeeWildJoker(viewerPlayerId);
 
     const publicPlayers: PlayerPublicInfo[] = Array.from(this.players.values()).map(
       (p) => ({
@@ -1630,10 +1943,31 @@ export class Game {
     const showRevealedHands =
       this.status === "ROUND_END" || this.status === "GAME_OVER";
 
+    const rawTopDiscard =
+      this.discardPile.length > 0
+        ? this.discardPile[this.discardPile.length - 1]
+        : null;
+    const sanitizedTopDiscard = rawTopDiscard
+      ? this.sanitizeCardForViewer(rawTopDiscard, canSeeWild)
+      : null;
+    const sanitizedRecentDiscards = this.discardPile
+      .slice(-5)
+      .map((c) => this.sanitizeCardForViewer(c, canSeeWild));
+
+    const sanitizedLastAction = lastAction
+      ? {
+          ...lastAction,
+          card: lastAction.card
+            ? this.sanitizeCardForViewer(lastAction.card, canSeeWild)
+            : undefined,
+        }
+      : undefined;
+
     return {
       gameId: this.currentRoundGameId,
       roomId: this.roomId,
       roomCode: this.roomCode,
+      gameMode: this.gameMode,
       status: this.status,
       roundNumber: this.roundNumber,
       roundCount: this.roundCount,
@@ -1649,22 +1983,26 @@ export class Game {
       nextRoundEndsAt: this.status === "ROUND_END" ? this.nextRoundEndsAt : null,
       tossResults: this.tossResults,
       tossEndsAt: this.tossEndsAt,
-      wildJoker: this.wildJoker,
-      wildRank: this.wildRank,
-      topDiscardCard:
-        this.discardPile.length > 0
-          ? this.discardPile[this.discardPile.length - 1]
-          : null,
+      wildJoker: canSeeWild ? this.wildJoker : null,
+      wildRank: canSeeWild ? this.wildRank : undefined,
+      wildJokerHidden: this.gameMode === "CLOSED_JOKER" && !canSeeWild,
+      jokerRevealedToAll:
+        this.gameMode === "CLOSED_JOKER" ? this.jokerRevealedToAll : true,
+      jokerUnlockedPlayerIds:
+        this.gameMode === "CLOSED_JOKER"
+          ? Array.from(this.jokerUnlockedPlayerIds)
+          : undefined,
+      topDiscardCard: sanitizedTopDiscard,
       isInitialOpenCard:
         this.isInitialOpenCard &&
         this.turnCount === 0 &&
         this.discardPile.length === 1,
       turnCount: this.turnCount,
-      recentDiscards: this.discardPile.slice(-5),
+      recentDiscards: sanitizedRecentDiscards,
       closedDeckCount: this.deck.count,
       discardPileCount: this.discardPile.length,
       players: publicPlayers,
-      lastAction,
+      lastAction: sanitizedLastAction,
       winnerId: this.winnerId,
       winnerMelds: this.winnerMelds,
       roundRevealedHands: showRevealedHands ? this.roundRevealedHands : undefined,
@@ -1674,6 +2012,13 @@ export class Game {
       totalScores,
       rankings: this.status === "GAME_OVER" ? this.buildRankings() : undefined,
     };
+  }
+
+  /**
+   * Unscoped public game state (in CLOSED_JOKER mode, hides wildJoker unless revealed to all or round over).
+   */
+  public getPublicState(lastAction?: PublicGameState["lastAction"]): PublicGameState {
+    return this.getPublicStateForPlayer(undefined, lastAction);
   }
 
   private broadcastState(lastAction?: PublicGameState["lastAction"]): void {
