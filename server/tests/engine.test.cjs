@@ -5,14 +5,27 @@ const { Evaluator } = require("../dist/engine/Evaluator");
 const { Game } = require("../dist/engine/Game");
 
 test("Deck initialization & shuffle", () => {
+  const deck1 = new Deck(1);
+  assert.strictEqual(deck1.count, 53, "1 deck must have 53 cards (52 standard + 1 Printed Joker)");
+  assert.strictEqual(
+    deck1.getRemainingCards().filter((c) => c.isPrintedJoker).length,
+    1,
+    "1 deck must contain exactly 1 Printed Joker"
+  );
+
   const deck = new Deck();
-  assert.strictEqual(deck.count, 108, "Indian Rummy 2 decks should have 108 cards");
+  assert.strictEqual(deck.count, 106, "Indian Rummy 2 decks should have 106 cards (104 standard + 2 Printed Jokers)");
+  assert.strictEqual(
+    deck.getRemainingCards().filter((c) => c.isPrintedJoker).length,
+    2,
+    "2 decks must contain exactly 2 Printed Jokers"
+  );
 
   const cardsBefore = [...deck["cards"]];
   deck.shuffle();
   const cardsAfter = [...deck["cards"]];
 
-  assert.strictEqual(cardsAfter.length, 108);
+  assert.strictEqual(cardsAfter.length, 106);
   // Verify shuffle changed order
   const orderIdentical = cardsBefore.every((c, i) => c.id === cardsAfter[i].id);
   assert.strictEqual(orderIdentical, false, "Deck should be thoroughly shuffled");
@@ -629,8 +642,8 @@ test("Printed Joker cut: wildRank is 'A' and drawing an Ace marks isWildJoker = 
   let game;
   let foundPrintedJokerCut = false;
 
-  // Retry fresh deals until a Printed Joker is naturally cut (~5% per deal)
-  for (let attempt = 0; attempt < 500; attempt++) {
+  // Retry fresh deals until a Printed Joker is naturally cut (~1.9% per deal with 1 Printed Joker per 53-card deck)
+  for (let attempt = 0; attempt < 1500; attempt++) {
     game = new Game(`game-pj-cut-${attempt}`, "room-1", "ABC123");
     game.addPlayer("p1", "Alice", "", 1);
     game.addPlayer("p2", "Bob", "", 2);
@@ -649,7 +662,7 @@ test("Printed Joker cut: wildRank is 'A' and drawing an Ace marks isWildJoker = 
   }
 
   try {
-    assert.strictEqual(foundPrintedJokerCut, true, "Should hit a Printed Joker cut within 500 deals");
+    assert.strictEqual(foundPrintedJokerCut, true, "Should hit a Printed Joker cut within 1500 deals");
     assert.strictEqual(game.getWildRank(), "A", "wildRank must be 'A' when a Printed Joker is cut");
     assert.strictEqual(game.getPublicState().wildRank, "A", "PublicGameState.wildRank must be 'A'");
 

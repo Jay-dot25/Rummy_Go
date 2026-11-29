@@ -284,7 +284,7 @@ export class Game {
    * 3. Ranks players by Rank (A high -> 2 low) and Suit tie-breaker (♠ > ♥ > ♦ > ♣).
    * 4. Reorders players (seatNumber 1..N and turnOrder) from highest priority to lowest.
    * 5. Emits GAME_STATE_UPDATE with status="TOSS", tossResults, and tossEndsAt.
-   * 6. After tossDurationMs, reshuffles the full 108-card deck and starts Round 1.
+   * 6. After tossDurationMs, reshuffles the full 1-deck (53 cards) or 2-deck (106 cards) shoe and starts Round 1.
    */
   public startToss(): void {
     if (this.players.size < 2) {
@@ -437,7 +437,7 @@ export class Game {
     this.nextRoundEndsAt = null;
     this.tossResults = undefined;
 
-    // Dynamic deck count: <= 3 active players -> 1 deck (54 cards), 4-6 players -> 2 decks (108 cards)
+    // Dynamic deck count: <= 3 active players -> 1 deck (53 cards), 4-6 players -> 2 decks (106 cards)
     const deckCount = activePlayers.length <= 3 ? 1 : 2;
     this.deck.reset(deckCount);
     this.deck.shuffle();
@@ -474,12 +474,16 @@ export class Game {
       }
     }
 
-    // Cut a brand-new Wildcard Joker from remaining deck
+    // Pop both the Wildcard Joker and the initial Open Card from closedDeck
+    // (e.g., 2 players × 13 = 26 dealt + 1 Wildcard Joker + 1 Open Card = 28 removed -> 25 left in closedDeck)
     const cutCard = this.deck.draw();
     if (!cutCard) throw new Error("Deck exhausted during wild joker cut");
 
-    // Mark wild jokers across all hands AND all remaining closed deck cards
-    const allCardsInPlay: Card[] = [];
+    const initialDiscard = this.deck.draw();
+    if (!initialDiscard) throw new Error("Deck exhausted during initial discard");
+
+    // Mark wild jokers across all hands, remaining closed deck cards, and the open discard card
+    const allCardsInPlay: Card[] = [initialDiscard];
     for (const p of activePlayers) {
       allCardsInPlay.push(...p.hand);
     }
@@ -492,12 +496,7 @@ export class Game {
     this.wildJoker = markedCutCard;
     this.wildRank = wildRank;
 
-    // Place one initial card face up in open discard pile
-    const initialDiscard = this.deck.draw();
-    if (!initialDiscard) throw new Error("Deck exhausted during initial discard");
-    if (!initialDiscard.isPrintedJoker && initialDiscard.rank === this.wildRank) {
-      initialDiscard.isWildJoker = true;
-    }
+    // Place the popped initial card face up in open discard pile
     this.discardPile = [initialDiscard];
     this.isInitialOpenCard = true;
     this.turnCount = 0;

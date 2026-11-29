@@ -29,7 +29,7 @@ export default function RulesPage() {
             RummyGo — Game Modes &amp; Official Rules
           </h1>
           <p className="text-sm text-zinc-400 mt-2">
-            Play 13-Card Pool Rummy (101/201), Closed Joker Rummy, or 7-Card Least Count. Uses 1 deck (54 cards) for 2–3 players and 2 decks (108 cards) for 4–6 players.
+            Play 13-Card Pool Rummy (101/201), Closed Joker Rummy, or 7-Card Least Count. Uses 1 deck (53 cards) for 2–3 players and 2 decks (106 cards) for 4–6 players.
           </p>
         </div>
 

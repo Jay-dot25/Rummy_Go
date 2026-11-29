@@ -1,7 +1,7 @@
 /**
  * Comprehensive Unit & Socket.IO Integration Tests for all 7 Part 1 Fixes:
  * 1. Pool Points Mode (101 / 201) + automatic elimination & continuation until <= 1 active player remains.
- * 2. Dynamic Deck Count (<= 3 active players -> 1 deck 54 cards; 4-6 players -> 2 decks 108 cards).
+ * 2. Dynamic Deck Count (<= 3 active players -> 1 deck 53 cards; 4-6 players -> 2 decks 106 cards).
  * 3. Per-Round Reshuffle, New Wild Joker, Circular Opening Turn, and Round-End Hand Reveal Privacy.
  * 4. Offline Player Handling (1st missed turn skip, 2nd missed turn auto-drop, mid-round reconnect wait + next-round auto-resume, 1-full-circle offline removal).
  * 5. Block New Players After Game Starts ("Game has already started") while allowing existing members to reconnect.
@@ -116,16 +116,26 @@ test("FIX 1: Pool 101 & 201 mode continues rounds automatically, eliminates >= t
 });
 
 // =========================================================================
-// 2. DYNAMIC DECK COUNT (<=3 -> 1 DECK 54 CARDS; 4-6 -> 2 DECKS 108 CARDS)
+// 2. DYNAMIC DECK COUNT (<=3 -> 1 DECK 53 CARDS; 4-6 -> 2 DECKS 106 CARDS)
 // =========================================================================
-test("FIX 2: Dynamic Deck Count uses 1 deck (54 cards) for <= 3 players and 2 decks (108 cards) for 4-6 players", () => {
+test("FIX 2: Dynamic Deck Count uses 1 deck (53 cards, 1 Printed Joker) for <= 3 players and 2 decks (106 cards, 2 Printed Jokers) for 4-6 players", () => {
   const deck1 = new Deck(1);
-  assert.strictEqual(deck1.count, 54, "1 deck must have 52 + 2 Printed Jokers = 54 cards");
+  assert.strictEqual(deck1.count, 53, "1 deck must have 52 + 1 Printed Joker = 53 cards");
   assert.strictEqual(deck1.deckCount, 1);
+  assert.strictEqual(
+    deck1.getRemainingCards().filter((c) => c.isPrintedJoker).length,
+    1,
+    "1 deck must have exactly 1 Printed Joker"
+  );
 
   const deck2 = new Deck(2);
-  assert.strictEqual(deck2.count, 108, "2 decks must have 104 + 4 Printed Jokers = 108 cards");
+  assert.strictEqual(deck2.count, 106, "2 decks must have 104 + 2 Printed Jokers = 106 cards");
   assert.strictEqual(deck2.deckCount, 2);
+  assert.strictEqual(
+    deck2.getRemainingCards().filter((c) => c.isPrintedJoker).length,
+    2,
+    "2 decks must have exactly 2 Printed Jokers"
+  );
 
   for (const playerCount of [2, 3, 4, 5, 6]) {
     const g = new Game(`deck-count-${playerCount}`, "r", `DC000${playerCount}`, {
@@ -138,13 +148,50 @@ test("FIX 2: Dynamic Deck Count uses 1 deck (54 cards) for <= 3 players and 2 de
       g.startRound();
       const st = g.getPublicState();
       const expectedDecks = playerCount <= 3 ? 1 : 2;
-      const expectedTotal = expectedDecks * 54;
+      const expectedTotal = expectedDecks * 53;
+      const expectedClosedCount = expectedTotal - playerCount * 13 - 2;
       // dealt (playerCount * 13) + 1 wild joker cut + 1 open discard + closedDeckCount === expectedTotal
       assert.strictEqual(st.deckCount, expectedDecks, `${playerCount} players must use ${expectedDecks} deck(s)`);
+      assert.strictEqual(
+        st.closedDeckCount,
+        expectedClosedCount,
+        `${playerCount} players must start with ${expectedClosedCount} cards in closedDeck`
+      );
+      if (playerCount === 2) {
+        assert.strictEqual(
+          st.closedDeckCount,
+          25,
+          "2-player 13-card round must start with exactly 25 cards in closedDeck (53 - 26 - 1 wild - 1 open)"
+        );
+      }
       assert.strictEqual(
         playerCount * 13 + 1 + 1 + st.closedDeckCount,
         expectedTotal,
         `${playerCount} players total card conservation must equal ${expectedTotal}`
+      );
+
+      // Verify both Wildcard Joker and Open Card were popped/removed from closedDeck with zero duplicates
+      const closedIds = new Set(g["deck"].getRemainingCards().map((c) => c.id));
+      assert.strictEqual(
+        closedIds.has(st.wildJoker.id),
+        false,
+        "Wildcard Joker must be popped/removed from closedDeck"
+      );
+      assert.strictEqual(
+        closedIds.has(st.topDiscardCard.id),
+        false,
+        "Open Card must be popped/removed from closedDeck"
+      );
+      const allIds = new Set([...closedIds, st.wildJoker.id, st.topDiscardCard.id]);
+      for (let i = 1; i <= playerCount; i++) {
+        for (const c of g.getPlayerCards(`p${i}`)) {
+          allIds.add(c.id);
+        }
+      }
+      assert.strictEqual(
+        allIds.size,
+        expectedTotal,
+        `All ${expectedTotal} cards across hands, wildJoker, openCard, and closedDeck must be unique`
       );
     } finally {
       g.stopTimer();
@@ -179,7 +226,7 @@ test("FIX 3: Circular opening turn (#1 -> #2 -> #3 -> #1), per-round reshuffle, 
     st = game.getPublicState();
     assert.strictEqual(st.currentTurnPlayerId, "p2", "Round 2 opens with #2");
     assert.strictEqual(st.roundRevealedHands, undefined, "roundRevealedHands cleared on new round");
-    assert.strictEqual(st.closedDeckCount, 13, "Fresh 1-deck reshuffle for 3 players -> 13 closed cards");
+    assert.strictEqual(st.closedDeckCount, 12, "Fresh 1-deck reshuffle for 3 players -> 12 closed cards (53 - 39 - 2)");
 
     // End Round 2 via drops
     game.drop("p2");

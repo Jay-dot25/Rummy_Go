@@ -340,8 +340,8 @@ export class LeastCountGame {
 
   /**
    * Starts a fresh Least Count round:
-   * - Dynamic deck count: 1 deck (54 cards) for <= 3 players, 2 decks (108 cards) for 4-6.
-   * - Deals 7 cards per active player, 1 face-up Wildcard Joker, and 1 face-up Open Card.
+   * - Dynamic deck count: 1 deck (53 cards) for <= 3 players, 2 decks (106 cards) for 4-6.
+   * - Deals 7 cards per active player, pops 1 face-up Wildcard Joker, and pops 1 face-up Open Card from closedDeck.
    * - First player starts in DISCARD phase.
    */
   public startRound(): void {
@@ -401,11 +401,14 @@ export class LeastCountGame {
       }
     }
 
-    // Cut a brand-new face-up Wildcard Joker
+    // Pop both the Wildcard Joker and the initial Open Card from closedDeck
     const cutCard = this.deck.draw();
     if (!cutCard) throw new Error("Deck exhausted during wild joker cut");
 
-    const allCardsInPlay: Card[] = [];
+    const initialDiscard = this.deck.draw();
+    if (!initialDiscard) throw new Error("Deck exhausted during initial discard");
+
+    const allCardsInPlay: Card[] = [initialDiscard];
     for (const p of activePlayers) {
       allCardsInPlay.push(...p.hand);
     }
@@ -418,12 +421,7 @@ export class LeastCountGame {
     this.wildJoker = markedCutCard;
     this.wildRank = wildRank;
 
-    // Deal 1 face-up Open Card
-    const initialDiscard = this.deck.draw();
-    if (!initialDiscard) throw new Error("Deck exhausted during initial discard");
-    if (!initialDiscard.isPrintedJoker && initialDiscard.rank === this.wildRank) {
-      initialDiscard.isWildJoker = true;
-    }
+    // Place the popped initial card face up in open discard pile
     this.discardPile = [initialDiscard];
     this.turnCount = 0;
 

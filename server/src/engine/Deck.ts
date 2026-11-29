@@ -27,8 +27,8 @@ export class Deck {
   }
 
   /**
-   * Resets deck to 1-deck (54 cards: 52 + 2 Printed Jokers) or
-   * 2-deck (108 cards: 104 + 4 Printed Jokers) Indian Rummy configuration.
+   * Resets deck to 1-deck (53 cards: 52 + 1 Printed Joker) or
+   * 2-deck (106 cards: 104 + 2 Printed Jokers) Indian Rummy configuration.
    */
   public reset(deckCount: number = 2): void {
     const normalizedCount = deckCount === 1 ? 1 : 2;
@@ -50,17 +50,15 @@ export class Deck {
         }
       }
 
-      // 2 Printed jokers per deck
-      for (let j = 1; j <= 2; j++) {
-        this.cards.push({
-          id: `PJ_d${deckIdx}_${j}_${idCounter++}`,
-          suit: "JOKER",
-          rank: "PRINTED_JOKER",
-          isWildJoker: false,
-          isPrintedJoker: true,
-          deckIndex: deckIdx,
-        });
-      }
+      // 1 Printed Joker per deck (53 cards per deck)
+      this.cards.push({
+        id: `PJ_d${deckIdx}_1_${idCounter++}`,
+        suit: "JOKER",
+        rank: "PRINTED_JOKER",
+        isWildJoker: false,
+        isPrintedJoker: true,
+        deckIndex: deckIdx,
+      });
     }
   }
 

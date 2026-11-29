@@ -399,20 +399,37 @@ test("LEAST_COUNT: deals 7 cards, scales decks (1 for <=3, 2 for 4-6), forbids d
   assert.strictEqual(st3.turnPhase, "DISCARD");
   assert.ok(st3.wildJoker !== null);
   assert.ok(st3.topDiscardCard !== null);
+  assert.strictEqual(
+    st3.closedDeckCount,
+    53 - 3 * 7 - 2,
+    "3-player Least Count (1 deck = 53 cards) must start with 30 cards in closedDeck"
+  );
+  const g3ClosedIds = new Set(g3.deck.getRemainingCards().map((c) => c.id));
+  assert.strictEqual(g3ClosedIds.has(st3.wildJoker.id), false, "Wildcard Joker removed from closedDeck");
+  assert.strictEqual(g3ClosedIds.has(st3.topDiscardCard.id), false, "Open Card removed from closedDeck");
   for (const p of st3.players) {
     assert.strictEqual(p.cardCount, 7, "Each Least Count player must receive 7 cards");
   }
   assert.throws(() => g3.drop("p1"), /Drop is not available in Least Count mode/i);
   g3.stopTimer();
 
-  // 4 players -> 2 decks
+  // 4 players -> 2 decks (106 cards)
   const g4 = new LeastCountGame("g_lc_4", "r_lc_4", "LC4P", {
     targetPoints: 201,
     tossDurationMs: 0,
   });
   addTestPlayers(g4, 4);
   g4.startRound();
-  assert.strictEqual(g4.getPublicState().deckCount, 2);
+  const st4 = g4.getPublicState();
+  assert.strictEqual(st4.deckCount, 2);
+  assert.strictEqual(
+    st4.closedDeckCount,
+    106 - 4 * 7 - 2,
+    "4-player Least Count (2 decks = 106 cards) must start with 76 cards in closedDeck"
+  );
+  const g4ClosedIds = new Set(g4.deck.getRemainingCards().map((c) => c.id));
+  assert.strictEqual(g4ClosedIds.has(st4.wildJoker.id), false, "Wildcard Joker removed from closedDeck");
+  assert.strictEqual(g4ClosedIds.has(st4.topDiscardCard.id), false, "Open Card removed from closedDeck");
   g4.stopTimer();
 
   // Exact card scoring + Client/Server parity

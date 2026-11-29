@@ -164,8 +164,8 @@ export default function CreateRoomPage() {
                   </label>
                   <span className="text-[11px] font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full">
                     {deckCount === 1
-                      ? "1 Deck (54 Cards)"
-                      : "2 Decks (108 Cards)"}
+                      ? "1 Deck (53 Cards)"
+                      : "2 Decks (106 Cards)"}
                   </span>
                 </div>
                 <div className="grid grid-cols-5 gap-2 sm:gap-2.5">
