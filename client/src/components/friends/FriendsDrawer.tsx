@@ -133,7 +133,7 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
             className="fixed inset-0 bg-black/65 backdrop-blur-sm"
           />
 
-          {/* Slide-over Royal 13 Drawer */}
+          {/* Slide-over RummyGo Drawer */}
           <motion.aside
             initial={{ x: "100%" }}
             animate={{ x: 0 }}

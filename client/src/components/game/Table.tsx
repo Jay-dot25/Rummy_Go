@@ -166,7 +166,7 @@ const FELT_THEMES: Array<{
 ];
 
 /**
- * Arranges 1–5 opponents clockwise into the Royal 13 Dynamic Video Ring:
+ * Arranges 1–5 opponents clockwise into the RummyGo Dynamic Video Ring:
  * - 2P (1 opp): 1 centered top tile
  * - 3P (2 opps): 2 side-by-side top tiles
  * - 4P (3 opps): 3 balanced top tiles
@@ -375,7 +375,7 @@ function resolvePointDropZone(
 }
 
 /**
- * Inner Royal 13 Table Stage rendered inside <VideoOverlay> so perimeter opponent
+ * Inner RummyGo Table Stage rendered inside <VideoOverlay> so perimeter opponent
  * video tiles, bottom-left local video tile, and spotlight modal all read live
  * WebRTC streams from the single <LiveKitRoom> context.
  */
@@ -719,6 +719,10 @@ const TableStage: React.FC<TableStageProps> = ({
     ? getPlayerMedia(selfPlayer.id, true)
     : undefined;
 
+  const turnResetKey = `${gameState?.roundNumber ?? 0}-${
+    gameState?.currentTurnPlayerId ?? ""
+  }-${gameState?.turnEndsAt ?? 0}`;
+
   const renderOpponentTile = (
     player: PlayerPublicInfo,
     placement: "top" | "left" | "right"
@@ -744,6 +748,7 @@ const TableStage: React.FC<TableStageProps> = ({
         turnSecondsRemaining={
           player.isCurrentTurn ? displayedSeconds : undefined
         }
+        turnResetKey={player.isCurrentTurn ? turnResetKey : undefined}
         reactions={playerReactions}
         onSpotlight={() => setSpotlightPlayerId(player.id)}
       />
@@ -803,37 +808,40 @@ const TableStage: React.FC<TableStageProps> = ({
         </div>
       )}
 
-      {/* BAND 2: ROYAL 13 DYNAMIC 2P–6P VIDEO RING + OVAL FELT TABLE */}
-      <main className="flex-1 min-h-0 relative w-full max-w-[1520px] mx-auto flex flex-col items-center justify-between gap-1.5 sm:gap-2.5 mobile-landscape:gap-1 px-2 sm:px-4 lg:px-6 py-1.5 sm:py-2 mobile-landscape:px-2 mobile-landscape:py-1 overflow-hidden">
-        {/* TOP OPPONENT ROW (1 tile for 2P; 2 for 3P/5P; 3 for 4P/6P) */}
+      {/* BAND 2: 3-COLUMN x 2-ROW CSS GRID ARENA (#arena) + DYNAMIC 2P–6P VIDEO RING + OVAL FELT TABLE */}
+      <main id="arena" className="relative">
+        {/* TOP OPPONENT ROW (spans 1 / 1 / 2 / 4: 1 tile for 2P; 2 for 3P/5P; 3 for 4P/6P) */}
         {ringOpponents.top.length > 0 && (
-          <div className="shrink-0 w-full flex items-center justify-center gap-2 sm:gap-3 lg:gap-4 mobile-landscape:gap-2 z-20">
+          <div id="topRow">
             {ringOpponents.top.map((opp) => renderOpponentTile(opp, "top"))}
           </div>
         )}
 
-        {/* MIDDLE ARENA ROW: [Left Flank Tile (5P/6P)] + [Oval Felt Table] + [Right Flank Tile (5P/6P)] */}
-        <div className="flex-1 min-h-0 w-full flex items-center justify-center gap-2 sm:gap-3 lg:gap-4 mobile-landscape:gap-2">
-          {ringOpponents.left && (
-            <div className="shrink-0 z-20">
-              {renderOpponentTile(ringOpponents.left, "left")}
-            </div>
-          )}
+        {/* LEFT FLANK SLOT (2 / 1: renders automatically for 5P & 6P) */}
+        {ringOpponents.left && (
+          <div id="leftSlot">
+            {renderOpponentTile(ringOpponents.left, "left")}
+          </div>
+        )}
 
-          {/* Luxury 3-Layer Oval Rummy Table (Brass Outer -> Leather Rail -> Radial Felt) */}
-          <div className="rummy-table-outer flex-1 min-w-0 max-w-[940px] h-full max-h-[420px] mobile-landscape:max-h-full rounded-[72px] sm:rounded-[140px] mobile-landscape:rounded-[56px] p-1.5 sm:p-2.5 mobile-landscape:p-1 flex items-center justify-center">
-            <div className="rummy-table-rail w-full h-full rounded-[64px] sm:rounded-[130px] mobile-landscape:rounded-[50px] p-1.5 sm:p-2 mobile-landscape:p-1 flex items-center justify-center">
-              <div className="rummy-felt w-full h-full rounded-[58px] sm:rounded-[120px] mobile-landscape:rounded-[44px] flex flex-col items-center justify-center overflow-hidden px-3 sm:px-8 py-2 mobile-landscape:py-1 relative">
+        {/* CENTER FELT TABLE WRAPPER (2 / 2: 3-layer .t-outer -> .t-rail -> .t-felt frame) */}
+        <div id="tableWrap">
+          <div className="t-outer rummy-table-outer w-full max-w-[940px] h-full max-h-[420px] mobile-landscape:max-h-full rounded-[72px] sm:rounded-[140px] mobile-landscape:rounded-[52px] p-1.5 sm:p-2.5 mobile-landscape:p-1 flex items-center justify-center">
+            <div className="t-rail rummy-table-rail w-full h-full rounded-[64px] sm:rounded-[130px] mobile-landscape:rounded-[46px] p-1.5 sm:p-2 mobile-landscape:p-1 flex items-center justify-center">
+              <div className="t-felt rummy-felt w-full h-full rounded-[58px] sm:rounded-[120px] mobile-landscape:rounded-[40px] flex flex-col items-center justify-center overflow-hidden px-3 sm:px-8 py-1.5 sm:py-2 mobile-landscape:py-1 relative">
                 {/* Gold Inner Decorative Ring */}
                 <div className="rummy-felt-inner-ring" />
 
-                {/* Faint Luxury Serif Watermark */}
+                {/* Faint Luxury Serif RummyGo Watermark */}
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center opacity-[0.07] select-none">
                   <span className="font-serif-luxury text-3xl sm:text-5xl lg:text-6xl mobile-landscape:text-2xl font-bold tracking-[0.22em] text-[#f6e09e]">
                     RummyGo
                   </span>
                   <span className="text-[9px] sm:text-xs tracking-[0.34em] uppercase text-[#f6e09e] mt-1">
-                    Pool {gameState?.targetPoints ?? 101} Rummy
+                    {formatTableModeSubtitle(
+                      gameState?.gameMode,
+                      gameState?.targetPoints ?? 101
+                    )}
                   </span>
                 </div>
 
@@ -961,20 +969,23 @@ const TableStage: React.FC<TableStageProps> = ({
               </div>
             </div>
           </div>
-
-          {ringOpponents.right && (
-            <div className="shrink-0 z-20">
-              {renderOpponentTile(ringOpponents.right, "right")}
-            </div>
-          )}
         </div>
+
+        {/* RIGHT FLANK SLOT (2 / 3: renders automatically for 5P & 6P) */}
+        {ringOpponents.right && (
+          <div id="rightSlot">
+            {renderOpponentTile(ringOpponents.right, "right")}
+          </div>
+        )}
       </main>
 
-      {/* BAND 3: BOTTOM AREA — LOCAL VIDEO (LEFT) + HAND TRAY (CENTER) + CONTROL DOCK (RIGHT) */}
-      <section className="shrink-0 w-full max-w-[1520px] mx-auto px-2 sm:px-3 pb-1.5 mobile-landscape:px-1.5 mobile-landscape:pb-1 flex items-end justify-between gap-2 sm:gap-3 mobile-landscape:gap-1.5 z-30">
-        {/* Bottom-Left: Local Player ("You") LiveKit Video Tile */}
-        {selfPlayer && (
-          <div className="shrink-0">
+      {/* BAND 3: RESPONSIVE BOTTOM 3-COLUMN DOCK GRID (#bottom)
+          Desktop (>= 1024px): [Local Video] | [Toolbar + Hand] | [Call Dock + Reactions]
+          Tablet/Mobile (< 1024px): Hand spans full top row; Local Video (L) & Call Dock (R) underneath */}
+      <section id="bottom">
+        {/* Local Player ("You") LiveKit Video Tile */}
+        <div id="bottom-self">
+          {selfPlayer && (
             <VideoTile
               player={selfPlayer}
               isSelf={true}
@@ -988,15 +999,16 @@ const TableStage: React.FC<TableStageProps> = ({
               turnSecondsRemaining={
                 selfPlayer.isCurrentTurn ? displayedSeconds : undefined
               }
+              turnResetKey={selfPlayer.isCurrentTurn ? turnResetKey : undefined}
               reactions={activeReactions.filter(
                 (r) => r.playerId === selfPlayer.id
               )}
             />
-          </div>
-        )}
+          )}
+        </div>
 
-        {/* Bottom-Center: Compact Action Toolbar + Glassmorphic 13-Card Hand Tray */}
-        <div className="flex-1 min-w-0">
+        {/* Action Toolbar + Glassmorphic Hand Tray */}
+        <div id="bottom-hand">
           <CardHand
             activeDrag={activeDrag}
             hoveredZone={hoveredZone}
@@ -1018,8 +1030,11 @@ const TableStage: React.FC<TableStageProps> = ({
           />
         </div>
 
-        {/* Bottom-Right: Floating Glass Control Dock (Mic, Camera, Chat, Quick Emojis) */}
-        <div className="glass-panel shrink-0 rounded-2xl mobile-landscape:rounded-xl p-1.5 sm:p-2 mobile-landscape:p-1 flex flex-col items-center gap-1.5 mobile-landscape:gap-1">
+        {/* Floating Glass Call Dock (Mic, Camera, Chat + Quick Reactions 🔥😂👏😱) */}
+        <div
+          id="bottom-dock"
+          className="glass-panel rounded-2xl mobile-landscape:rounded-xl p-1.5 sm:p-2 mobile-landscape:p-1 flex flex-row lg:flex-col items-center gap-1.5 mobile-landscape:gap-1"
+        >
           {/* Media & Chat Controls */}
           <div className="flex items-center gap-1">
             <button
@@ -1406,6 +1421,15 @@ export const Table: React.FC<TableProps> = ({
       setIsDealingHand(false);
     }, 1150);
   }, [gameState?.status, privateHand.length, shuffleNonce]);
+
+  // Sync body.compact class for Compact Video scaling (0.86)
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.body.classList.toggle("compact", isCompactVideo);
+    return () => {
+      document.body.classList.remove("compact");
+    };
+  }, [isCompactVideo]);
 
   useEffect(() => {
     return () => {
@@ -2277,17 +2301,22 @@ export const Table: React.FC<TableProps> = ({
         {stageElement}
       </VideoErrorBoundary>
 
-      {/* COLLAPSIBLE TABLE CHAT DRAWER (Room-Scoped Socket.IO CHAT_MESSAGE) */}
+      {/* COLLAPSIBLE TABLE CHAT (<= 640px: 55dvh Rounded Bottom Sheet; > 640px: Side Drawer) */}
       {showChatDrawer && (
         <div
-          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex justify-end"
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-end justify-center sm:items-stretch sm:justify-end"
           onClick={() => setShowChatDrawer(false)}
         >
           <aside
-            className="w-full max-w-xs sm:max-w-sm h-full glass-panel border-l border-white/15 flex flex-col shadow-2xl"
+            className="chat-sheet-enter w-full h-[55dvh] rounded-t-3xl border-t border-white/15 sm:w-full sm:max-w-sm sm:h-full sm:rounded-none sm:border-t-0 sm:border-l glass-panel flex flex-col shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
+            {/* Mobile Bottom-Sheet Grab Handle */}
+            <div className="sm:hidden flex justify-center pt-2 pb-0.5 shrink-0">
+              <span className="w-10 h-1 rounded-full bg-white/25" />
+            </div>
+
+            <div className="flex items-center justify-between px-4 py-2.5 sm:py-3 border-b border-white/10 shrink-0">
               <div className="flex items-center gap-2">
                 <MessageSquare className="w-4 h-4 text-[#f6e09e]" />
                 <h3 className="text-sm font-bold text-white">Table Chat</h3>

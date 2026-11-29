@@ -105,6 +105,7 @@ interface GameStoreState {
   selectCardIds: (cardIds: string[]) => void;
   clearSelection: () => void;
   groupSelectedCards: () => void;
+  moveSelectedCardsToGroup: (targetGroupIndex: number) => void;
   ungroupMeld: (groupIndex: number) => void;
   moveCard: (
     cardId: string,
@@ -367,6 +368,44 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         selectedCardIds: [],
       });
     }
+  },
+
+  moveSelectedCardsToGroup: (targetGroupIndex) => {
+    const { selectedCardIds, handGroups } = get();
+    if (
+      selectedCardIds.length === 0 ||
+      targetGroupIndex < 0 ||
+      targetGroupIndex >= handGroups.length
+    ) {
+      return;
+    }
+
+    const selectedSet = new Set(selectedCardIds);
+    const movingCards: Card[] = [];
+
+    const stripped = handGroups.map((group) => {
+      const kept: Card[] = [];
+      for (const card of group) {
+        if (selectedSet.has(card.id)) {
+          movingCards.push(card);
+        } else {
+          kept.push(card);
+        }
+      }
+      return kept;
+    });
+
+    if (movingCards.length === 0) return;
+
+    stripped[targetGroupIndex] = [
+      ...stripped[targetGroupIndex],
+      ...movingCards,
+    ];
+    const cleanedGroups = stripped.filter((g) => g.length > 0);
+    set({
+      handGroups: cleanedGroups,
+      selectedCardIds: [],
+    });
   },
 
   ungroupMeld: (groupIndex) => {

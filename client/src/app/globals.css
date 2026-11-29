@@ -12,6 +12,16 @@
   --felt-center: #116947;
   --felt-mid: #0a4930;
   --felt-edge: #052619;
+
+  /* Default Dynamic Table Sizing Custom Properties (fallback outside data-players) */
+  --tw: clamp(195px, 31vw, 440px);
+  --th: clamp(118px, 21vh, 210px);
+  --lw: clamp(150px, 16.5vw, 232px);
+  --lh: clamp(90px, 13vh, 142px);
+  --pw: clamp(60px, 5.4vw, 78px);
+  --cw: clamp(46px, 4.2vw, 62px);
+  --ch: clamp(68px, 6.1vw, 90px);
+  --compact-scale: 1;
 }
 
 [data-felt-theme="emerald"] {
@@ -45,27 +55,32 @@ body {
   font-family: "Playfair Display", Georgia, "Times New Roman", serif;
 }
 
-/* Luxury Royal 13 Dark Radial Backdrop */
+/* RummyGo Dark Radial Table Backdrop */
 .royal-backdrop {
   background: radial-gradient(circle at 50% 42%, #182235 0%, #0b101b 55%, #05080f 100%);
 }
 
-/* Luxury Oval Rummy Table Layers */
+/* =========================================================================
+   3-Layer Brass / Leather / Radial Felt Oval Table (.t-outer -> .t-rail -> .t-felt)
+   ========================================================================= */
+.t-outer,
 .rummy-table-outer {
   background: linear-gradient(145deg, #2b231d 0%, #14100d 45%, #3a2e1a 100%);
   box-shadow:
     0 24px 64px rgba(0, 0, 0, 0.85),
-    0 0 0 1px rgba(212, 175, 55, 0.35),
-    inset 0 2px 4px rgba(246, 224, 158, 0.25);
+    0 0 0 1px rgba(212, 175, 55, 0.38),
+    inset 0 2px 4px rgba(246, 224, 158, 0.28);
 }
 
+.t-rail,
 .rummy-table-rail {
   background: linear-gradient(180deg, #1b1715 0%, #0e0c0b 100%);
   box-shadow:
     inset 0 4px 12px rgba(0, 0, 0, 0.9),
-    inset 0 -2px 6px rgba(212, 175, 55, 0.2);
+    inset 0 -2px 6px rgba(212, 175, 55, 0.22);
 }
 
+.t-felt,
 .rummy-felt {
   background: radial-gradient(
     ellipse at 50% 46%,
@@ -79,6 +94,7 @@ body {
   position: relative;
 }
 
+.t-felt::before,
 .rummy-felt::before {
   content: "";
   position: absolute;
@@ -98,9 +114,9 @@ body {
   pointer-events: none;
 }
 
-/* Glassmorphism HUD panels */
+/* Glassmorphism HUD Panels */
 .glass-panel {
-  background: rgba(13, 19, 31, 0.72);
+  background: rgba(13, 19, 31, 0.76);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -108,147 +124,326 @@ body {
 }
 
 .glass-pill {
-  background: rgba(15, 23, 42, 0.68);
+  background: rgba(15, 23, 42, 0.72);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-/* Video Tile Styling & Active Gold Turn Timer */
+/* =========================================================================
+   RummyGo Dynamic 2P–6P CSS Custom Properties (--tw, --th, --lw, --lh, --pw, --cw, --ch)
+   ========================================================================= */
+
+/* 2 Players (1 centered top opponent + generous local tile & cards) */
+[data-players="2"] {
+  --tw: clamp(230px, 40vw, 560px);
+  --th: clamp(128px, 23vh, 236px);
+  --lw: clamp(156px, 17.5vw, 248px);
+  --lh: clamp(94px, 13.5vh, 148px);
+  --pw: clamp(64px, 5.6vw, 82px);
+  --cw: clamp(48px, 4.4vw, 64px);
+  --ch: clamp(70px, 6.4vw, 94px);
+}
+
+/* 3 Players (2 wide side-by-side top opponents) */
+[data-players="3"] {
+  --tw: clamp(190px, 31vw, 435px);
+  --th: clamp(114px, 20.5vh, 208px);
+  --lw: clamp(148px, 16vw, 228px);
+  --lh: clamp(88px, 12.8vh, 138px);
+  --pw: clamp(60px, 5.3vw, 78px);
+  --cw: clamp(47px, 4.3vw, 62px);
+  --ch: clamp(69px, 6.2vw, 91px);
+}
+
+/* 4 Players (3 balanced top opponents) */
+[data-players="4"] {
+  --tw: clamp(152px, 23.5vw, 336px);
+  --th: clamp(104px, 18.2vh, 184px);
+  --lw: clamp(136px, 14.8vw, 208px);
+  --lh: clamp(82px, 12vh, 128px);
+  --pw: clamp(58px, 5vw, 75px);
+  --cw: clamp(46px, 4.1vw, 60px);
+  --ch: clamp(67px, 6vw, 88px);
+}
+
+/* 5 Players (2 top + 2 flanking left/right opponents) */
+[data-players="5"] {
+  --tw: clamp(130px, 18vw, 252px);
+  --th: clamp(90px, 15.8vh, 156px);
+  --lw: clamp(126px, 13.6vw, 190px);
+  --lh: clamp(78px, 11.4vh, 118px);
+  --pw: clamp(54px, 4.7vw, 72px);
+  --cw: clamp(44px, 4vw, 58px);
+  --ch: clamp(65px, 5.8vw, 85px);
+}
+
+/* 6 Players (3 top + 2 flanking left/right opponents) */
+[data-players="6"] {
+  --tw: clamp(112px, 15vw, 212px);
+  --th: clamp(80px, 14vh, 136px);
+  --lw: clamp(116px, 12.6vw, 176px);
+  --lh: clamp(74px, 10.8vh, 112px);
+  --pw: clamp(52px, 4.5vw, 68px);
+  --cw: clamp(44px, 3.8vw, 56px);
+  --ch: clamp(64px, 5.6vw, 82px);
+}
+
+/* Compact Video Mode — scales opponent tiles cleanly to 0.86 */
+body.compact,
+[data-compact-video="true"] {
+  --compact-scale: 0.86;
+}
+
+/* Tablet / Smaller Desktop Overrides (< 1024px) */
+@media (max-width: 1023px) {
+  [data-players="2"] {
+    --tw: clamp(185px, 46vw, 340px);
+    --th: clamp(96px, 18vh, 154px);
+    --lw: clamp(116px, 24vw, 168px);
+    --lh: clamp(64px, 10.5vh, 96px);
+    --pw: clamp(54px, 7.2vw, 70px);
+    --cw: clamp(44px, 5.6vw, 56px);
+    --ch: clamp(64px, 8.1vw, 82px);
+  }
+  [data-players="3"] {
+    --tw: clamp(150px, 36vw, 270px);
+    --th: clamp(88px, 16.5vh, 140px);
+    --lw: clamp(110px, 22vw, 160px);
+    --lh: clamp(62px, 10vh, 92px);
+    --pw: clamp(52px, 6.8vw, 66px);
+    --cw: clamp(43px, 5.4vw, 55px);
+    --ch: clamp(62px, 7.9vw, 80px);
+  }
+  [data-players="4"] {
+    --tw: clamp(116px, 28vw, 220px);
+    --th: clamp(80px, 15vh, 126px);
+    --lw: clamp(104px, 21vw, 152px);
+    --lh: clamp(60px, 9.5vh, 88px);
+    --pw: clamp(50px, 6.5vw, 64px);
+    --cw: clamp(42px, 5.2vw, 54px);
+    --ch: clamp(61px, 7.6vw, 78px);
+  }
+  [data-players="5"] {
+    --tw: clamp(102px, 21vw, 176px);
+    --th: clamp(72px, 13.5vh, 112px);
+    --lw: clamp(98px, 20vw, 144px);
+    --lh: clamp(58px, 9vh, 84px);
+    --pw: clamp(48px, 6vw, 60px);
+    --cw: clamp(41px, 5vw, 52px);
+    --ch: clamp(60px, 7.3vw, 76px);
+  }
+  [data-players="6"] {
+    --tw: clamp(92px, 18.5vw, 156px);
+    --th: clamp(66px, 12.5vh, 104px);
+    --lw: clamp(94px, 19vw, 138px);
+    --lh: clamp(56px, 8.8vh, 80px);
+    --pw: clamp(46px, 5.8vw, 58px);
+    --cw: clamp(40px, 4.8vw, 50px);
+    --ch: clamp(58px, 7vw, 74px);
+  }
+}
+
+/* Compact Mobile Landscape Overrides (e.g. 844x390, 667x375) — strictly zero-scroll */
+@media (max-height: 520px) and (orientation: landscape) {
+  [data-players="2"] {
+    --tw: clamp(148px, 30vw, 248px);
+    --th: clamp(54px, 15.5vh, 72px);
+    --lw: clamp(86px, 13vw, 118px);
+    --lh: clamp(44px, 12vh, 56px);
+    --pw: clamp(42px, 5.4vw, 52px);
+    --cw: clamp(38px, 4.8vw, 46px);
+    --ch: clamp(54px, 7vw, 66px);
+  }
+  [data-players="3"] {
+    --tw: clamp(128px, 25vw, 206px);
+    --th: clamp(52px, 14.5vh, 68px);
+    --lw: clamp(82px, 12.5vw, 112px);
+    --lh: clamp(44px, 11.5vh, 54px);
+    --pw: clamp(42px, 5.2vw, 50px);
+    --cw: clamp(38px, 4.7vw, 45px);
+    --ch: clamp(54px, 6.8vw, 64px);
+  }
+  [data-players="4"] {
+    --tw: clamp(110px, 20.5vw, 172px);
+    --th: clamp(50px, 14vh, 64px);
+    --lw: clamp(80px, 12vw, 108px);
+    --lh: clamp(42px, 11.2vh, 52px);
+    --pw: clamp(40px, 5vw, 48px);
+    --cw: clamp(37px, 4.6vw, 44px);
+    --ch: clamp(52px, 6.6vw, 62px);
+  }
+  [data-players="5"] {
+    --tw: clamp(92px, 14.5vw, 136px);
+    --th: clamp(46px, 13vh, 60px);
+    --lw: clamp(76px, 11.5vw, 104px);
+    --lh: clamp(42px, 11vh, 50px);
+    --pw: clamp(38px, 4.8vw, 46px);
+    --cw: clamp(36px, 4.5vw, 43px);
+    --ch: clamp(51px, 6.5vw, 61px);
+  }
+  [data-players="6"] {
+    --tw: clamp(84px, 13vw, 124px);
+    --th: clamp(44px, 12.5vh, 56px);
+    --lw: clamp(74px, 11vw, 100px);
+    --lh: clamp(40px, 10.5vh, 48px);
+    --pw: clamp(38px, 4.6vw, 46px);
+    --cw: clamp(35px, 4.4vw, 42px);
+    --ch: clamp(50px, 6.4vw, 60px);
+  }
+}
+
+/* =========================================================================
+   3-Column x 2-Row CSS Grid Arena (#arena)
+   ========================================================================= */
+#arena {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  max-width: 1520px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(4px, 1vh, 12px) clamp(6px, 1.1vw, 16px);
+  padding: clamp(4px, 0.8vh, 10px) clamp(8px, 1.3vw, 22px);
+  overflow: hidden;
+  align-items: center;
+  justify-items: center;
+}
+
+#topRow {
+  grid-area: 1 / 1 / 2 / 4;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 1.4vw, 18px);
+  z-index: 20;
+}
+
+#leftSlot {
+  grid-area: 2 / 1 / 3 / 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+}
+
+#rightSlot {
+  grid-area: 2 / 3 / 3 / 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+}
+
+#tableWrap {
+  grid-area: 2 / 2 / 3 / 3;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  #arena {
+    gap: 4px 8px;
+    padding: 3px 8px;
+  }
+  #topRow {
+    gap: 8px;
+  }
+}
+
+/* =========================================================================
+   Responsive Bottom 3-Column Dock Grid (#bottom)
+   Desktop (>= 1024px): [Local Video] | [Toolbar + Hand] | [Call Dock + Reactions]
+   Tablet/Mobile (< 1024px): Hand spans full top row; Local Video (L) & Call Dock (R) below
+   ========================================================================= */
+#bottom {
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 1520px;
+  margin: 0 auto;
+  padding: 0 clamp(6px, 1vw, 14px) clamp(4px, 0.8vh, 8px);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "self hand dock";
+  align-items: end;
+  gap: 8px 12px;
+  z-index: 30;
+}
+
+#bottom-self {
+  grid-area: self;
+  justify-self: start;
+}
+
+#bottom-hand {
+  grid-area: hand;
+  min-width: 0;
+  width: 100%;
+}
+
+#bottom-dock {
+  grid-area: dock;
+  justify-self: end;
+}
+
+@media (max-width: 1023px) {
+  #bottom {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      "hand hand"
+      "self dock";
+    align-items: center;
+    gap: 6px 10px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  #bottom {
+    padding: 0 6px 4px;
+    gap: 4px 8px;
+  }
+}
+
+/* =========================================================================
+   Video Tile Sizing, Active Turn Scale/Glow & Precision SVG Turn Ring
+   ========================================================================= */
 .video-tile {
   transition:
-    width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.36s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.25s ease;
+}
+
+.royal-video-opp {
+  width: calc(var(--tw) * var(--compact-scale, 1));
+  height: calc(var(--th) * var(--compact-scale, 1));
+}
+
+.royal-video-self {
+  width: var(--lw);
+  height: var(--lh);
 }
 
 .video-tile:hover {
   transform: translateY(-2px);
 }
 
-/* =========================================================================
-   Royal 13 Dynamic 2P–6P Seating & Non-Fixed clamp() Video Sizing
-   ========================================================================= */
-
-/* 2 Players (1 Opponent: large centered top tile + larger local tile) */
-[data-players="2"] .royal-video-opp {
-  width: clamp(240px, 44vw, 620px);
-  height: clamp(135px, 25vh, 250px);
-}
-[data-players="2"] .royal-video-self {
-  width: clamp(160px, 19vw, 270px);
-  height: clamp(98px, 14.5vh, 160px);
+.video-tile.is-active-turn {
+  transform: scale(1.04);
 }
 
-/* 3 Players (2 Opponents: 2 wide side-by-side top tiles) */
-[data-players="3"] .royal-video-opp {
-  width: clamp(195px, 32vw, 460px);
-  height: clamp(120px, 22vh, 215px);
-}
-[data-players="3"] .royal-video-self {
-  width: clamp(150px, 17vw, 240px);
-  height: clamp(92px, 13.5vh, 146px);
-}
-
-/* 4 Players (3 Opponents: 3 balanced top tiles) */
-[data-players="4"] .royal-video-opp {
-  width: clamp(155px, 24vw, 350px);
-  height: clamp(108px, 19vh, 190px);
-}
-[data-players="4"] .royal-video-self {
-  width: clamp(138px, 15.5vw, 218px);
-  height: clamp(86px, 12.5vh, 134px);
-}
-
-/* 5 Players (4 Opponents: 2 top + 2 flanking left/right) */
-[data-players="5"] .royal-video-opp {
-  width: clamp(132px, 18.5vw, 265px);
-  height: clamp(94px, 16.5vh, 162px);
-}
-[data-players="5"] .royal-video-self {
-  width: clamp(128px, 14vw, 196px);
-  height: clamp(82px, 12vh, 124px);
-}
-
-/* 6 Players (5 Opponents: 3 top + 2 flanking left/right) */
-[data-players="6"] .royal-video-opp {
-  width: clamp(114px, 15.5vw, 220px);
-  height: clamp(84px, 14.5vh, 140px);
-}
-[data-players="6"] .royal-video-self {
-  width: clamp(118px, 13vw, 182px);
-  height: clamp(78px, 11.5vh, 116px);
-}
-
-/* Compact Video Mode — scales tiles cleanly to 0.86 for extra breathing room */
-[data-compact-video="true"] .royal-video-opp,
-[data-compact-video="true"] .royal-video-self {
-  transform: scale(0.86);
-}
-[data-compact-video="true"] .royal-video-opp:hover,
-[data-compact-video="true"] .royal-video-self:hover {
-  transform: scale(0.86) translateY(-2px);
-}
-[data-compact-video="true"] .royal-video-top {
-  transform-origin: top center;
-}
-[data-compact-video="true"] .royal-video-left {
-  transform-origin: center left;
-}
-[data-compact-video="true"] .royal-video-right {
-  transform-origin: center right;
-}
-[data-compact-video="true"] .royal-video-self {
-  transform-origin: bottom left;
-}
-
-/* Tighter Mobile 16:9 Landscape clamp() Bounds (844x390, 667x375) — strictly zero-scroll */
-@media (max-height: 520px) and (orientation: landscape) {
-  [data-players="2"] .royal-video-opp {
-    width: clamp(160px, 34vw, 280px);
-    height: clamp(64px, 19vh, 84px);
-  }
-  [data-players="2"] .royal-video-self {
-    width: clamp(94px, 14vw, 126px);
-    height: clamp(56px, 15.5vh, 72px);
-  }
-
-  [data-players="3"] .royal-video-opp {
-    width: clamp(138px, 28vw, 225px);
-    height: clamp(60px, 17.5vh, 78px);
-  }
-  [data-players="3"] .royal-video-self {
-    width: clamp(88px, 13.5vw, 118px);
-    height: clamp(54px, 15vh, 68px);
-  }
-
-  [data-players="4"] .royal-video-opp {
-    width: clamp(118px, 22vw, 185px);
-    height: clamp(56px, 16.5vh, 72px);
-  }
-  [data-players="4"] .royal-video-self {
-    width: clamp(84px, 12.5vw, 112px);
-    height: clamp(52px, 14.5vh, 66px);
-  }
-
-  [data-players="5"] .royal-video-opp {
-    width: clamp(96px, 15vw, 142px);
-    height: clamp(52px, 15vh, 66px);
-  }
-  [data-players="5"] .royal-video-self {
-    width: clamp(80px, 11.5vw, 106px);
-    height: clamp(50px, 14vh, 62px);
-  }
-
-  [data-players="6"] .royal-video-opp {
-    width: clamp(86px, 13.5vw, 128px);
-    height: clamp(48px, 14vh, 62px);
-  }
-  [data-players="6"] .royal-video-self {
-    width: clamp(76px, 11vw, 100px);
-    height: clamp(48px, 13.5vh, 60px);
-  }
+.video-tile.is-active-turn:hover {
+  transform: scale(1.04) translateY(-2px);
 }
 
 .video-feed-inner {
@@ -260,9 +455,9 @@ body {
 }
 
 .video-tile.is-active-turn .video-feed-inner {
-  border-color: rgba(246, 224, 158, 0.9);
+  border-color: rgba(246, 224, 158, 0.92);
   box-shadow:
-    0 0 24px rgba(212, 175, 55, 0.45),
+    0 0 24px rgba(212, 175, 55, 0.48),
     0 12px 28px rgba(0, 0, 0, 0.65);
 }
 
@@ -280,8 +475,13 @@ body {
   stroke: url(#goldTimerGrad);
   stroke-width: 3.5;
   stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
   transition: stroke-dashoffset 0.25s linear;
-  filter: drop-shadow(0 0 6px rgba(246, 224, 158, 0.8));
+  filter: drop-shadow(0 0 6px rgba(246, 224, 158, 0.85));
+}
+
+.turn-timer-rect.no-anim {
+  transition: none !important;
 }
 
 /* Speaking Equalizer Bars */
@@ -333,7 +533,7 @@ body {
   animation: floatEmoji 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Ornate Royal 13 Card Back — Royal Navy & Gold Filigree */
+/* Ornate RummyGo Card Back — Royal Navy & Gold Filigree */
 .card-back {
   background:
     radial-gradient(circle at 50% 50%, rgba(246, 224, 158, 0.28) 0%, transparent 56%),
@@ -359,7 +559,7 @@ body {
     0 8px 18px rgba(0, 0, 0, 0.48);
 }
 
-/* Bespoke Royal 13 Warm Ivory Card Face */
+/* Bespoke RummyGo Warm Ivory Card Face */
 .card-royal-face {
   background: linear-gradient(180deg, #fcf9f0 0%, #f8f2e4 58%, #efe5cf 100%);
   box-shadow:
@@ -403,18 +603,42 @@ body {
   animation: chatBubblePop 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Draw Phase Deck Highlight Pulse */
-@keyframes deckPulse {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(246, 224, 158, 0.55), 0 10px 24px rgba(0, 0, 0, 0.5);
+/* Mobile Chat Bottom Sheet Slide-Up */
+@keyframes slideUpSheet {
+  0% {
+    opacity: 0;
+    transform: translateY(24px);
   }
-  50% {
-    box-shadow: 0 0 0 8px rgba(246, 224, 158, 0), 0 10px 28px rgba(212, 175, 55, 0.45);
+  100% {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
+.chat-sheet-enter {
+  animation: slideUpSheet 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Visual Draw Phase Cues (.can-draw & .not-draw) */
+@keyframes deckPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(246, 224, 158, 0.62), 0 10px 24px rgba(0, 0, 0, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 9px rgba(246, 224, 158, 0), 0 10px 28px rgba(212, 175, 55, 0.5);
+  }
+}
+
+.can-draw,
 .draw-highlight {
-  animation: deckPulse 1.6s infinite;
+  animation: deckPulse 1.55s ease-in-out infinite;
+  box-shadow: 0 0 0 2px rgba(246, 224, 158, 0.85), 0 10px 24px rgba(212, 175, 55, 0.35);
+}
+
+.not-draw {
+  opacity: 0.78;
+  filter: saturate(0.86);
+  transition: opacity 0.25s ease, filter 0.25s ease;
 }
 
 /* Custom scrollbar for cards tray & chat */

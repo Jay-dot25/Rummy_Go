@@ -1,7 +1,7 @@
 "use client";
 
 import { MicOff, VolumeX, WifiOff } from "lucide-react";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useGameStore } from "../../store/useGameStore";
 import { PlayerPublicInfo, TableReaction } from "../../types";
 
@@ -27,6 +27,7 @@ interface VideoTileProps {
   hideCardCount?: boolean;
   turnProgress?: number; // 0..1 remaining fraction while player.isCurrentTurn is true
   turnSecondsRemaining?: number;
+  turnResetKey?: string | number;
   reactions?: TableReaction[];
   onSpotlight?: () => void;
   className?: string;
@@ -57,6 +58,7 @@ export const VideoTile: React.FC<VideoTileProps> = ({
   hideCardCount = false,
   turnProgress = 1,
   turnSecondsRemaining,
+  turnResetKey,
   reactions = [],
   onSpotlight,
   className = "",
@@ -83,7 +85,49 @@ export const VideoTile: React.FC<VideoTileProps> = ({
   const isOffline = player.connectionStatus === "DISCONNECTED";
   const initials = getPlayerInitials(player.username);
 
-  // Determine dynamic clamp() class vs lobby full-width aspect class
+  // Snap SVG turn ring cleanly with `no-anim` whenever a new turn starts or timer resets upward
+  // so stroke-dashoffset never rewinds backward.
+  const prevTurnActiveRef = useRef<boolean>(showTurnRing);
+  const prevProgressRef = useRef<number>(clampedProgress);
+  const prevResetKeyRef = useRef<string | number | undefined>(turnResetKey);
+  const [holdNoAnim, setHoldNoAnim] = useState<boolean>(false);
+
+  const isFreshTurnReset =
+    showTurnRing &&
+    (!prevTurnActiveRef.current ||
+      clampedProgress > prevProgressRef.current + 0.04 ||
+      turnResetKey !== prevResetKeyRef.current);
+
+  useEffect(() => {
+    const didReset =
+      showTurnRing &&
+      (!prevTurnActiveRef.current ||
+        clampedProgress > prevProgressRef.current + 0.04 ||
+        turnResetKey !== prevResetKeyRef.current);
+
+    prevTurnActiveRef.current = showTurnRing;
+    prevProgressRef.current = clampedProgress;
+    prevResetKeyRef.current = turnResetKey;
+
+    if (!didReset) return;
+
+    setHoldNoAnim(true);
+    let raf2: number | null = null;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        setHoldNoAnim(false);
+      });
+    });
+
+    return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2 !== null) cancelAnimationFrame(raf2);
+    };
+  }, [showTurnRing, clampedProgress, turnResetKey]);
+
+  const suppressRingAnim = isFreshTurnReset || holdNoAnim;
+
+  // Determine dynamic CSS custom-property class vs lobby full-width aspect class
   const resolvedPlacement =
     seatPlacement ?? (tileScale === "lobby" ? "lobby" : isSelf ? "self" : "top");
 
@@ -166,7 +210,7 @@ export const VideoTile: React.FC<VideoTileProps> = ({
         </div>
       ))}
 
-      {/* Animated SVG Golden Turn-Timer Border synced live to remaining turn timer */}
+      {/* Precision Non-Scaling SVG Gold Turn Ring (pathLength="100", snaps cleanly with no-anim) */}
       {showTurnRing && (
         <svg
           className="turn-timer-svg"
@@ -181,10 +225,10 @@ export const VideoTile: React.FC<VideoTileProps> = ({
             height="112"
             rx="14"
             ry="14"
-            pathLength={100}
+            pathLength={TIMER_PATH_LENGTH}
             vectorEffect="non-scaling-stroke"
-            className="turn-timer-rect"
-            strokeDasharray={100}
+            className={`turn-timer-rect ${suppressRingAnim ? "no-anim" : ""}`}
+            strokeDasharray={TIMER_PATH_LENGTH}
             strokeDashoffset={dashOffset}
           />
         </svg>
@@ -202,9 +246,9 @@ export const VideoTile: React.FC<VideoTileProps> = ({
             className={`w-full h-full object-cover ${isSelf ? "scale-x-[-1]" : ""}`}
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_40%,#1e293b_0%,#0f172a_58%,#060a14_100%)] pb-4 mobile-landscape:pb-2.5">
-            <div className="w-10 h-10 sm:w-12 sm:h-12 mobile-landscape:w-7 mobile-landscape:h-7 rounded-full bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 border-2 border-[#d4af37]/80 ring-2 ring-[#f6e09e]/20 shadow-[0_0_16px_rgba(212,175,55,0.28)] flex items-center justify-center">
-              <span className="font-serif-luxury text-xs sm:text-sm mobile-landscape:text-[10px] font-bold tracking-wider text-[#f6e09e]">
+          <div className="w-full h-full flex flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_40%,#1e293b_0%,#0f172a_58%,#060a14_100%)] pb-4 mobile-landscape:pb-2">
+            <div className="w-9 h-9 sm:w-12 sm:h-12 mobile-landscape:w-6 mobile-landscape:h-6 rounded-full bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 border-2 border-[#d4af37]/80 ring-2 ring-[#f6e09e]/20 shadow-[0_0_16px_rgba(212,175,55,0.28)] flex items-center justify-center">
+              <span className="font-serif-luxury text-xs sm:text-sm mobile-landscape:text-[9px] font-bold tracking-wider text-[#f6e09e]">
                 {initials}
               </span>
             </div>
@@ -214,7 +258,7 @@ export const VideoTile: React.FC<VideoTileProps> = ({
           </div>
         )}
 
-        {/* TOP-LEFT OVERLAY: Active Turn Countdown Pill (e.g. 18s with pulsing dot) + Cards-in-Hand Pill */}
+        {/* TOP-LEFT OVERLAY: Amber Countdown Badge (18s) + Cards-in-Hand Badge (🂠 13) */}
         <div className="absolute top-1.5 left-1.5 mobile-landscape:top-1 mobile-landscape:left-1 flex items-center gap-1 z-10 pointer-events-none">
           {showTurnRing && (
             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-[#f6e09e] to-[#d4af37] text-slate-950 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-black font-mono leading-none shadow-md">
@@ -234,13 +278,15 @@ export const VideoTile: React.FC<VideoTileProps> = ({
               className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-slate-950/80 border border-white/15 text-amber-200 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-mono font-bold leading-none backdrop-blur-sm"
               title={`${player.cardCount} cards in hand`}
             >
-              <span className="text-[8px] sm:text-[9px] opacity-85">🃏</span>
+              <span className="text-[10px] sm:text-[11px] mobile-landscape:text-[9px] leading-none opacity-90">
+                🂠
+              </span>
               <span>{player.cardCount}</span>
             </span>
           )}
         </div>
 
-        {/* TOP-RIGHT OVERLAY: Animated 3-Bar Emerald Speaking Equalizer + Red Muted-Mic Badge */}
+        {/* TOP-RIGHT OVERLAY: 3-Bar Emerald Speaking Equalizer (LiveKit isSpeaking) + Red Muted-Mic Icon */}
         <div className="absolute top-1.5 right-1.5 mobile-landscape:top-1 mobile-landscape:right-1 flex items-center gap-1 z-10 pointer-events-none">
           {showSpeaking ? (
             <div
@@ -273,8 +319,8 @@ export const VideoTile: React.FC<VideoTileProps> = ({
           )}
         </div>
 
-        {/* BOTTOM GRADIENT BAR: Truncated Name + Gold Points Badge + ELIMINATED / OFFLINE / DROPPED Status Pills */}
-        <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/95 via-black/75 to-transparent px-3 pb-2 pt-4 mobile-landscape:px-2.5 mobile-landscape:pb-1.5 mobile-landscape:pt-2.5 z-10">
+        {/* BOTTOM GRADIENT BAR: Truncated Name + Gold Points Pill + Status Pills */}
+        <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/95 via-black/75 to-transparent px-2.5 pb-1.5 pt-3.5 mobile-landscape:px-2 mobile-landscape:pb-1 mobile-landscape:pt-2 z-10">
           <div className="flex items-center justify-between gap-1.5 leading-none">
             <div className="flex items-center gap-1 min-w-0">
               <span className="truncate text-[10px] sm:text-xs mobile-landscape:text-[9px] font-bold text-white drop-shadow">

@@ -8,9 +8,10 @@ import {
   Layers,
   Plus,
   RefreshCw,
+  Scissors,
   Sparkles,
 } from "lucide-react";
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Card } from "@/components/game/Card";
 import {
   parseDragDataTransfer,
@@ -89,9 +90,64 @@ export const CardHand: React.FC<CardHandProps> = ({
     selectCardIds,
     clearSelection,
     groupSelectedCards,
+    moveSelectedCardsToGroup,
     ungroupMeld,
     setShowDeclareModal,
   } = useGameStore();
+
+  const trayRef = useRef<HTMLDivElement | null>(null);
+  const [trayMetrics, setTrayMetrics] = useState<{
+    width: number;
+    cardWidth: number;
+  }>({ width: 0, cardWidth: 54 });
+
+  // Measure hand tray width & computed --cw card width via ResizeObserver so 13-14 cards
+  // dynamically adapt overlap step without clipping on any viewport.
+  useEffect(() => {
+    const el = trayRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      let cw = 54;
+      if (typeof window !== "undefined") {
+        const probe = el.querySelector<HTMLElement>("[data-card-id], [data-lc-card-id]");
+        if (probe) {
+          const cardRect = probe.getBoundingClientRect();
+          if (cardRect.width >= 28 && cardRect.width <= 120) {
+            cw = cardRect.width;
+          }
+        } else {
+          const cssCw = parseFloat(
+            window.getComputedStyle(el).getPropertyValue("--cw")
+          );
+          if (!Number.isNaN(cssCw) && cssCw >= 28) {
+            cw = cssCw;
+          }
+        }
+      }
+      setTrayMetrics((prev) =>
+        Math.abs(prev.width - rect.width) < 1 &&
+        Math.abs(prev.cardWidth - cw) < 1
+          ? prev
+          : { width: rect.width, cardWidth: cw }
+      );
+    };
+
+    measure();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
+    }
+
+    const observer = new ResizeObserver(() => measure());
+    observer.observe(el);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [gameState?.players.length, handGroups.length, privateHand.length]);
 
   const gameMode = gameState?.gameMode ?? "POOL_RUMMY";
   const isLeastCount = gameMode === "LEAST_COUNT";
@@ -235,6 +291,67 @@ export const CardHand: React.FC<CardHandProps> = ({
     return offsets;
   }, [handGroups]);
 
+  const isDrawDrag =
+    activeDrag?.kind === "DRAW_CLOSED" || activeDrag?.kind === "DRAW_OPEN";
+  const isHandDrag = activeDrag?.kind === "HAND_CARD";
+  const draggingCardId =
+    activeDrag?.kind === "HAND_CARD" ? activeDrag.cardId : null;
+  const draggingCardIdsSet = useMemo(() => {
+    if (activeDrag?.kind !== "HAND_CARD") return new Set<string>();
+    return new Set(
+      activeDrag.cardIds && activeDrag.cardIds.length > 0
+        ? activeDrag.cardIds
+        : [activeDrag.cardId]
+    );
+  }, [activeDrag]);
+
+  const canSplitSelection =
+    !isLeastCount &&
+    selectedCardIds.length >= 1 &&
+    selectedCardIds.length < totalHandCardCount;
+
+  const showNewGroupZone =
+    !isLeastCount && (isHandDrag || isDrawDrag || canSplitSelection);
+
+  // Dynamic card overlap (step) computed from ResizeObserver container width
+  const dynamicOverlapMarginPx = useMemo<number | undefined>(() => {
+    const { width, cardWidth } = trayMetrics;
+    if (width <= 0 || cardWidth <= 0) return undefined;
+
+    const groupCount = isLeastCount
+      ? leastCountClusters.length
+      : handGroups.length;
+    const totalCards = flatHandCards.length;
+    const overlappedSlots = totalCards - groupCount;
+    if (groupCount === 0 || overlappedSlots <= 0) return undefined;
+
+    const trayHorizontalPadding = 20;
+    const perGroupChrome = 18; // px-1.5 + inner px-0.5 + border
+    const interGroupGap = 9;
+    const extraNewGroupWidth = showNewGroupZone ? 86 : 0;
+
+    const fixedWidth =
+      trayHorizontalPadding +
+      groupCount * (cardWidth + perGroupChrome) +
+      Math.max(0, groupCount - 1) * interGroupGap +
+      extraNewGroupWidth;
+
+    const availableForSteps = width - fixedWidth;
+    const minStep = Math.max(15, Math.round(cardWidth * 0.34));
+    const maxStep = Math.round(cardWidth * 0.68);
+    const rawStep = availableForSteps / overlappedSlots;
+    const clampedStep = Math.max(minStep, Math.min(maxStep, Math.floor(rawStep)));
+
+    return -(cardWidth - clampedStep);
+  }, [
+    trayMetrics,
+    isLeastCount,
+    leastCountClusters.length,
+    handGroups.length,
+    flatHandCards.length,
+    showNewGroupZone,
+  ]);
+
   const handleDiscardClick = () => {
     if (isLeastCount) {
       if (isDiscardPhase && leastCountSelectionValid && selectedCardIds.length >= 1) {
@@ -296,7 +413,6 @@ export const CardHand: React.FC<CardHandProps> = ({
     }
   };
 
-  // Build drag item for a Least Count card (if card is part of a valid same-rank multi-selection, drag all selected cards!)
   const buildLeastCountDragItem = (card: CardType): TableDragItem => {
     if (
       selectedCardIds.length > 1 &&
@@ -317,20 +433,6 @@ export const CardHand: React.FC<CardHandProps> = ({
       card,
     };
   };
-
-  const isDrawDrag =
-    activeDrag?.kind === "DRAW_CLOSED" || activeDrag?.kind === "DRAW_OPEN";
-  const isHandDrag = activeDrag?.kind === "HAND_CARD";
-  const draggingCardId =
-    activeDrag?.kind === "HAND_CARD" ? activeDrag.cardId : null;
-  const draggingCardIdsSet = useMemo(() => {
-    if (activeDrag?.kind !== "HAND_CARD") return new Set<string>();
-    return new Set(
-      activeDrag.cardIds && activeDrag.cardIds.length > 0
-        ? activeDrag.cardIds
-        : [activeDrag.cardId]
-    );
-  }, [activeDrag]);
 
   const newGroupTargetIndex = handGroups.length;
   const isNewGroupTargeted =
@@ -496,6 +598,21 @@ export const CardHand: React.FC<CardHandProps> = ({
             <span>Group ({selectedCardIds.length})</span>
           </button>
 
+          <button
+            type="button"
+            onClick={groupSelectedCards}
+            disabled={!canSplitSelection}
+            title="Move selected card(s) into a new group"
+            className={`flex items-center gap-1 px-2 py-1 mobile-landscape:px-1.5 mobile-landscape:py-0.5 rounded-lg text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-bold transition whitespace-nowrap ${
+              canSplitSelection
+                ? "bg-sky-500/25 hover:bg-sky-500/35 text-sky-200 border border-sky-400/55 shadow-sm"
+                : "bg-slate-800/50 text-slate-500 border border-white/5 cursor-not-allowed"
+            }`}
+          >
+            <Scissors className="w-3 h-3 shrink-0" />
+            <span>+ Split</span>
+          </button>
+
           <div className="h-4 w-px bg-white/15 hidden sm:block mobile-landscape:block" />
 
           <button
@@ -639,8 +756,9 @@ export const CardHand: React.FC<CardHandProps> = ({
         </div>
       )}
 
-      {/* Glassmorphic Hand Tray (also accepts drag-to-draw drops from Closed Deck / Open Pile) */}
+      {/* Glassmorphic Hand Tray (ResizeObserver measures width for dynamic card overlap step) */}
       <div
+        ref={trayRef}
         data-drop-zone="hand-tray"
         onDragOver={handleTrayDragOver}
         onDrop={handleTrayDrop}
@@ -723,7 +841,7 @@ export const CardHand: React.FC<CardHandProps> = ({
                         : "bg-slate-950/45 border-white/10"
                     }`}
                   >
-                    {/* Clickable Rank & Count Pill (click to select whole pair/triple for instant multi-discard) */}
+                    {/* Clickable Rank & Count Pill */}
                     <button
                       type="button"
                       onClick={() =>
@@ -769,10 +887,17 @@ export const CardHand: React.FC<CardHandProps> = ({
                           hoveredZone?.zone === "lc-card" &&
                           hoveredZone.cardId === card.id;
 
+                        const lcOverlapStyle =
+                          cardIdx > 0 &&
+                          typeof dynamicOverlapMarginPx === "number"
+                            ? { marginLeft: `${dynamicOverlapMarginPx}px` }
+                            : undefined;
+
                         return (
                           <div
                             key={card.id}
                             draggable
+                            style={lcOverlapStyle}
                             data-drop-zone="lc-card"
                             data-lc-card-id={card.id}
                             data-lc-rank={cluster.rank}
@@ -823,7 +948,8 @@ export const CardHand: React.FC<CardHandProps> = ({
                               onTouchDragStart(e, buildLeastCountDragItem(card))
                             }
                             className={`relative z-10 hover:z-30 transition-all touch-pan-x ${
-                              cardIdx > 0
+                              cardIdx > 0 &&
+                              typeof dynamicOverlapMarginPx !== "number"
                                 ? "-ml-3 sm:-ml-4 mobile-landscape:-ml-2.5"
                                 : ""
                             } ${
@@ -853,7 +979,7 @@ export const CardHand: React.FC<CardHandProps> = ({
             Waiting for cards to be dealt...
           </div>
         ) : (
-          <div className="flex items-end gap-2 sm:gap-2.5 mobile-landscape:gap-1.5 w-max mx-auto px-0.5">
+          <div className="flex items-end justify-center gap-1.5 sm:gap-2 mobile-landscape:gap-1.5 w-max mx-auto px-0.5">
             {handGroups.map((group, idx) => (
               <MeldGroupView
                 key={idx}
@@ -862,10 +988,12 @@ export const CardHand: React.FC<CardHandProps> = ({
                 selectedCardIds={selectedCardIds}
                 activeDrag={activeDrag}
                 hoveredZone={hoveredZone}
+                cardOverlapMarginPx={dynamicOverlapMarginPx}
                 isDealingHand={isDealingHand}
                 dealBatchKey={dealBatchKey}
                 dealIndexOffset={groupCardOffsets[idx] ?? 0}
                 onCardClick={handleCardClick}
+                onMoveSelectedHere={() => moveSelectedCardsToGroup(idx)}
                 onUngroup={
                   handGroups.length > 1 ? () => ungroupMeld(idx) : undefined
                 }
@@ -877,11 +1005,17 @@ export const CardHand: React.FC<CardHandProps> = ({
               />
             ))}
 
-            {/* "+ New Group" Drop Zone shown while dragging a hand card or drawing a card */}
-            {(isHandDrag || isDrawDrag) && (
-              <div
+            {/* "+ Tap / Drop here for new group" Zone (clickable when cards selected, droppable when dragging) */}
+            {showNewGroupZone && (
+              <button
+                type="button"
                 data-drop-zone="new-group"
                 data-group-index={newGroupTargetIndex}
+                onClick={() => {
+                  if (canSplitSelection) {
+                    groupSelectedCards();
+                  }
+                }}
                 onDragOver={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
@@ -906,17 +1040,20 @@ export const CardHand: React.FC<CardHandProps> = ({
                   }
                   onEndDrag();
                 }}
-                className={`min-w-[68px] h-20 sm:h-24 mobile-landscape:min-w-[54px] mobile-landscape:h-16 rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1 px-2 text-xs font-bold transition shrink-0 ${
+                title="Tap with selected cards or drop a card here to create a new group"
+                className={`min-w-[74px] max-w-[88px] h-[calc(var(--ch,78px)+22px)] rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1 px-1.5 text-center font-bold transition shrink-0 ${
                   isNewGroupTargeted
                     ? "border-[#f6e09e] bg-amber-500/25 text-[#f6e09e] scale-105 shadow-[0_0_16px_rgba(246,224,158,0.4)]"
+                    : canSplitSelection
+                    ? "border-[#f6e09e]/75 bg-amber-500/15 hover:bg-amber-500/25 text-[#f6e09e] cursor-pointer active:scale-95"
                     : "border-emerald-400/50 bg-emerald-950/40 text-emerald-300/80"
                 }`}
               >
-                <Plus className="w-4 h-4" />
-                <span className="text-[9px] uppercase tracking-wider text-center leading-tight">
-                  + New Group
+                <Plus className="w-3.5 h-3.5 shrink-0" />
+                <span className="text-[8px] sm:text-[9px] uppercase tracking-wider leading-tight">
+                  Tap / Drop here for new group
                 </span>
-              </div>
+              </button>
             )}
           </div>
         )}

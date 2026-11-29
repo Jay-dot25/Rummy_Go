@@ -52,8 +52,8 @@ export const Card: React.FC<CardProps> = ({
   const sizeClasses = {
     xs: "w-7 h-10 sm:w-8 sm:h-11 text-[8px] sm:text-[9px] p-0.5 rounded-md",
     sm: "w-10 h-14 sm:w-11 sm:h-16 text-[10px] sm:text-[11px] p-0.5 sm:p-1 rounded-lg",
-    hand: "w-11 h-16 sm:w-[54px] sm:h-[78px] xl:w-[62px] xl:h-[92px] mobile-landscape:w-10 mobile-landscape:h-[60px] text-[10px] sm:text-xs xl:text-sm mobile-landscape:text-[10px] p-0.5 sm:p-1 mobile-landscape:p-0.5 rounded-lg",
-    deck: "w-14 h-20 sm:w-[68px] sm:h-[98px] lg:w-[78px] lg:h-[112px] mobile-landscape:w-12 mobile-landscape:h-[68px] text-[11px] sm:text-sm mobile-landscape:text-[10px] p-1 sm:p-1.5 mobile-landscape:p-0.5 rounded-lg",
+    hand: "w-[var(--cw,54px)] h-[var(--ch,78px)] text-[10px] sm:text-xs xl:text-sm mobile-landscape:text-[9px] p-0.5 sm:p-1 mobile-landscape:p-0.5 rounded-lg",
+    deck: "w-[var(--pw,72px)] h-[calc(var(--pw,72px)*1.42)] text-[11px] sm:text-sm mobile-landscape:text-[10px] p-1 sm:p-1.5 mobile-landscape:p-0.5 rounded-lg",
     md: "w-14 h-20 sm:w-16 sm:h-24 text-xs sm:text-sm p-1 rounded-lg",
     lg: "w-20 h-28 sm:w-24 sm:h-36 text-base p-1.5 rounded-xl",
   }[size];
@@ -61,7 +61,7 @@ export const Card: React.FC<CardProps> = ({
   const isMini = size === "xs";
   const isCompact = size === "xs" || size === "sm" || size === "hand";
 
-  // Ornate Royal 13 Filigree Card Back (Royal Navy & Gold)
+  // Ornate RummyGo Filigree Card Back (Royal Navy & Gold)
   if (faceDown || !card) {
     return (
       <motion.div

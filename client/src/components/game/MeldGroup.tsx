@@ -20,10 +20,12 @@ interface MeldGroupProps {
   selectedCardIds: string[];
   activeDrag: TableDragItem | null;
   hoveredZone: TableDropZone | null;
+  cardOverlapMarginPx?: number;
   isDealingHand?: boolean;
   dealBatchKey?: number;
   dealIndexOffset?: number;
   onCardClick: (cardId: string) => void;
+  onMoveSelectedHere?: () => void;
   onUngroup?: () => void;
   onStartDrag: (item: TableDragItem) => void;
   onEndDrag: () => void;
@@ -38,10 +40,12 @@ export const MeldGroupView: React.FC<MeldGroupProps> = ({
   selectedCardIds,
   activeDrag,
   hoveredZone,
+  cardOverlapMarginPx,
   isDealingHand = false,
   dealBatchKey = 0,
   dealIndexOffset = 0,
   onCardClick,
+  onMoveSelectedHere,
   onUngroup,
   onStartDrag,
   onEndDrag,
@@ -79,6 +83,15 @@ export const MeldGroupView: React.FC<MeldGroupProps> = ({
   const draggingCardId =
     activeDrag?.kind === "HAND_CARD" ? activeDrag.cardId : null;
 
+  // Touch-friendly one-tap regrouping: show "+ Move here" on any group pill
+  // whenever at least one selected card comes from outside this group.
+  const groupCardIdSet = new Set(cards.map((c) => c.id));
+  const canTapMoveSelectedHere = Boolean(
+    onMoveSelectedHere &&
+      selectedCardIds.length > 0 &&
+      selectedCardIds.some((id) => !groupCardIdSet.has(id))
+  );
+
   const isGroupHovered =
     activeDrag !== null &&
     hoveredZone?.zone === "meld-group" &&
@@ -113,23 +126,39 @@ export const MeldGroupView: React.FC<MeldGroupProps> = ({
           ? isDrawDrag
             ? "bg-emerald-900/55 border-emerald-300 ring-2 ring-emerald-400/60 shadow-[0_0_16px_rgba(52,211,153,0.35)]"
             : "bg-emerald-900/50 border-[#f6e09e] ring-2 ring-[#f6e09e]/60"
+          : canTapMoveSelectedHere
+          ? "bg-amber-950/35 border-[#f6e09e]/55 shadow-[0_0_12px_rgba(246,224,158,0.18)]"
           : isDrawDrag
           ? "bg-slate-900/60 border-emerald-400/35"
           : "bg-slate-950/45 border-white/10"
       }`}
     >
-      {/* Colored Meld Validation Pill & Optional Ungroup Button */}
+      {/* Colored Meld Validation Pill (clickable "+ Move here" when cards are selected) & Optional Ungroup Button */}
       <div className="flex items-center gap-1 mb-0.5">
-        <span
-          className={`text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-bold px-2 py-0.5 mobile-landscape:px-1.5 rounded-full border leading-none whitespace-nowrap ${badgeConfig.color}`}
-        >
-          <span className="hidden sm:inline mobile-landscape:hidden">
-            {badgeConfig.label}
+        {canTapMoveSelectedHere ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onMoveSelectedHere?.();
+            }}
+            title={`Move ${selectedCardIds.length} selected card(s) into this group`}
+            className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-black px-2 py-0.5 mobile-landscape:px-1.5 rounded-full border border-[#f6e09e] bg-gradient-to-r from-[#f6e09e] to-[#d4af37] text-slate-950 leading-none whitespace-nowrap shadow hover:brightness-110 active:scale-95 transition"
+          >
+            <span>+ Move here</span>
+          </button>
+        ) : (
+          <span
+            className={`text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-bold px-2 py-0.5 mobile-landscape:px-1.5 rounded-full border leading-none whitespace-nowrap ${badgeConfig.color}`}
+          >
+            <span className="hidden sm:inline mobile-landscape:hidden">
+              {badgeConfig.label}
+            </span>
+            <span className="sm:hidden mobile-landscape:inline">
+              {badgeConfig.shortLabel}
+            </span>
           </span>
-          <span className="sm:hidden mobile-landscape:inline">
-            {badgeConfig.shortLabel}
-          </span>
-        </span>
+        )}
         {onUngroup && (
           <button
             type="button"
@@ -143,7 +172,7 @@ export const MeldGroupView: React.FC<MeldGroupProps> = ({
         )}
       </div>
 
-      {/* Cards with tight negative horizontal overlap & lift clearance */}
+      {/* Cards with Dynamic Computed Horizontal Overlap & Lift Clearance */}
       <div className="flex items-end px-0.5 pt-2.5 pb-0.5 mobile-landscape:pt-2 mobile-landscape:pb-0">
         <AnimatePresence mode="popLayout">
           {cards.map((card, cardIdx) => {
@@ -160,10 +189,16 @@ export const MeldGroupView: React.FC<MeldGroupProps> = ({
               ? Math.min((dealIndexOffset + cardIdx) * 0.045, 0.65)
               : undefined;
 
+            const overlapStyle =
+              cardIdx > 0 && typeof cardOverlapMarginPx === "number"
+                ? { marginLeft: `${cardOverlapMarginPx}px` }
+                : undefined;
+
             return (
               <div
                 key={cardKey}
                 draggable
+                style={overlapStyle}
                 data-card-id={card.id}
                 data-drop-zone="meld-group"
                 data-group-index={groupIndex}
@@ -217,7 +252,7 @@ export const MeldGroupView: React.FC<MeldGroupProps> = ({
                   })
                 }
                 className={`relative z-10 hover:z-30 transition-all touch-pan-x ${
-                  cardIdx > 0
+                  cardIdx > 0 && typeof cardOverlapMarginPx !== "number"
                     ? "-ml-4 sm:-ml-5 xl:-ml-6 mobile-landscape:-ml-3.5"
                     : ""
                 } ${
