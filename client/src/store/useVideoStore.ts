@@ -2,6 +2,19 @@ import { create } from "zustand";
 
 export type VideoStatus = "connecting" | "live" | "audio-only" | "offline";
 
+const POKER_FACE_STORAGE_KEY = "rummy_poker_face_enabled";
+
+function readInitialPokerFaceEnabled(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    const saved = window.localStorage.getItem(POKER_FACE_STORAGE_KEY);
+    if (saved === "false") return false;
+    return true;
+  } catch {
+    return true;
+  }
+}
+
 interface VideoStoreState {
   token: string | null;
   serverUrl: string | null;
@@ -9,6 +22,7 @@ interface VideoStoreState {
   isCameraOff: boolean;
   isVideoCollapsed: boolean;
   isCompactVideo: boolean;
+  pokerFaceEnabled: boolean;
   cameraPermissionDenied: boolean;
   micPermissionDenied: boolean;
   connectionError: string | null;
@@ -26,6 +40,8 @@ interface VideoStoreState {
   toggleCamera: () => void;
   toggleCollapsed: () => void;
   toggleCompactVideo: () => void;
+  togglePokerFaceEnabled: () => void;
+  setPokerFaceEnabled: (enabled: boolean) => void;
   toggleMuteRemotePlayer: (playerId: string) => void;
   setSpotlightPlayerId: (playerId: string | null) => void;
   setCameraPermissionDenied: (denied: boolean) => void;
@@ -44,6 +60,7 @@ export const useVideoStore = create<VideoStoreState>((set) => ({
   isCameraOff: false,
   isVideoCollapsed: false,
   isCompactVideo: false,
+  pokerFaceEnabled: readInitialPokerFaceEnabled(),
   cameraPermissionDenied: false,
   micPermissionDenied: false,
   connectionError: null,
@@ -62,6 +79,24 @@ export const useVideoStore = create<VideoStoreState>((set) => ({
   toggleCamera: () => set((state) => ({ isCameraOff: !state.isCameraOff })),
   toggleCollapsed: () => set((state) => ({ isVideoCollapsed: !state.isVideoCollapsed })),
   toggleCompactVideo: () => set((state) => ({ isCompactVideo: !state.isCompactVideo })),
+  togglePokerFaceEnabled: () =>
+    set((state) => {
+      const next = !state.pokerFaceEnabled;
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(POKER_FACE_STORAGE_KEY, String(next));
+        } catch {}
+      }
+      return { pokerFaceEnabled: next };
+    }),
+  setPokerFaceEnabled: (enabled) => {
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(POKER_FACE_STORAGE_KEY, String(enabled));
+      } catch {}
+    }
+    set({ pokerFaceEnabled: enabled });
+  },
   toggleMuteRemotePlayer: (playerId) =>
     set((state) => ({
       mutedRemotePlayerIds: state.mutedRemotePlayerIds.includes(playerId)

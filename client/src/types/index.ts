@@ -212,6 +212,21 @@ export interface TableReaction {
 
 export type FeltTheme = "emerald" | "royal" | "burgundy";
 
+export type PokerFaceVibe = "STONE_COLD" | "SMIRK" | "SWEATING" | "SHOCKED";
+
+export interface PokerFaceState {
+  vibe: PokerFaceVibe;
+  confidence: number;
+  updatedAt?: number;
+}
+
+export interface PlayerPokerFacePayload {
+  userId: string;
+  vibe: PokerFaceVibe | null;
+  confidence: number;
+  updatedAt: number;
+}
+
 export interface RoomInfo {
   id: string;
   roomCode: string;

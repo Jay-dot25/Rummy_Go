@@ -13,6 +13,8 @@ import {
   JokerUnlockRequestPayload,
   JokerUnlockResultPayload,
   LobbyPlayer,
+  PlayerPokerFacePayload,
+  PokerFaceVibe,
   PublicGameState,
   RoomInvite,
   TableChatMessage,
@@ -55,6 +57,7 @@ export function useSocket(roomCode?: string, options?: UseSocketOptions) {
     clearChatBubble,
     addReaction,
     removeReaction,
+    setPlayerPokerFace,
     returnToLobby: resetToLobbyStore,
   } = useGameStore();
 
@@ -210,6 +213,16 @@ export function useSocket(roomCode?: string, options?: UseSocketOptions) {
       }, 2300);
     });
 
+    socket.on("PLAYER_POKER_FACE", (payload: PlayerPokerFacePayload) => {
+      if (!payload || typeof payload.userId !== "string") return;
+      setPlayerPokerFace(
+        payload.userId,
+        payload.vibe ?? null,
+        payload.confidence ?? 0,
+        payload.updatedAt ?? Date.now()
+      );
+    });
+
     socket.on("ERROR", (err: { message: string }) => {
       setError(err.message);
       if (errorTimerRef.current) {
@@ -250,6 +263,7 @@ export function useSocket(roomCode?: string, options?: UseSocketOptions) {
     clearChatBubble,
     addReaction,
     removeReaction,
+    setPlayerPokerFace,
     resetToLobbyStore,
   ]);
 
@@ -401,6 +415,19 @@ export function useSocket(roomCode?: string, options?: UseSocketOptions) {
     socketRef.current?.emit("SEND_REACTION", { emoji });
   }, []);
 
+  const sendPokerFaceUpdate = useCallback(
+    (vibe: PokerFaceVibe | null, confidence: number) => {
+      const targetCode = roomCode?.toUpperCase() || joinedRoomRef.current;
+      if (!targetCode) return;
+      socketRef.current?.emit("POKER_FACE_UPDATE", {
+        roomCode: targetCode,
+        vibe,
+        confidence,
+      });
+    },
+    [roomCode]
+  );
+
   return {
     socket: socketRef.current,
     joinRoom,
@@ -426,5 +453,6 @@ export function useSocket(roomCode?: string, options?: UseSocketOptions) {
     acceptRoomInvite,
     sendChatMessage,
     sendReaction,
+    sendPokerFaceUpdate,
   };
 }

@@ -2,8 +2,9 @@
 
 import { MicOff, VolumeX, WifiOff } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
+import { POKER_FACE_META } from "../../lib/pokerFace";
 import { useGameStore } from "../../store/useGameStore";
-import { PlayerPublicInfo, TableReaction } from "../../types";
+import { PlayerPublicInfo, PokerFaceState, TableReaction } from "../../types";
 
 export interface AttachableVideoTrack {
   attach(element: HTMLMediaElement): HTMLMediaElement;
@@ -29,6 +30,8 @@ interface VideoTileProps {
   turnSecondsRemaining?: number;
   turnResetKey?: string | number;
   reactions?: TableReaction[];
+  pokerFace?: PokerFaceState | null;
+  onVideoElementChange?: (el: HTMLVideoElement | null) => void;
   onSpotlight?: () => void;
   className?: string;
 }
@@ -60,21 +63,30 @@ export const VideoTile: React.FC<VideoTileProps> = ({
   turnSecondsRemaining,
   turnResetKey,
   reactions = [],
+  pokerFace = null,
+  onVideoElementChange,
   onSpotlight,
   className = "",
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const chatBubble = useGameStore((s) => s.activeChatBubbles[player.id]);
+  const isOffline = player.connectionStatus === "DISCONNECTED";
+  const hasLiveVideo = Boolean(videoTrack && !isOffline);
 
   useEffect(() => {
     const node = videoRef.current;
-    if (!node || !videoTrack) return;
+    if (!node || !videoTrack || isOffline) {
+      onVideoElementChange?.(null);
+      return;
+    }
 
     videoTrack.attach(node);
+    onVideoElementChange?.(node);
     return () => {
       videoTrack.detach(node);
+      onVideoElementChange?.(null);
     };
-  }, [videoTrack]);
+  }, [videoTrack, isOffline, onVideoElementChange]);
 
   const showTurnRing =
     player.isCurrentTurn && !player.hasDropped && !player.isEliminated;
@@ -82,8 +94,9 @@ export const VideoTile: React.FC<VideoTileProps> = ({
   const dashOffset = TIMER_PATH_LENGTH * (1 - clampedProgress);
   const effectiveMuted = isMuted || isLocallyMuted;
   const showSpeaking = isSpeaking && !effectiveMuted;
-  const isOffline = player.connectionStatus === "DISCONNECTED";
   const initials = getPlayerInitials(player.username);
+  const activePokerFaceMeta =
+    hasLiveVideo && pokerFace?.vibe ? POKER_FACE_META[pokerFace.vibe] : null;
 
   // Snap SVG turn ring cleanly with `no-anim` whenever a new turn starts or timer resets upward
   // so stroke-dashoffset never rewinds backward.
@@ -237,9 +250,11 @@ export const VideoTile: React.FC<VideoTileProps> = ({
       {/* Main LiveKit Video Frame */}
       <div className="video-feed-inner relative w-full h-full bg-[#0b101b]">
         {/* Real LiveKit Video Stream (mirrored for local user) OR Sleek Gold-Ringed Initials Avatar Fallback */}
-        {videoTrack && !isOffline ? (
+        {hasLiveVideo ? (
           <video
             ref={videoRef}
+            data-player-video-id={player.id}
+            data-is-self={isSelf ? "true" : "false"}
             autoPlay
             playsInline
             muted={isSelf}
@@ -318,6 +333,21 @@ export const VideoTile: React.FC<VideoTileProps> = ({
             />
           )}
         </div>
+
+        {/* LIVE POKER FACE VIBE PILL (only when camera is live & Poker Face is active; clear of top/bottom bars) */}
+        {activePokerFaceMeta && (
+          <div className="absolute bottom-[23px] sm:bottom-[27px] mobile-landscape:bottom-[17px] left-1.5 mobile-landscape:left-1 max-w-[calc(100%-12px)] z-10 pointer-events-none">
+            <span
+              className={`inline-flex items-center gap-1 max-w-full truncate px-1.5 py-0.5 rounded-full border backdrop-blur-md text-[8px] sm:text-[9px] mobile-landscape:text-[7px] font-bold tracking-tight leading-none transition-all duration-300 ${activePokerFaceMeta.pillClass}`}
+              title={`Live Poker Face: ${activePokerFaceMeta.label}`}
+            >
+              <span className="leading-none shrink-0">
+                {activePokerFaceMeta.emoji}
+              </span>
+              <span className="truncate">{activePokerFaceMeta.label}</span>
+            </span>
+          </div>
+        )}
 
         {/* BOTTOM GRADIENT BAR: Truncated Name + Gold Points Pill + Status Pills */}
         <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/95 via-black/75 to-transparent px-2.5 pb-1.5 pt-3.5 mobile-landscape:px-2 mobile-landscape:pb-1 mobile-landscape:pt-2 z-10">

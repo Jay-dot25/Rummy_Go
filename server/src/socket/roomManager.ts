@@ -58,7 +58,15 @@ export interface RoomManagerOptions {
   tossDurationMs?: number;
   jokerUnlockTimeoutMs?: number;
   roundEndAutoAdvanceMs?: number;
+  pokerFaceRateLimitMs?: number;
 }
+
+const VALID_POKER_FACE_VIBES = new Set([
+  "STONE_COLD",
+  "SMIRK",
+  "SWEATING",
+  "SHOCKED",
+]);
 
 function getErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof Error && err.message) {
@@ -75,6 +83,7 @@ export class RoomManager {
   private tossDurationMs: number;
   private jokerUnlockTimeoutMs: number;
   private roundEndAutoAdvanceMs: number;
+  private pokerFaceRateLimitMs: number;
 
   // roomCode -> Map of userId -> ActiveLobbyPlayer
   private lobbyPlayers: Map<string, Map<string, ActiveLobbyPlayer>> = new Map();
@@ -100,6 +109,8 @@ export class RoomManager {
   private roundEndTimers: Map<string, NodeJS.Timeout> = new Map();
   // roomCode -> Set of userIds who returned to lobby after GAME_OVER
   private returnedToLobby: Map<string, Set<string>> = new Map();
+  // `${roomCode}:${userId}` -> timestamp (ms) of last accepted POKER_FACE_UPDATE
+  private pokerFaceLastUpdateAt: Map<string, number> = new Map();
 
   constructor(io: Server, options: RoomManagerOptions = {}) {
     this.io = io;
@@ -127,6 +138,10 @@ export class RoomManager {
         : process.env.NODE_ENV === "test"
         ? 0
         : 9000;
+    this.pokerFaceRateLimitMs =
+      options.pokerFaceRateLimitMs !== undefined
+        ? Math.max(0, options.pokerFaceRateLimitMs)
+        : 1000;
   }
 
   /**
@@ -162,6 +177,7 @@ export class RoomManager {
       clearTimeout(timer);
     }
     this.hostTransferTimers.clear();
+    this.pokerFaceLastUpdateAt.clear();
   }
 
   /**
@@ -657,6 +673,13 @@ export class RoomManager {
 
       socket.leave(`room_${roomCode}`);
       this.socketSessions.delete(socket.id);
+      this.pokerFaceLastUpdateAt.delete(`${roomCode}:${userId}`);
+      this.io.to(`room_${roomCode}`).emit("PLAYER_POKER_FACE", {
+        userId,
+        vibe: null,
+        confidence: 0,
+        updatedAt: Date.now(),
+      });
 
       const playersMap = this.lobbyPlayers.get(roomCode);
       const leavingPlayer = playersMap?.get(userId);
@@ -762,6 +785,13 @@ export class RoomManager {
 
       playersMap.delete(targetUserId);
       this.returnedToLobby.get(roomCode)?.delete(targetUserId);
+      this.pokerFaceLastUpdateAt.delete(`${roomCode}:${targetUserId}`);
+      this.io.to(`room_${roomCode}`).emit("PLAYER_POKER_FACE", {
+        userId: targetUserId,
+        vibe: null,
+        confidence: 0,
+        updatedAt: Date.now(),
+      });
 
       if (activeGame && activeGame.status === "WAITING") {
         activeGame.removePlayer(targetUserId);
@@ -1843,6 +1873,75 @@ export class RoomManager {
       });
     });
 
+    // Event: POKER_FACE_UPDATE (Rate-limited room-scoped Live Poker Face vibe broadcast)
+    socket.on(
+      "POKER_FACE_UPDATE",
+      (payload: { roomCode?: unknown; vibe?: unknown; confidence?: unknown }) => {
+        const session = this.socketSessions.get(socket.id);
+        if (!session) return;
+
+        const requestedRoom =
+          typeof payload?.roomCode === "string" && payload.roomCode.trim()
+            ? payload.roomCode.trim().toUpperCase()
+            : session.roomCode;
+
+        // Validate player is an active member of the target room
+        if (
+          requestedRoom !== session.roomCode ||
+          !this.isActiveMember(requestedRoom, user.userId)
+        ) {
+          return;
+        }
+
+        const rawVibe = payload?.vibe;
+        const normalizedVibe =
+          rawVibe === null
+            ? null
+            : typeof rawVibe === "string" &&
+              VALID_POKER_FACE_VIBES.has(rawVibe.trim().toUpperCase())
+            ? rawVibe.trim().toUpperCase()
+            : undefined;
+
+        if (normalizedVibe === undefined) return;
+
+        const rawConfidence =
+          typeof payload?.confidence === "number" &&
+          Number.isFinite(payload.confidence)
+            ? payload.confidence
+            : 0;
+        const confidence = Math.max(
+          0,
+          Math.min(1, Number(rawConfidence.toFixed(2)))
+        );
+
+        const now = Date.now();
+        const rateKey = `${requestedRoom}:${user.userId}`;
+        const lastUpdateAt = this.pokerFaceLastUpdateAt.get(rateKey) ?? 0;
+
+        // Server-side rate limit: max 1 vibe update per second per player
+        // (allow explicit null clear immediately when camera is turned off / meter disabled)
+        if (
+          normalizedVibe !== null &&
+          now - lastUpdateAt < this.pokerFaceRateLimitMs
+        ) {
+          return;
+        }
+
+        if (normalizedVibe === null) {
+          this.pokerFaceLastUpdateAt.delete(rateKey);
+        } else {
+          this.pokerFaceLastUpdateAt.set(rateKey, now);
+        }
+
+        this.io.to(`room_${requestedRoom}`).emit("PLAYER_POKER_FACE", {
+          userId: user.userId,
+          vibe: normalizedVibe,
+          confidence,
+          updatedAt: now,
+        });
+      }
+    );
+
     // Event: DISCONNECT
     socket.on("disconnect", () => {
       const session = this.socketSessions.get(socket.id);
@@ -1878,6 +1977,13 @@ export class RoomManager {
 
         if (isActivePlayerSocket && player) {
           player.connectionStatus = "DISCONNECTED";
+          this.pokerFaceLastUpdateAt.delete(`${roomCode}:${userId}`);
+          this.io.to(`room_${roomCode}`).emit("PLAYER_POKER_FACE", {
+            userId,
+            vibe: null,
+            confidence: 0,
+            updatedAt: Date.now(),
+          });
           if (
             typeof prisma.room?.findUnique === "function" &&
             typeof prisma.roomPlayer?.update === "function"

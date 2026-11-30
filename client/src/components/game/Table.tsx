@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Download,
   KeyRound,
   LogOut,
   Maximize2,
@@ -22,8 +23,10 @@ import {
   RefreshCw,
   RotateCcw,
   RotateCw,
+  ScanFace,
   Send,
   Settings,
+  Share2,
   ShieldCheck,
   Sparkles,
   Trophy,
@@ -51,8 +54,16 @@ import {
   VideoTile,
 } from "@/components/video/VideoTile";
 import { useMobileFullscreenLandscape } from "@/hooks/useMobileFullscreenLandscape";
+import { usePokerFaceMeter } from "@/hooks/usePokerFaceMeter";
 import { ClientEvaluator } from "@/lib/clientEvaluator";
 import { formatTableModeSubtitle } from "@/lib/gameModes";
+import { POKER_FACE_META } from "@/lib/pokerFace";
+import {
+  captureShowdownPolaroid,
+  downloadShowdownPolaroid,
+  shareShowdownPolaroid,
+  ShowdownPolaroidResult,
+} from "@/lib/showdownPolaroid";
 import { soundEffects } from "@/lib/soundEffects";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useGameStore } from "@/store/useGameStore";
@@ -63,6 +74,7 @@ import {
   GameStatus,
   MeldType,
   PlayerPublicInfo,
+  PokerFaceVibe,
   PublicGameState,
   Suit,
 } from "@/types";
@@ -84,6 +96,7 @@ interface TableProps {
   onSort: (by: "SUIT" | "RANK") => void;
   onSendChat: (text: string) => void;
   onSendReaction: (emoji: string) => void;
+  onSendPokerFace?: (vibe: PokerFaceVibe | null, confidence: number) => void;
   onExit: () => void;
 }
 
@@ -284,6 +297,7 @@ interface TableStageProps {
   onDrop: () => void;
   onSort: (by: "SUIT" | "RANK") => void;
   onSendReaction: (emoji: string) => void;
+  onSendPokerFace?: (vibe: PokerFaceVibe | null, confidence: number) => void;
   onOpenChat: () => void;
 }
 
@@ -402,6 +416,7 @@ const TableStage: React.FC<TableStageProps> = ({
   onDrop,
   onSort,
   onSendReaction,
+  onSendPokerFace,
   onOpenChat,
 }) => {
   const user = useAuthStore((s) => s.user);
@@ -410,6 +425,9 @@ const TableStage: React.FC<TableStageProps> = ({
     handGroups,
     unreadChatCount,
     activeReactions,
+    pokerFaces,
+    setPlayerPokerFace,
+    clearPlayerPokerFace,
     clearSelection,
     moveCard,
     reorderLeastCountCard,
@@ -422,6 +440,7 @@ const TableStage: React.FC<TableStageProps> = ({
     isMicMuted,
     isCameraOff,
     isCompactVideo,
+    pokerFaceEnabled,
     micPermissionDenied,
     cameraPermissionDenied,
     mutedRemotePlayerIds,
@@ -719,6 +738,50 @@ const TableStage: React.FC<TableStageProps> = ({
     ? getPlayerMedia(selfPlayer.id, true)
     : undefined;
 
+  const [localVideoEl, setLocalVideoEl] = useState<HTMLVideoElement | null>(
+    null
+  );
+  const handleLocalVideoElementChange = useCallback(
+    (el: HTMLVideoElement | null) => {
+      setLocalVideoEl(el);
+    },
+    []
+  );
+
+  const isLocalCameraLive = Boolean(
+    selfMedia?.videoTrack && !isCameraOff && !cameraPermissionDenied
+  );
+
+  const handleLocalPokerFaceChange = useCallback(
+    (vibe: PokerFaceVibe | null, confidence: number) => {
+      if (currentUserId) {
+        setPlayerPokerFace(currentUserId, vibe, confidence);
+      }
+      onSendPokerFace?.(vibe, confidence);
+    },
+    [currentUserId, setPlayerPokerFace, onSendPokerFace]
+  );
+
+  usePokerFaceMeter({
+    videoElement: localVideoEl,
+    enabled: pokerFaceEnabled,
+    isCameraActive: isLocalCameraLive,
+    onVibeChange: handleLocalPokerFaceChange,
+  });
+
+  // Clear stored pokerFace entry automatically when any remote player's camera turns off
+  useEffect(() => {
+    if (!gameState) return;
+    for (const p of gameState.players) {
+      if (p.id === currentUserId) continue;
+      if (!pokerFaces[p.id]) continue;
+      const media = getPlayerMedia(p.id, false);
+      if (!media.videoTrack || p.connectionStatus === "DISCONNECTED") {
+        clearPlayerPokerFace(p.id);
+      }
+    }
+  }, [gameState, currentUserId, pokerFaces, getPlayerMedia, clearPlayerPokerFace]);
+
   const turnResetKey = `${gameState?.roundNumber ?? 0}-${
     gameState?.currentTurnPlayerId ?? ""
   }-${gameState?.turnEndsAt ?? 0}`;
@@ -750,6 +813,7 @@ const TableStage: React.FC<TableStageProps> = ({
         }
         turnResetKey={player.isCurrentTurn ? turnResetKey : undefined}
         reactions={playerReactions}
+        pokerFace={media.videoTrack ? pokerFaces[player.id] ?? null : null}
         onSpotlight={() => setSpotlightPlayerId(player.id)}
       />
     );
@@ -1003,6 +1067,12 @@ const TableStage: React.FC<TableStageProps> = ({
               reactions={activeReactions.filter(
                 (r) => r.playerId === selfPlayer.id
               )}
+              pokerFace={
+                pokerFaceEnabled && isLocalCameraLive
+                  ? pokerFaces[selfPlayer.id] ?? null
+                  : null
+              }
+              onVideoElementChange={handleLocalVideoElementChange}
             />
           )}
         </div>
@@ -1139,6 +1209,20 @@ const TableStage: React.FC<TableStageProps> = ({
                 <h3 className="text-base font-bold text-white">
                   {spotlightPlayer.username}
                 </h3>
+                {spotlightMedia?.videoTrack &&
+                  pokerFaces[spotlightPlayer.id]?.vibe && (
+                    <span
+                      className={`px-2 py-0.5 rounded-full border text-[10px] font-bold leading-none ${
+                        POKER_FACE_META[pokerFaces[spotlightPlayer.id].vibe]
+                          .pillClass
+                      }`}
+                    >
+                      {
+                        POKER_FACE_META[pokerFaces[spotlightPlayer.id].vibe]
+                          .displayText
+                      }
+                    </span>
+                  )}
               </div>
               <button
                 type="button"
@@ -1254,6 +1338,7 @@ export const Table: React.FC<TableProps> = ({
   onSort,
   onSendChat,
   onSendReaction,
+  onSendPokerFace,
   onExit,
 }) => {
   const user = useAuthStore((s) => s.user);
@@ -1276,9 +1361,11 @@ export const Table: React.FC<TableProps> = ({
   } = useGameStore();
   const {
     isCompactVideo,
+    pokerFaceEnabled,
     videoStatus,
     videoStatusLabel,
     toggleCompactVideo,
+    togglePokerFaceEnabled,
     requestRetry,
   } = useVideoStore();
 
@@ -1290,6 +1377,12 @@ export const Table: React.FC<TableProps> = ({
   const [showDropConfirm, setShowDropConfirm] = useState(false);
   const [showChatDrawer, setShowChatDrawer] = useState(false);
   const [chatDraft, setChatDraft] = useState("");
+  const [showdownPolaroid, setShowdownPolaroid] =
+    useState<ShowdownPolaroidResult | null>(null);
+  const [polaroidShareFeedback, setPolaroidShareFeedback] = useState<
+    string | null
+  >(null);
+  const [polaroidExpanded, setPolaroidExpanded] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [turnFlashActive, setTurnFlashActive] = useState(false);
   const [moveFeedToast, setMoveFeedToast] = useState<{
@@ -1315,6 +1408,10 @@ export const Table: React.FC<TableProps> = ({
   const lastMoveTimestampRef = useRef<number | null>(null);
   const originalTitleRef = useRef<string | null>(null);
   const celebratedKeyRef = useRef<string | null>(null);
+  const capturedPolaroidKeyRef = useRef<string | null>(null);
+  const polaroidFeedbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const prevStatusRef = useRef<GameStatus | null>(null);
   const prevRoundRef = useRef<number | null>(null);
@@ -1724,6 +1821,70 @@ export const Table: React.FC<TableProps> = ({
     }
   }, [gameState, currentUserId, finalRankings, isMuted]);
 
+  // Instant 100% client-side Showdown Polaroid frame capture on ROUND_END / GAME_OVER
+  useEffect(() => {
+    if (!gameState) return;
+
+    if (gameState.status !== "ROUND_END" && gameState.status !== "GAME_OVER") {
+      if (
+        gameState.status === "PLAYING" ||
+        gameState.status === "TOSS" ||
+        gameState.status === "WAITING"
+      ) {
+        capturedPolaroidKeyRef.current = null;
+        setShowdownPolaroid(null);
+        setPolaroidExpanded(false);
+        setPolaroidShareFeedback(null);
+      }
+      return;
+    }
+
+    const captureKey = `${gameState.gameId}:${gameState.roundNumber ?? 1}:${gameState.status}`;
+    if (capturedPolaroidKeyRef.current === captureKey) return;
+    capturedPolaroidKeyRef.current = captureKey;
+
+    try {
+      const pokerFacesSnapshot = { ...useGameStore.getState().pokerFaces };
+      const polaroid = captureShowdownPolaroid({
+        gameState,
+        currentUserId,
+        pokerFaces: pokerFacesSnapshot,
+      });
+      setShowdownPolaroid(polaroid);
+      setPolaroidShareFeedback(null);
+    } catch {
+      // Never block or delay Round Summary modal if canvas capture fails
+      setShowdownPolaroid(null);
+    }
+  }, [gameState, currentUserId]);
+
+  useEffect(() => {
+    return () => {
+      if (polaroidFeedbackTimeoutRef.current) {
+        clearTimeout(polaroidFeedbackTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const handleSharePolaroid = useCallback(async () => {
+    if (!showdownPolaroid) return;
+    const outcome = await shareShowdownPolaroid(showdownPolaroid);
+    if (outcome === "cancelled") return;
+    const msg =
+      outcome === "shared"
+        ? "Shared!"
+        : outcome === "copied"
+        ? "Copied PNG!"
+        : "Saved PNG!";
+    setPolaroidShareFeedback(msg);
+    if (polaroidFeedbackTimeoutRef.current) {
+      clearTimeout(polaroidFeedbackTimeoutRef.current);
+    }
+    polaroidFeedbackTimeoutRef.current = setTimeout(() => {
+      setPolaroidShareFeedback(null);
+    }, 2600);
+  }, [showdownPolaroid]);
+
   const isVideoLive = videoStatus === "live" || videoStatus === "audio-only";
   const activePlayerCount = Math.min(
     6,
@@ -1787,6 +1948,7 @@ export const Table: React.FC<TableProps> = ({
       onDrop={() => setShowDropConfirm(true)}
       onSort={onSort}
       onSendReaction={onSendReaction}
+      onSendPokerFace={onSendPokerFace}
       onOpenChat={() => setShowChatDrawer(true)}
     />
   );
@@ -2626,6 +2788,37 @@ export const Table: React.FC<TableProps> = ({
                     {isCompactVideo ? "Compact Video" : "Standard Video"}
                   </span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={togglePokerFaceEnabled}
+                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/10 transition"
+                >
+                  <div className="flex items-center gap-2.5 text-left">
+                    <ScanFace
+                      className={`w-4 h-4 ${
+                        pokerFaceEnabled ? "text-[#f6e09e]" : "text-slate-400"
+                      }`}
+                    />
+                    <div>
+                      <div className="text-xs font-bold text-white">
+                        Poker Face Meter
+                      </div>
+                      <div className="text-[10px] text-slate-400">
+                        Live on-device vibe badge when your camera is on
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      pokerFaceEnabled
+                        ? "bg-emerald-500/20 text-emerald-300"
+                        : "bg-slate-800 text-slate-400"
+                    }`}
+                  >
+                    {pokerFaceEnabled ? "On" : "Off"}
+                  </span>
+                </button>
               </div>
             </div>
           </div>
@@ -2875,6 +3068,68 @@ export const Table: React.FC<TableProps> = ({
               )}
             </div>
 
+            {/* SHOWDOWN POLAROID PREVIEW & DOWNLOAD / SHARE CARD (100% client-side PNG) */}
+            {showdownPolaroid && (
+              <div className="rounded-2xl bg-slate-950/70 border border-amber-400/35 p-3 sm:p-3.5 flex flex-col sm:flex-row items-center gap-3.5 shadow-lg">
+                <button
+                  type="button"
+                  onClick={() => setPolaroidExpanded(true)}
+                  title="Click to inspect full-size Showdown Polaroid"
+                  className="group relative shrink-0 w-28 sm:w-32 rounded-xl overflow-hidden bg-[#f7f3ea] p-1 shadow-[0_10px_25px_rgba(0,0,0,0.6)] border border-amber-200/60 hover:scale-[1.03] transition-transform"
+                >
+                  <img
+                    src={showdownPolaroid.dataUrl}
+                    alt={`Showdown Polaroid — ${showdownPolaroid.headline}`}
+                    className="w-full h-auto rounded-lg block"
+                  />
+                  <span className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition flex items-center justify-center">
+                    <span className="opacity-0 group-hover:opacity-100 px-2 py-0.5 rounded-full bg-slate-950/90 text-[#f6e09e] text-[9px] font-bold uppercase tracking-wider transition">
+                      Zoom
+                    </span>
+                  </span>
+                </button>
+
+                <div className="flex-1 min-w-0 text-center sm:text-left space-y-2">
+                  <div className="space-y-0.5">
+                    <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-amber-300/90">
+                      <Camera className="w-3 h-3" />
+                      <span>Showdown Polaroid</span>
+                      <span className="text-slate-500">•</span>
+                      <span className="text-slate-300 font-semibold normal-case tracking-normal">
+                        {showdownPolaroid.modeRoundLabel}
+                      </span>
+                    </div>
+                    <div className="text-xs sm:text-sm font-bold text-white truncate">
+                      {showdownPolaroid.headline}
+                    </div>
+                    <p className="text-[10px] sm:text-[11px] text-slate-400 leading-snug">
+                      Captured live on your device with every player&apos;s reaction &amp; Poker Face badge.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                    <button
+                      type="button"
+                      onClick={() => downloadShowdownPolaroid(showdownPolaroid)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#f6e09e] to-[#d4af37] hover:brightness-110 text-slate-950 font-black text-[11px] uppercase tracking-wider shadow transition"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download Polaroid (PNG)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleSharePolaroid()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-white font-bold text-[11px] uppercase tracking-wider transition"
+                    >
+                      <Share2 className="w-3.5 h-3.5 text-[#f6e09e]" />
+                      <span>{polaroidShareFeedback || "Share"}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="space-y-2.5">
               <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400">
                 <span>
@@ -3095,6 +3350,51 @@ export const Table: React.FC<TableProps> = ({
                 className="sm:w-auto px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs uppercase tracking-wider transition"
               >
                 Leave Table
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* FULL-SIZE SHOWDOWN POLAROID LIGHTBOX */}
+      {polaroidExpanded && showdownPolaroid && (
+        <div
+          className="fixed inset-0 z-[65] bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setPolaroidExpanded(false)}
+        >
+          <div
+            className="relative max-w-md w-full flex flex-col items-center gap-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setPolaroidExpanded(false)}
+              aria-label="Close Polaroid preview"
+              className="self-end p-2 rounded-full bg-slate-900/90 border border-white/20 text-slate-200 hover:text-white transition"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <img
+              src={showdownPolaroid.dataUrl}
+              alt={`Showdown Polaroid — ${showdownPolaroid.headline}`}
+              className="w-full max-h-[76dvh] object-contain rounded-2xl shadow-2xl border border-amber-300/40"
+            />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => downloadShowdownPolaroid(showdownPolaroid)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#f6e09e] to-[#d4af37] hover:brightness-110 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg transition"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Download PNG</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSharePolaroid()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-white font-bold text-xs uppercase tracking-wider transition"
+              >
+                <Share2 className="w-3.5 h-3.5 text-[#f6e09e]" />
+                <span>{polaroidShareFeedback || "Share"}</span>
               </button>
             </div>
           </div>

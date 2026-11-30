@@ -6,6 +6,8 @@ import {
   GameMode,
   JokerUnlockRequestPayload,
   LobbyPlayer,
+  PokerFaceState,
+  PokerFaceVibe,
   PublicGameState,
   RoomInvite,
   TableChatMessage,
@@ -67,6 +69,7 @@ interface GameStoreState {
   activeChatBubbles: Record<string, ChatBubble>;
   unreadChatCount: number;
   activeReactions: TableReaction[];
+  pokerFaces: Record<string, PokerFaceState>;
   showDeclareModal: boolean;
   declareCardId: string | null;
   pendingDrawTargetGroupIndex: number | null;
@@ -101,6 +104,14 @@ interface GameStoreState {
   markChatRead: () => void;
   addReaction: (reaction: TableReaction) => void;
   removeReaction: (reactionId: string) => void;
+  setPlayerPokerFace: (
+    userId: string,
+    vibe: PokerFaceVibe | null,
+    confidence?: number,
+    updatedAt?: number
+  ) => void;
+  clearPlayerPokerFace: (userId: string) => void;
+  clearPokerFaces: () => void;
   toggleCardSelection: (cardId: string) => void;
   selectCardIds: (cardIds: string[]) => void;
   clearSelection: () => void;
@@ -140,16 +151,41 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   activeChatBubbles: {},
   unreadChatCount: 0,
   activeReactions: [],
+  pokerFaces: {},
   showDeclareModal: false,
   declareCardId: null,
   pendingDrawTargetGroupIndex: null,
   leastCountOrderRoundKey: null,
 
   setGameState: (state) =>
-    set((prev) => ({
-      gameState: state,
-      isLobbySynced: state ? true : prev.isLobbySynced,
-    })),
+    set((prev) => {
+      if (!state) {
+        return {
+          gameState: state,
+          isLobbySynced: prev.isLobbySynced,
+        };
+      }
+      // Prune poker face entries for any player who disconnected or left the table
+      let nextPokerFaces = prev.pokerFaces;
+      const connectedIds = new Set(
+        state.players
+          .filter((p) => p.connectionStatus !== "DISCONNECTED")
+          .map((p) => p.id)
+      );
+      for (const uid of Object.keys(prev.pokerFaces)) {
+        if (!connectedIds.has(uid)) {
+          if (nextPokerFaces === prev.pokerFaces) {
+            nextPokerFaces = { ...prev.pokerFaces };
+          }
+          delete nextPokerFaces[uid];
+        }
+      }
+      return {
+        gameState: state,
+        isLobbySynced: true,
+        pokerFaces: nextPokerFaces,
+      };
+    }),
 
   setPendingDrawTargetGroup: (groupIndex) =>
     set({ pendingDrawTargetGroupIndex: groupIndex }),
@@ -319,6 +355,33 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     set((state) => ({
       activeReactions: state.activeReactions.filter((r) => r.id !== reactionId),
     })),
+
+  setPlayerPokerFace: (userId, vibe, confidence = 0, updatedAt = Date.now()) =>
+    set((state) => {
+      if (!userId) return state;
+      if (vibe === null) {
+        if (!(userId in state.pokerFaces)) return state;
+        const next = { ...state.pokerFaces };
+        delete next[userId];
+        return { pokerFaces: next };
+      }
+      return {
+        pokerFaces: {
+          ...state.pokerFaces,
+          [userId]: { vibe, confidence, updatedAt },
+        },
+      };
+    }),
+
+  clearPlayerPokerFace: (userId) =>
+    set((state) => {
+      if (!userId || !(userId in state.pokerFaces)) return state;
+      const next = { ...state.pokerFaces };
+      delete next[userId];
+      return { pokerFaces: next };
+    }),
+
+  clearPokerFaces: () => set({ pokerFaces: {} }),
 
   toggleCardSelection: (cardId) => {
     const selected = get().selectedCardIds;
@@ -592,6 +655,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       activeChatBubbles: {},
       unreadChatCount: 0,
       activeReactions: [],
+      pokerFaces: {},
       showDeclareModal: false,
       declareCardId: null,
     }),

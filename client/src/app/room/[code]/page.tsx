@@ -162,6 +162,7 @@ export default function RoomPage() {
     inviteFriend,
     sendChatMessage,
     sendReaction,
+    sendPokerFaceUpdate,
   } = useSocket(roomCode, {
     autoJoin: canAutoJoin,
     password: submittedPassword,
@@ -486,6 +487,7 @@ export default function RoomPage() {
             onSort={sortHand}
             onSendChat={sendChatMessage}
             onSendReaction={sendReaction}
+            onSendPokerFace={sendPokerFaceUpdate}
             onExit={handleExitRoom}
           />
         </div>
