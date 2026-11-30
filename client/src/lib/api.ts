@@ -1,9 +1,13 @@
 import {
   FriendItem,
   GameMode,
+  LeaderboardModeFilter,
+  LeaderboardResponse,
+  LeaderboardScope,
   MatchHistoryItem,
   OutgoingFriendRequest,
   PendingFriendRequest,
+  PlayerStatsResponse,
   RoomInfo,
   User,
 } from "../types";
@@ -143,4 +147,15 @@ export const api = {
     ),
 
   getHistory: () => apiRequest<{ history: MatchHistoryItem[] }>("/api/friends/history"),
+
+  // Player Analytics & Leaderboards
+  getMyStats: () => apiRequest<PlayerStatsResponse>("/api/stats/me"),
+
+  getLeaderboard: (
+    scope: LeaderboardScope = "global",
+    mode: LeaderboardModeFilter = "ALL"
+  ) =>
+    apiRequest<LeaderboardResponse>(
+      `/api/leaderboard?scope=${encodeURIComponent(scope)}&mode=${encodeURIComponent(mode)}`
+    ),
 };

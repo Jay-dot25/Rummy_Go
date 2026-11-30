@@ -8,6 +8,7 @@ import {
   Plus,
   Shield,
   Sparkles,
+  Trophy,
   User as UserIcon,
   Users,
   Video,
@@ -125,6 +126,15 @@ export default function HomePage() {
               </button>
 
               <Link
+                href="/leaderboard"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-[#f6e09e] hover:text-amber-200 border border-amber-500/35 text-xs font-bold transition shadow-sm"
+                title="View Global & Friends Leaderboard"
+              >
+                <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                <span className="hidden sm:inline">Leaderboard</span>
+              </Link>
+
+              <Link
                 href="/profile"
                 className="hidden md:flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 hover:text-white border border-zinc-800 text-xs font-bold transition"
                 title="View Profile & Match History"
@@ -171,12 +181,22 @@ export default function HomePage() {
           ) : isLoading ? (
             <div className="h-9 w-28 rounded-xl bg-zinc-900 border border-zinc-800 animate-pulse" />
           ) : (
-            <Link
-              href="/login"
-              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs uppercase tracking-wider transition shadow-md shadow-amber-500/20"
-            >
-              Sign In / Guest
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/leaderboard"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-[#f6e09e] hover:text-amber-200 border border-amber-500/35 text-xs font-bold transition shadow-sm"
+                title="View Global Leaderboard"
+              >
+                <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                <span className="hidden sm:inline">Leaderboard</span>
+              </Link>
+              <Link
+                href="/login"
+                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs uppercase tracking-wider transition shadow-md shadow-amber-500/20"
+              >
+                Sign In / Guest
+              </Link>
+            </div>
           )}
         </div>
       </header>

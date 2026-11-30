@@ -307,6 +307,71 @@ export interface MatchHistoryItem {
   } | null;
 }
 
+export interface ModeStatsSummary {
+  matchesPlayed: number;
+  wins: number;
+  winRate: number;
+  avgScore: number;
+  bestScore: number | null;
+}
+
+export interface MatchOpponentSummary {
+  userId: string;
+  username: string;
+  placement: number;
+  finalScore: number;
+  isWinner: boolean;
+}
+
+export interface RecentMatchSummary {
+  matchId: string;
+  roomCode: string;
+  gameMode: GameMode;
+  targetPoints: number;
+  roundsPlayed: number;
+  durationSeconds: number;
+  placement: number;
+  finalScore: number;
+  isWinner: boolean;
+  dropsCount: number;
+  falseShowsCount: number;
+  createdAt: string;
+  opponents: MatchOpponentSummary[];
+  players: MatchOpponentSummary[];
+}
+
+export interface PlayerStatsResponse {
+  matchesPlayed: number;
+  wins: number;
+  winRate: number;
+  avgScore: number;
+  bestLeastCountScore: number | null;
+  totalDrops: number;
+  totalFalseShows: number;
+  byMode: Record<GameMode, ModeStatsSummary>;
+  recentMatches: RecentMatchSummary[];
+}
+
+export type LeaderboardScope = "global" | "friends";
+export type LeaderboardModeFilter = "ALL" | GameMode;
+
+export interface LeaderboardEntry {
+  rank: number;
+  userId: string;
+  username: string;
+  profileImage: string | null;
+  matchesPlayed: number;
+  wins: number;
+  winRate: number;
+  avgScore: number;
+}
+
+export interface LeaderboardResponse {
+  scope: LeaderboardScope;
+  mode: LeaderboardModeFilter;
+  leaderboard: LeaderboardEntry[];
+}
+
 export interface RoomInvite {
   inviteId?: string;
   roomCode: string;

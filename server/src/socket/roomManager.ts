@@ -51,6 +51,15 @@ interface PendingRoomInvite {
   expiresAt: number;
 }
 
+interface MatchAnalyticsTracker {
+  matchKey: string;
+  startedAt: number;
+  recordedRounds: Set<number>;
+  dropsByPlayer: Map<string, number>;
+  falseShowsByPlayer: Map<string, number>;
+  persisted: boolean;
+}
+
 export interface RoomManagerOptions {
   hostDisconnectGraceMs?: number;
   turnTimeLimitSeconds?: number;
@@ -111,6 +120,8 @@ export class RoomManager {
   private returnedToLobby: Map<string, Set<string>> = new Map();
   // `${roomCode}:${userId}` -> timestamp (ms) of last accepted POKER_FACE_UPDATE
   private pokerFaceLastUpdateAt: Map<string, number> = new Map();
+  // roomCode -> active match analytics tracker (startedAt, dropsCount, falseShowsCount)
+  private matchTrackers: Map<string, MatchAnalyticsTracker> = new Map();
 
   constructor(io: Server, options: RoomManagerOptions = {}) {
     this.io = io;
@@ -178,6 +189,18 @@ export class RoomManager {
     }
     this.hostTransferTimers.clear();
     this.pokerFaceLastUpdateAt.clear();
+    this.matchTrackers.clear();
+  }
+
+  private initMatchTracker(roomCode: string, matchKey: string): void {
+    this.matchTrackers.set(roomCode.toUpperCase(), {
+      matchKey,
+      startedAt: Date.now(),
+      recordedRounds: new Set<number>(),
+      dropsByPlayer: new Map<string, number>(),
+      falseShowsByPlayer: new Map<string, number>(),
+      persisted: false,
+    });
   }
 
   /**
@@ -722,6 +745,7 @@ export class RoomManager {
         this.clearRoundEndTimer(roomCode);
         this.lobbyPlayers.delete(roomCode);
         this.returnedToLobby.delete(roomCode);
+        this.matchTrackers.delete(roomCode);
         if (
           game &&
           (game.status === "WAITING" ||
@@ -1103,6 +1127,7 @@ export class RoomManager {
 
         // Only now register the game and start with the Toss phase
         this.activeGames.set(roomCode, game);
+        this.initMatchTracker(roomCode, game.id);
         console.log(
           `START_GAME: game ${game.id} registered in room ${roomCode} with ${activePlayers.length} players`
         );
@@ -1218,6 +1243,7 @@ export class RoomManager {
             .update({ where: { roomCode }, data: { status: "PLAYING" } })
             .catch(() => {});
         }
+        this.initMatchTracker(roomCode, rematchGameId);
         game.restartMatch(rematchGameId);
       } catch (err: unknown) {
         console.error("RESTART_MATCH error:", err);
@@ -2339,10 +2365,158 @@ export class RoomManager {
           getErrorMessage(dbErr, String(dbErr))
         );
       }
+
+      // Track per-round drops & false shows, and persist match summary on GAME_OVER
+      try {
+        const normalizedRoomCode = game.roomCode.toUpperCase();
+        let tracker = this.matchTrackers.get(normalizedRoomCode);
+        if (!tracker) {
+          tracker = {
+            matchKey: game.id,
+            startedAt: Date.now(),
+            recordedRounds: new Set<number>(),
+            dropsByPlayer: new Map<string, number>(),
+            falseShowsByPlayer: new Map<string, number>(),
+            persisted: false,
+          };
+          this.matchTrackers.set(normalizedRoomCode, tracker);
+        }
+
+        const roundNum = Math.max(1, publicState.roundNumber || 1);
+        if (!tracker.recordedRounds.has(roundNum)) {
+          tracker.recordedRounds.add(roundNum);
+
+          for (const p of publicState.players) {
+            const roundEntry = publicState.roundScores?.[p.id];
+            const reason = roundEntry?.reason?.toLowerCase() ?? "";
+            const droppedThisRound =
+              Boolean(p.hasDropped) &&
+              !reason.includes("sitting out") &&
+              !reason.includes("opponent") &&
+              (roundEntry ? roundEntry.points > 0 : !p.isEliminated);
+            if (droppedThisRound) {
+              tracker.dropsByPlayer.set(
+                p.id,
+                (tracker.dropsByPlayer.get(p.id) ?? 0) + 1
+              );
+            }
+          }
+
+          if (
+            publicState.leastCountShowResult?.outcome === "FALSE" &&
+            publicState.leastCountShowResult.callerId
+          ) {
+            const callerId = publicState.leastCountShowResult.callerId;
+            tracker.falseShowsByPlayer.set(
+              callerId,
+              (tracker.falseShowsByPlayer.get(callerId) ?? 0) + 1
+            );
+          }
+        }
+
+        if (publicState.status === "GAME_OVER" && !tracker.persisted) {
+          await this.persistCompletedMatch(game, publicState, tracker);
+        }
+      } catch (matchErr: unknown) {
+        console.error(
+          `Failed to persist completed match for room ${game.roomCode}:`,
+          getErrorMessage(matchErr, String(matchErr))
+        );
+      }
     })();
 
     this.persistRoundPromises.set(roundGameId, promise);
     return promise;
+  }
+
+  private async persistCompletedMatch(
+    game: ActiveGameInstance,
+    publicState: PublicGameState,
+    tracker: MatchAnalyticsTracker
+  ): Promise<void> {
+    if (tracker.persisted) return;
+    tracker.persisted = true;
+
+    if (
+      typeof prisma.match?.create !== "function" ||
+      typeof prisma.matchParticipant?.create !== "function"
+    ) {
+      return;
+    }
+
+    const totalScores = publicState.totalScores ?? {};
+    const playerById = new Map(publicState.players.map((p) => [p.id, p]));
+
+    const standings: Array<{
+      playerId: string;
+      username: string;
+      finalScore: number;
+      placement: number;
+    }> =
+      publicState.rankings && publicState.rankings.length > 0
+        ? publicState.rankings.map((r, idx) => ({
+            playerId: r.playerId,
+            username: r.username || playerById.get(r.playerId)?.username || "Player",
+            finalScore: Number(r.totalScore ?? totalScores[r.playerId] ?? 0),
+            placement: r.rank || idx + 1,
+          }))
+        : [...publicState.players]
+            .sort((a, b) => {
+              const scoreA = totalScores[a.id] ?? a.score ?? 0;
+              const scoreB = totalScores[b.id] ?? b.score ?? 0;
+              if (scoreA !== scoreB) return scoreA - scoreB;
+              if (a.id === publicState.winnerId) return -1;
+              if (b.id === publicState.winnerId) return 1;
+              return a.seatNumber - b.seatNumber;
+            })
+            .map((p, idx) => ({
+              playerId: p.id,
+              username: p.username,
+              finalScore: Number(totalScores[p.id] ?? p.score ?? 0),
+              placement: idx + 1,
+            }));
+
+    if (standings.length === 0) return;
+
+    const winnerId = standings[0]?.playerId ?? publicState.winnerId ?? null;
+    const roundsPlayed = Math.max(1, publicState.roundNumber || 1);
+    const durationSeconds = Math.max(
+      1,
+      Math.round((Date.now() - tracker.startedAt) / 1000)
+    );
+    const matchId = `match_${crypto.randomUUID()}`;
+    const gameMode = normalizeGameMode(publicState.gameMode);
+    const targetPoints = publicState.targetPoints ?? 101;
+    const createdAt = new Date().toISOString();
+
+    await prisma.match.create({
+      data: {
+        id: matchId,
+        roomCode: game.roomCode,
+        gameMode,
+        targetPoints,
+        winnerId,
+        roundsPlayed,
+        durationSeconds,
+        createdAt,
+      },
+    });
+
+    for (const entry of standings) {
+      await prisma.matchParticipant.create({
+        data: {
+          matchId,
+          userId: entry.playerId,
+          username: entry.username,
+          finalScore: entry.finalScore,
+          placement: entry.placement,
+          isWinner: entry.placement === 1,
+          dropsCount: tracker.dropsByPlayer.get(entry.playerId) ?? 0,
+          falseShowsCount: tracker.falseShowsByPlayer.get(entry.playerId) ?? 0,
+          createdAt,
+        },
+      });
+    }
   }
 
   private findNextAvailableSeat(

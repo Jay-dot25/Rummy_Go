@@ -2,10 +2,84 @@ import { randomUUID } from "crypto";
 import fs from "fs";
 import path from "path";
 import { DatabaseSync, SQLInputValue, SQLOutputValue } from "node:sqlite";
+import { Pool } from "pg";
 import { config } from "../config";
 
 // ---------------------------------------------------------------------------
-// Record Types (aligned with prisma/schema.prisma)
+// Database Driver Detection & Placeholder Conversion
+// ---------------------------------------------------------------------------
+
+export type DatabaseDriver = "postgresql" | "sqlite";
+
+export function isPostgresUrl(url: string | undefined): boolean {
+  if (!url) return false;
+  const trimmed = url.trim().toLowerCase();
+  return trimmed.startsWith("postgres://") || trimmed.startsWith("postgresql://");
+}
+
+export function getDatabaseDriver(url?: string): DatabaseDriver {
+  const effectiveUrl = url !== undefined ? url : config.databaseUrl;
+  return isPostgresUrl(effectiveUrl) ? "postgresql" : "sqlite";
+}
+
+/**
+ * Converts SQLite-style `?` parameter placeholders to PostgreSQL `$1, $2, ...`
+ * placeholders while preserving any `?` inside single- or double-quoted literals.
+ */
+export function convertPlaceholdersToPostgres(sql: string): string {
+  let out = "";
+  let paramIndex = 0;
+  let inSingleQuote = false;
+  let inDoubleQuote = false;
+
+  for (let i = 0; i < sql.length; i++) {
+    const ch = sql[i];
+
+    if (inSingleQuote) {
+      out += ch;
+      if (ch === "'") {
+        if (sql[i + 1] === "'") {
+          out += sql[i + 1];
+          i++;
+        } else {
+          inSingleQuote = false;
+        }
+      }
+      continue;
+    }
+
+    if (inDoubleQuote) {
+      out += ch;
+      if (ch === '"') {
+        if (sql[i + 1] === '"') {
+          out += sql[i + 1];
+          i++;
+        } else {
+          inDoubleQuote = false;
+        }
+      }
+      continue;
+    }
+
+    if (ch === "'") {
+      inSingleQuote = true;
+      out += ch;
+    } else if (ch === '"') {
+      inDoubleQuote = true;
+      out += ch;
+    } else if (ch === "?") {
+      paramIndex += 1;
+      out += `$${paramIndex}`;
+    } else {
+      out += ch;
+    }
+  }
+
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Record Types (aligned with PostgreSQL & SQLite schemas)
 // ---------------------------------------------------------------------------
 
 export interface UserRecord {
@@ -22,6 +96,7 @@ export interface UserRecord {
   gameResults?: GameResultRecord[];
   sentFriends?: FriendRecord[];
   rcvdFriends?: FriendRecord[];
+  matchParticipants?: MatchParticipantRecord[];
 }
 
 export interface FriendRecord {
@@ -114,6 +189,34 @@ export interface GameResultRecord {
   player?: Partial<UserRecord> | null;
 }
 
+export interface MatchRecord {
+  id: string;
+  roomCode: string;
+  gameMode: string;
+  targetPoints: number;
+  winnerId: string | null;
+  roundsPlayed: number;
+  durationSeconds: number;
+  createdAt: string;
+  winner?: Partial<UserRecord> | null;
+  participants?: MatchParticipantRecord[];
+}
+
+export interface MatchParticipantRecord {
+  id: string;
+  matchId: string;
+  userId: string;
+  username: string;
+  finalScore: number;
+  placement: number;
+  isWinner: boolean;
+  dropsCount: number;
+  falseShowsCount: number;
+  createdAt: string;
+  match?: Partial<MatchRecord> | null;
+  user?: Partial<UserRecord> | null;
+}
+
 // ---------------------------------------------------------------------------
 // Query Argument Types
 // ---------------------------------------------------------------------------
@@ -126,7 +229,9 @@ export type TableName =
   | "game_actions"
   | "game_results"
   | "friends"
-  | "friendships";
+  | "friendships"
+  | "matches"
+  | "match_participants";
 
 type PrimitiveValue = string | number | boolean | null | undefined;
 
@@ -290,6 +395,28 @@ const TABLE_COLUMNS: Record<TableName, ReadonlySet<string>> = {
     "created_at",
     "updated_at",
   ]),
+  matches: new Set([
+    "id",
+    "room_code",
+    "game_mode",
+    "target_points",
+    "winner_id",
+    "rounds_played",
+    "duration_seconds",
+    "created_at",
+  ]),
+  match_participants: new Set([
+    "id",
+    "match_id",
+    "user_id",
+    "username",
+    "final_score",
+    "placement",
+    "is_winner",
+    "drops_count",
+    "false_shows_count",
+    "created_at",
+  ]),
 };
 
 const RELATIONS: Record<TableName, Record<string, RelationDef>> = {
@@ -301,6 +428,7 @@ const RELATIONS: Record<TableName, Record<string, RelationDef>> = {
     rcvdFriends: { type: "one-to-many", targetTable: "friends", localKey: "id", targetKey: "receiverId" },
     sentFriendships: { type: "one-to-many", targetTable: "friendships", localKey: "id", targetKey: "requesterId" },
     receivedFriendships: { type: "one-to-many", targetTable: "friendships", localKey: "id", targetKey: "addresseeId" },
+    matchParticipants: { type: "one-to-many", targetTable: "match_participants", localKey: "id", targetKey: "userId" },
   },
   rooms: {
     host: { type: "many-to-one", targetTable: "users", localKey: "hostId", targetKey: "id" },
@@ -331,6 +459,14 @@ const RELATIONS: Record<TableName, Record<string, RelationDef>> = {
     requester: { type: "many-to-one", targetTable: "users", localKey: "requesterId", targetKey: "id" },
     addressee: { type: "many-to-one", targetTable: "users", localKey: "addresseeId", targetKey: "id" },
   },
+  matches: {
+    winner: { type: "many-to-one", targetTable: "users", localKey: "winnerId", targetKey: "id" },
+    participants: { type: "one-to-many", targetTable: "match_participants", localKey: "id", targetKey: "matchId" },
+  },
+  match_participants: {
+    match: { type: "many-to-one", targetTable: "matches", localKey: "matchId", targetKey: "id" },
+    user: { type: "many-to-one", targetTable: "users", localKey: "userId", targetKey: "id" },
+  },
 };
 
 const BOOLEAN_FIELDS: ReadonlySet<string> = new Set([
@@ -342,37 +478,21 @@ const BOOLEAN_FIELDS: ReadonlySet<string> = new Set([
 ]);
 
 // ---------------------------------------------------------------------------
-// Lazy SQLite Connection Management
+// Shared Query Adapter (PostgreSQL via pg.Pool + Local SQLite Fallback)
 // ---------------------------------------------------------------------------
 
-let dbInstance: DatabaseSync | null = null;
-let initializedDbPath: string | null = null;
+type SqlRow = Record<string, unknown>;
+type QueryParam = string | number | boolean | bigint | null;
 
-function resolveDbPath(): string {
-  const url = config.databaseUrl;
-  return url.startsWith("file:") ? url.slice(5) : url;
+interface DbAdapter {
+  readonly driver: DatabaseDriver;
+  get(sql: string, params?: QueryParam[]): Promise<SqlRow | undefined>;
+  all(sql: string, params?: QueryParam[]): Promise<SqlRow[]>;
+  run(sql: string, params?: QueryParam[]): Promise<{ changes: number }>;
+  close(): Promise<void>;
 }
 
-function getDb(): DatabaseSync {
-  const dbPath = resolveDbPath();
-  if (dbInstance && initializedDbPath === dbPath) {
-    return dbInstance;
-  }
-
-  if (dbInstance) {
-    dbInstance.close();
-    dbInstance = null;
-  }
-
-  if (dbPath !== ":memory:") {
-    const dir = path.dirname(path.resolve(dbPath));
-    fs.mkdirSync(dir, { recursive: true });
-  }
-
-  const db = new DatabaseSync(dbPath, { enableForeignKeyConstraints: true });
-  db.exec("PRAGMA foreign_keys = ON;");
-
-  db.exec(`
+const SQLITE_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
   username TEXT UNIQUE NOT NULL,
@@ -466,9 +586,162 @@ CREATE TABLE IF NOT EXISTS friendships (
   FOREIGN KEY (addressee_id) REFERENCES users(id) ON DELETE CASCADE,
   UNIQUE (requester_id, addressee_id)
 );
-`);
+CREATE TABLE IF NOT EXISTS matches (
+  id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+  room_code TEXT NOT NULL,
+  game_mode TEXT NOT NULL DEFAULT 'POOL_RUMMY',
+  target_points INTEGER NOT NULL DEFAULT 101,
+  winner_id TEXT,
+  rounds_played INTEGER NOT NULL DEFAULT 1,
+  duration_seconds INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now')),
+  FOREIGN KEY (winner_id) REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS match_participants (
+  id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+  match_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  username TEXT NOT NULL,
+  final_score INTEGER NOT NULL DEFAULT 0,
+  placement INTEGER NOT NULL DEFAULT 1,
+  is_winner INTEGER NOT NULL DEFAULT 0,
+  drops_count INTEGER NOT NULL DEFAULT 0,
+  false_shows_count INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now')),
+  FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_matches_created_at ON matches(created_at);
+CREATE INDEX IF NOT EXISTS idx_matches_game_mode ON matches(game_mode);
+CREATE INDEX IF NOT EXISTS idx_match_participants_user_id ON match_participants(user_id);
+CREATE INDEX IF NOT EXISTS idx_match_participants_match_id ON match_participants(match_id);
+`;
 
-  // Safe idempotent schema migrations for pre-existing SQLite DB files
+const POSTGRES_SCHEMA_STATEMENTS: readonly string[] = [
+  `CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    username TEXT UNIQUE NOT NULL,
+    email TEXT UNIQUE,
+    password_hash TEXT,
+    profile_image TEXT,
+    is_guest BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS rooms (
+    id TEXT PRIMARY KEY,
+    room_code TEXT UNIQUE NOT NULL,
+    host_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    room_name TEXT NOT NULL,
+    max_players INTEGER NOT NULL DEFAULT 6,
+    status TEXT NOT NULL DEFAULT 'WAITING',
+    password_hash TEXT,
+    round_count INTEGER NOT NULL DEFAULT 1,
+    target_points INTEGER NOT NULL DEFAULT 101,
+    game_mode TEXT NOT NULL DEFAULT 'POOL_RUMMY',
+    entry_points INTEGER NOT NULL DEFAULT 80,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS room_players (
+    id TEXT PRIMARY KEY,
+    room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    seat_number INTEGER NOT NULL,
+    is_ready BOOLEAN NOT NULL DEFAULT FALSE,
+    connection_status TEXT NOT NULL DEFAULT 'CONNECTED',
+    joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (room_id, user_id),
+    UNIQUE (room_id, seat_number)
+  )`,
+  `CREATE TABLE IF NOT EXISTS games (
+    id TEXT PRIMARY KEY,
+    room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    game_status TEXT NOT NULL DEFAULT 'IN_PROGRESS',
+    round_number INTEGER NOT NULL DEFAULT 1,
+    current_turn_player_id TEXT,
+    wild_joker_card TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    completed_at TIMESTAMPTZ
+  )`,
+  `CREATE TABLE IF NOT EXISTS game_actions (
+    id TEXT PRIMARY KEY,
+    game_id TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    player_id TEXT NOT NULL,
+    action_type TEXT NOT NULL,
+    action_data TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS game_results (
+    id TEXT PRIMARY KEY,
+    game_id TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    player_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    points INTEGER NOT NULL DEFAULT 0,
+    rank INTEGER NOT NULL DEFAULT 1,
+    is_winner BOOLEAN NOT NULL DEFAULT FALSE,
+    has_dropped BOOLEAN NOT NULL DEFAULT FALSE,
+    score_detail TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS friends (
+    id TEXT PRIMARY KEY,
+    sender_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    receiver_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'PENDING',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (sender_id, receiver_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS friendships (
+    id TEXT PRIMARY KEY,
+    requester_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    addressee_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'PENDING',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (requester_id, addressee_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS matches (
+    id TEXT PRIMARY KEY,
+    room_code TEXT NOT NULL,
+    game_mode TEXT NOT NULL DEFAULT 'POOL_RUMMY',
+    target_points INTEGER NOT NULL DEFAULT 101,
+    winner_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+    rounds_played INTEGER NOT NULL DEFAULT 1,
+    duration_seconds INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS match_participants (
+    id TEXT PRIMARY KEY,
+    match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    username TEXT NOT NULL,
+    final_score INTEGER NOT NULL DEFAULT 0,
+    placement INTEGER NOT NULL DEFAULT 1,
+    is_winner BOOLEAN NOT NULL DEFAULT FALSE,
+    drops_count INTEGER NOT NULL DEFAULT 0,
+    false_shows_count INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `ALTER TABLE rooms ADD COLUMN IF NOT EXISTS target_points INTEGER DEFAULT 101`,
+  `ALTER TABLE rooms ADD COLUMN IF NOT EXISTS game_mode TEXT DEFAULT 'POOL_RUMMY'`,
+  `CREATE INDEX IF NOT EXISTS idx_matches_created_at ON matches(created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_matches_game_mode ON matches(game_mode)`,
+  `CREATE INDEX IF NOT EXISTS idx_match_participants_user_id ON match_participants(user_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_match_participants_match_id ON match_participants(match_id)`,
+];
+
+function createSqliteAdapter(rawUrl: string): DbAdapter {
+  const dbPath = rawUrl.startsWith("file:") ? rawUrl.slice(5) : rawUrl;
+  if (dbPath !== ":memory:") {
+    const dir = path.dirname(path.resolve(dbPath));
+    fs.mkdirSync(dir, { recursive: true });
+  }
+
+  const db = new DatabaseSync(dbPath, { enableForeignKeyConstraints: true });
+  db.exec("PRAGMA foreign_keys = ON;");
+  db.exec(SQLITE_SCHEMA_SQL);
+
+  // Safe idempotent column migrations for pre-existing SQLite DB files
   try {
     db.exec("ALTER TABLE rooms ADD COLUMN target_points INTEGER DEFAULT 101;");
   } catch {
@@ -488,16 +761,130 @@ CREATE TABLE IF NOT EXISTS friendships (
     // Legacy table migration optional
   }
 
-  dbInstance = db;
-  initializedDbPath = dbPath;
-  return db;
+  const toSqliteParams = (params: QueryParam[] = []): SQLInputValue[] =>
+    params.map((p) => {
+      if (typeof p === "boolean") return p ? 1 : 0;
+      return p;
+    });
+
+  return {
+    driver: "sqlite",
+    async get(sql: string, params: QueryParam[] = []): Promise<SqlRow | undefined> {
+      const row = db.prepare(sql).get(...toSqliteParams(params)) as
+        | Record<string, SQLOutputValue>
+        | undefined;
+      return row;
+    },
+    async all(sql: string, params: QueryParam[] = []): Promise<SqlRow[]> {
+      const rows = db.prepare(sql).all(...toSqliteParams(params)) as Record<
+        string,
+        SQLOutputValue
+      >[];
+      return rows;
+    },
+    async run(sql: string, params: QueryParam[] = []): Promise<{ changes: number }> {
+      const res = db.prepare(sql).run(...toSqliteParams(params));
+      return { changes: Number(res.changes) };
+    },
+    async close(): Promise<void> {
+      db.close();
+    },
+  };
+}
+
+async function createPostgresAdapter(connectionString: string): Promise<DbAdapter> {
+  const disableSsl = /[?&]sslmode=disable/i.test(connectionString);
+  const requireSsl =
+    !disableSsl &&
+    (config.nodeEnv === "production" || /[?&]sslmode=require/i.test(connectionString));
+
+  const pool = new Pool({
+    connectionString,
+    ...(requireSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+  });
+
+  // Run idempotent PostgreSQL migrations once on startup
+  const client = await pool.connect();
+  try {
+    for (const stmt of POSTGRES_SCHEMA_STATEMENTS) {
+      await client.query(stmt);
+    }
+  } finally {
+    client.release();
+  }
+
+  return {
+    driver: "postgresql",
+    async get(sql: string, params: QueryParam[] = []): Promise<SqlRow | undefined> {
+      const pgSql = convertPlaceholdersToPostgres(sql);
+      const res = await pool.query(pgSql, params);
+      return (res.rows[0] as SqlRow | undefined) ?? undefined;
+    },
+    async all(sql: string, params: QueryParam[] = []): Promise<SqlRow[]> {
+      const pgSql = convertPlaceholdersToPostgres(sql);
+      const res = await pool.query(pgSql, params);
+      return res.rows as SqlRow[];
+    },
+    async run(sql: string, params: QueryParam[] = []): Promise<{ changes: number }> {
+      const pgSql = convertPlaceholdersToPostgres(sql);
+      const res = await pool.query(pgSql, params);
+      return { changes: res.rowCount ?? 0 };
+    },
+    async close(): Promise<void> {
+      await pool.end();
+    },
+  };
+}
+
+let activeAdapter: DbAdapter | null = null;
+let activeUrl: string | null = null;
+let adapterInitPromise: Promise<DbAdapter> | null = null;
+
+async function getAdapter(): Promise<DbAdapter> {
+  const targetUrl = config.databaseUrl;
+  if (activeAdapter && activeUrl === targetUrl) {
+    return activeAdapter;
+  }
+
+  if (adapterInitPromise && activeUrl === targetUrl) {
+    return adapterInitPromise;
+  }
+
+  // Close previous connection if DATABASE_URL changed (e.g., isolated test runs)
+  if (activeAdapter) {
+    const prev = activeAdapter;
+    activeAdapter = null;
+    activeUrl = null;
+    adapterInitPromise = null;
+    try {
+      await prev.close();
+    } catch {
+      // Ignore close error during swap
+    }
+  }
+
+  activeUrl = targetUrl;
+  adapterInitPromise = (async () => {
+    try {
+      const adapter = isPostgresUrl(targetUrl)
+        ? await createPostgresAdapter(targetUrl)
+        : createSqliteAdapter(targetUrl);
+      activeAdapter = adapter;
+      return adapter;
+    } catch (err) {
+      activeUrl = null;
+      adapterInitPromise = null;
+      throw err;
+    }
+  })();
+
+  return adapterInitPromise;
 }
 
 // ---------------------------------------------------------------------------
 // Conversion, Validation & SQL Query Helpers
 // ---------------------------------------------------------------------------
 
-type SqlRow = Record<string, SQLOutputValue>;
 type CamelRecord = Record<string, unknown>;
 
 function camelToSnake(key: string): string {
@@ -516,10 +903,19 @@ function assertValidColumn(tableName: TableName, camelOrSnakeKey: string): strin
   return col;
 }
 
-function toSqlInputValue(value: unknown): SQLInputValue {
+function toSqlParam(value: unknown, driver: DatabaseDriver): QueryParam {
   if (value === null || value === undefined) return null;
-  if (typeof value === "boolean") return value ? 1 : 0;
-  if (typeof value === "number" || typeof value === "string" || typeof value === "bigint") {
+  if (typeof value === "boolean") {
+    return driver === "postgresql" ? value : value ? 1 : 0;
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  if (
+    typeof value === "number" ||
+    typeof value === "string" ||
+    typeof value === "bigint"
+  ) {
     return value;
   }
   throw new Error(`Unsupported SQL input value type: ${typeof value}`);
@@ -529,8 +925,16 @@ function rowToCamel(row: SqlRow): CamelRecord {
   const result: CamelRecord = {};
   for (const [key, value] of Object.entries(row)) {
     const camelKey = snakeToCamel(key);
-    if (BOOLEAN_FIELDS.has(camelKey) && typeof value === "number") {
-      result[camelKey] = value === 1;
+    if (BOOLEAN_FIELDS.has(camelKey)) {
+      if (typeof value === "number") {
+        result[camelKey] = value === 1;
+      } else if (typeof value === "boolean") {
+        result[camelKey] = value;
+      } else {
+        result[camelKey] = Boolean(value);
+      }
+    } else if (value instanceof Date) {
+      result[camelKey] = value.toISOString();
     } else {
       result[camelKey] = value;
     }
@@ -538,12 +942,16 @@ function rowToCamel(row: SqlRow): CamelRecord {
   return result;
 }
 
-function dataToSnake(tableName: TableName, data: object): Record<string, SQLInputValue> {
-  const result: Record<string, SQLInputValue> = {};
+function dataToSnake(
+  tableName: TableName,
+  data: object,
+  driver: DatabaseDriver
+): Record<string, QueryParam> {
+  const result: Record<string, QueryParam> = {};
   for (const [key, value] of Object.entries(data)) {
     if (value === undefined) continue;
     const col = assertValidColumn(tableName, key);
-    result[col] = toSqlInputValue(value);
+    result[col] = toSqlParam(value, driver);
   }
   return result;
 }
@@ -554,14 +962,18 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 interface CompiledWhere {
   sql: string;
-  params: SQLInputValue[];
+  params: QueryParam[];
 }
 
-function compileWhere(tableName: TableName, where: WhereInput | undefined): CompiledWhere {
+function compileWhere(
+  tableName: TableName,
+  where: WhereInput | undefined,
+  driver: DatabaseDriver
+): CompiledWhere {
   if (!where) return { sql: "", params: [] };
 
   const clauses: string[] = [];
-  const params: SQLInputValue[] = [];
+  const params: QueryParam[] = [];
 
   for (const [key, val] of Object.entries(where)) {
     if (val === undefined) continue;
@@ -569,7 +981,7 @@ function compileWhere(tableName: TableName, where: WhereInput | undefined): Comp
     if (key === "OR" && Array.isArray(val)) {
       const subClauses: string[] = [];
       for (const sub of val) {
-        const compiled = compileWhere(tableName, sub);
+        const compiled = compileWhere(tableName, sub, driver);
         if (compiled.sql) {
           subClauses.push(`(${compiled.sql})`);
           params.push(...compiled.params);
@@ -581,7 +993,7 @@ function compileWhere(tableName: TableName, where: WhereInput | undefined): Comp
     } else if (key === "AND" && Array.isArray(val)) {
       const subClauses: string[] = [];
       for (const sub of val) {
-        const compiled = compileWhere(tableName, sub);
+        const compiled = compileWhere(tableName, sub, driver);
         if (compiled.sql) {
           subClauses.push(`(${compiled.sql})`);
           params.push(...compiled.params);
@@ -595,7 +1007,7 @@ function compileWhere(tableName: TableName, where: WhereInput | undefined): Comp
       const subClauses: string[] = [];
       for (const sub of items) {
         if (isPlainObject(sub)) {
-          const compiled = compileWhere(tableName, sub as WhereInput);
+          const compiled = compileWhere(tableName, sub as WhereInput, driver);
           if (compiled.sql) {
             subClauses.push(`(${compiled.sql})`);
             params.push(...compiled.params);
@@ -607,7 +1019,7 @@ function compileWhere(tableName: TableName, where: WhereInput | undefined): Comp
       }
     } else if (isPlainObject(val)) {
       // Compound unique key object (e.g. roomId_userId: { roomId, userId })
-      const compiled = compileWhere(tableName, val as WhereInput);
+      const compiled = compileWhere(tableName, val as WhereInput, driver);
       if (compiled.sql) {
         clauses.push(`(${compiled.sql})`);
         params.push(...compiled.params);
@@ -618,7 +1030,7 @@ function compileWhere(tableName: TableName, where: WhereInput | undefined): Comp
         clauses.push(`${col} IS NULL`);
       } else {
         clauses.push(`${col} = ?`);
-        params.push(toSqlInputValue(val));
+        params.push(toSqlParam(val, driver));
       }
     }
   }
@@ -657,15 +1069,15 @@ function isRelationIncludeSpec(
   return typeof value === "object" && value !== null;
 }
 
-function hydrateRelations(
+async function hydrateRelations(
+  adapter: DbAdapter,
   tableName: TableName,
   record: CamelRecord,
   include: IncludeMap | undefined
-): ReadonlySet<string> {
+): Promise<ReadonlySet<string>> {
   const includedKeys = new Set<string>();
   if (!include) return includedKeys;
 
-  const db = getDb();
   const tableRelations = RELATIONS[tableName];
 
   for (const [relName, relSpec] of Object.entries(include)) {
@@ -687,14 +1099,20 @@ function hydrateRelations(
         record[relName] = null;
         continue;
       }
-      const row = db
-        .prepare(`SELECT * FROM ${relDef.targetTable} WHERE ${targetCol} = ? LIMIT 1`)
-        .get(toSqlInputValue(localVal)) as SqlRow | undefined;
+      const row = await adapter.get(
+        `SELECT * FROM ${relDef.targetTable} WHERE ${targetCol} = ? LIMIT 1`,
+        [toSqlParam(localVal, adapter.driver)]
+      );
       if (!row) {
         record[relName] = null;
       } else {
         const camel = rowToCamel(row);
-        const childIncluded = hydrateRelations(relDef.targetTable, camel, nestedInclude);
+        const childIncluded = await hydrateRelations(
+          adapter,
+          relDef.targetTable,
+          camel,
+          nestedInclude
+        );
         record[relName] = applySelect(camel, nestedSelect, childIncluded);
       }
     } else {
@@ -702,28 +1120,37 @@ function hydrateRelations(
         record[relName] = [];
         continue;
       }
-      const rows = db
-        .prepare(`SELECT * FROM ${relDef.targetTable} WHERE ${targetCol} = ?`)
-        .all(toSqlInputValue(localVal)) as SqlRow[];
-      record[relName] = rows.map((row) => {
+      const rows = await adapter.all(
+        `SELECT * FROM ${relDef.targetTable} WHERE ${targetCol} = ?`,
+        [toSqlParam(localVal, adapter.driver)]
+      );
+      const hydratedChildren: CamelRecord[] = [];
+      for (const row of rows) {
         const camel = rowToCamel(row);
-        const childIncluded = hydrateRelations(relDef.targetTable, camel, nestedInclude);
-        return applySelect(camel, nestedSelect, childIncluded);
-      });
+        const childIncluded = await hydrateRelations(
+          adapter,
+          relDef.targetTable,
+          camel,
+          nestedInclude
+        );
+        hydratedChildren.push(applySelect(camel, nestedSelect, childIncluded));
+      }
+      record[relName] = hydratedChildren;
     }
   }
 
   return includedKeys;
 }
 
-function hydrateRow(
+async function hydrateRow(
+  adapter: DbAdapter,
   tableName: TableName,
   row: SqlRow,
   select?: Record<string, boolean | undefined>,
   include?: IncludeMap
-): CamelRecord {
+): Promise<CamelRecord> {
   const camel = rowToCamel(row);
-  const includedKeys = hydrateRelations(tableName, camel, include);
+  const includedKeys = await hydrateRelations(adapter, tableName, camel, include);
   return applySelect(camel, select, includedKeys);
 }
 
@@ -758,17 +1185,21 @@ function createTableClient<
   async function findOne<S extends SelectMap<TRecord> | undefined = undefined>(
     args?: FindOneArgs<TRecord, S>
   ): Promise<SelectedRecord<TRecord, S> | null> {
-    const db = getDb();
-    const compiled = compileWhere(tableName, args?.where);
-    const sql = `SELECT * FROM ${tableName}${compiled.sql ? ` WHERE ${compiled.sql}` : ""} LIMIT 1`;
-    const row = db.prepare(sql).get(...compiled.params) as SqlRow | undefined;
+    const adapter = await getAdapter();
+    const compiled = compileWhere(tableName, args?.where, adapter.driver);
+    const sql = `SELECT * FROM ${tableName}${
+      compiled.sql ? ` WHERE ${compiled.sql}` : ""
+    } LIMIT 1`;
+    const row = await adapter.get(sql, compiled.params);
     if (!row) return null;
-    return hydrateRow(
+    const hydrated = await hydrateRow(
+      adapter,
       tableName,
       row,
       args?.select as Record<string, boolean | undefined> | undefined,
       args?.include
-    ) as unknown as SelectedRecord<TRecord, S>;
+    );
+    return hydrated as unknown as SelectedRecord<TRecord, S>;
   }
 
   return {
@@ -778,9 +1209,9 @@ function createTableClient<
     async findMany<S extends SelectMap<TRecord> | undefined = undefined>(
       args?: FindManyArgs<TRecord, S>
     ): Promise<SelectedRecord<TRecord, S>[]> {
-      const db = getDb();
-      const compiled = compileWhere(tableName, args?.where);
-      const params: SQLInputValue[] = [...compiled.params];
+      const adapter = await getAdapter();
+      const compiled = compileWhere(tableName, args?.where, adapter.driver);
+      const params: QueryParam[] = [...compiled.params];
       let sql = `SELECT * FROM ${tableName}`;
       if (compiled.sql) {
         sql += ` WHERE ${compiled.sql}`;
@@ -806,7 +1237,7 @@ function createTableClient<
         const limit = Math.max(0, Math.floor(args.take));
         sql += " LIMIT ?";
         params.push(limit);
-      } else if (args?.skip !== undefined) {
+      } else if (args?.skip !== undefined && adapter.driver === "sqlite") {
         sql += " LIMIT -1";
       }
 
@@ -816,21 +1247,24 @@ function createTableClient<
         params.push(offset);
       }
 
-      const rows = db.prepare(sql).all(...params) as SqlRow[];
-      return rows.map(
-        (row) =>
-          hydrateRow(
-            tableName,
-            row,
-            args?.select as Record<string, boolean | undefined> | undefined,
-            args?.include
-          ) as unknown as SelectedRecord<TRecord, S>
-      );
+      const rows = await adapter.all(sql, params);
+      const results: SelectedRecord<TRecord, S>[] = [];
+      for (const row of rows) {
+        const hydrated = await hydrateRow(
+          adapter,
+          tableName,
+          row,
+          args?.select as Record<string, boolean | undefined> | undefined,
+          args?.include
+        );
+        results.push(hydrated as unknown as SelectedRecord<TRecord, S>);
+      }
+      return results;
     },
 
     async create(args: CreateArgs<TCreateInput>): Promise<TRecord> {
-      const db = getDb();
-      const snakeData = dataToSnake(tableName, args.data);
+      const adapter = await getAdapter();
+      const snakeData = dataToSnake(tableName, args.data, adapter.driver);
       // Preserve caller-supplied id if non-empty; otherwise generate a UUID.
       const providedId = snakeData[idField];
       const id =
@@ -844,11 +1278,12 @@ function createTableClient<
       const sql = `INSERT INTO ${tableName} (${fields.join(", ")}) VALUES (${fields
         .map(() => "?")
         .join(", ")})`;
-      db.prepare(sql).run(...values);
+      await adapter.run(sql, values);
 
-      const inserted = db
-        .prepare(`SELECT * FROM ${tableName} WHERE ${idField} = ? LIMIT 1`)
-        .get(id) as SqlRow | undefined;
+      const inserted = await adapter.get(
+        `SELECT * FROM ${tableName} WHERE ${idField} = ? LIMIT 1`,
+        [id]
+      );
       if (!inserted) {
         throw new Error(`Failed to read back inserted row from ${tableName}`);
       }
@@ -856,32 +1291,34 @@ function createTableClient<
     },
 
     async upsert(args: UpsertArgs<TCreateInput, TUpdateInput>): Promise<TRecord> {
-      const db = getDb();
-      const compiled = compileWhere(tableName, args.where);
+      const adapter = await getAdapter();
+      const compiled = compileWhere(tableName, args.where, adapter.driver);
       const existing = compiled.sql
-        ? (db
-            .prepare(`SELECT * FROM ${tableName} WHERE ${compiled.sql} LIMIT 1`)
-            .get(...compiled.params) as SqlRow | undefined)
+        ? await adapter.get(
+            `SELECT * FROM ${tableName} WHERE ${compiled.sql} LIMIT 1`,
+            compiled.params
+          )
         : undefined;
 
       if (existing) {
-        const snakeUpdate = dataToSnake(tableName, args.update);
+        const snakeUpdate = dataToSnake(tableName, args.update, adapter.driver);
         const updateFields = Object.keys(snakeUpdate);
         const existingId = existing[idField];
         if (updateFields.length > 0 && existingId !== undefined) {
           const setClause = updateFields.map((f) => `${f} = ?`).join(", ");
-          db.prepare(`UPDATE ${tableName} SET ${setClause} WHERE ${idField} = ?`).run(
-            ...Object.values(snakeUpdate),
-            toSqlInputValue(existingId)
+          await adapter.run(
+            `UPDATE ${tableName} SET ${setClause} WHERE ${idField} = ?`,
+            [...Object.values(snakeUpdate), toSqlParam(existingId, adapter.driver)]
           );
         }
-        const refreshed = db
-          .prepare(`SELECT * FROM ${tableName} WHERE ${idField} = ? LIMIT 1`)
-          .get(toSqlInputValue(existingId)) as SqlRow | undefined;
+        const refreshed = await adapter.get(
+          `SELECT * FROM ${tableName} WHERE ${idField} = ? LIMIT 1`,
+          [toSqlParam(existingId, adapter.driver)]
+        );
         return rowToCamel(refreshed ?? existing) as unknown as TRecord;
       }
 
-      const snakeCreate = dataToSnake(tableName, args.create);
+      const snakeCreate = dataToSnake(tableName, args.create, adapter.driver);
       const providedId = snakeCreate[idField];
       const id =
         typeof providedId === "string" && providedId.trim().length > 0
@@ -894,11 +1331,12 @@ function createTableClient<
       const sql = `INSERT INTO ${tableName} (${fields.join(", ")}) VALUES (${fields
         .map(() => "?")
         .join(", ")})`;
-      db.prepare(sql).run(...values);
+      await adapter.run(sql, values);
 
-      const inserted = db
-        .prepare(`SELECT * FROM ${tableName} WHERE ${idField} = ? LIMIT 1`)
-        .get(id) as SqlRow | undefined;
+      const inserted = await adapter.get(
+        `SELECT * FROM ${tableName} WHERE ${idField} = ? LIMIT 1`,
+        [id]
+      );
       if (!inserted) {
         throw new Error(`Failed to read back upserted row from ${tableName}`);
       }
@@ -906,47 +1344,49 @@ function createTableClient<
     },
 
     async update(args: UpdateArgs<TUpdateInput>): Promise<TRecord | null> {
-      const db = getDb();
-      const compiled = compileWhere(tableName, args.where);
+      const adapter = await getAdapter();
+      const compiled = compileWhere(tableName, args.where, adapter.driver);
       if (!compiled.sql) {
         throw new Error(`update() on "${tableName}" requires a non-empty where clause`);
       }
 
-      const snakeData = dataToSnake(tableName, args.data);
+      const snakeData = dataToSnake(tableName, args.data, adapter.driver);
       const updateFields = Object.keys(snakeData);
       if (updateFields.length > 0) {
         const setClause = updateFields.map((f) => `${f} = ?`).join(", ");
         const sql = `UPDATE ${tableName} SET ${setClause} WHERE ${compiled.sql}`;
-        db.prepare(sql).run(...Object.values(snakeData), ...compiled.params);
+        await adapter.run(sql, [...Object.values(snakeData), ...compiled.params]);
       }
 
-      const row = db
-        .prepare(`SELECT * FROM ${tableName} WHERE ${compiled.sql} LIMIT 1`)
-        .get(...compiled.params) as SqlRow | undefined;
+      const row = await adapter.get(
+        `SELECT * FROM ${tableName} WHERE ${compiled.sql} LIMIT 1`,
+        compiled.params
+      );
       if (!row) return null;
       return rowToCamel(row) as unknown as TRecord;
     },
 
     async delete(args: DeleteArgs): Promise<{ count: number }> {
-      const db = getDb();
-      const compiled = compileWhere(tableName, args.where);
+      const adapter = await getAdapter();
+      const compiled = compileWhere(tableName, args.where, adapter.driver);
       if (!compiled.sql) {
         throw new Error(`delete() on "${tableName}" requires a non-empty where clause`);
       }
-      const res = db
-        .prepare(`DELETE FROM ${tableName} WHERE ${compiled.sql}`)
-        .run(...compiled.params);
-      return { count: Number(res.changes) };
+      const res = await adapter.run(
+        `DELETE FROM ${tableName} WHERE ${compiled.sql}`,
+        compiled.params
+      );
+      return { count: res.changes };
     },
 
     async count(args?: CountArgs): Promise<number> {
-      const db = getDb();
-      const compiled = compileWhere(tableName, args?.where);
+      const adapter = await getAdapter();
+      const compiled = compileWhere(tableName, args?.where, adapter.driver);
       const sql = `SELECT COUNT(*) as c FROM ${tableName}${
         compiled.sql ? ` WHERE ${compiled.sql}` : ""
       }`;
-      const row = db.prepare(sql).get(...compiled.params) as { c?: number | bigint } | undefined;
-      return row && row.c !== undefined ? Number(row.c) : 0;
+      const row = await adapter.get(sql, compiled.params);
+      return row && row.c !== undefined && row.c !== null ? Number(row.c) : 0;
     },
   };
 }
@@ -1048,6 +1488,34 @@ export interface FriendshipCreateInput {
 
 export type FriendshipUpdateInput = Partial<FriendshipCreateInput>;
 
+export interface MatchCreateInput {
+  id?: string;
+  roomCode: string;
+  gameMode?: string;
+  targetPoints?: number;
+  winnerId?: string | null;
+  roundsPlayed?: number;
+  durationSeconds?: number;
+  createdAt?: string;
+}
+
+export type MatchUpdateInput = Partial<MatchCreateInput>;
+
+export interface MatchParticipantCreateInput {
+  id?: string;
+  matchId: string;
+  userId: string;
+  username: string;
+  finalScore?: number;
+  placement?: number;
+  isWinner?: boolean;
+  dropsCount?: number;
+  falseShowsCount?: number;
+  createdAt?: string;
+}
+
+export type MatchParticipantUpdateInput = Partial<MatchParticipantCreateInput>;
+
 // ---------------------------------------------------------------------------
 // Exported Prisma-Compatible Strictly-Typed Client
 // ---------------------------------------------------------------------------
@@ -1071,14 +1539,29 @@ export const prisma = {
   gameAction: createTableClient<GameActionRecord, GameActionCreateInput, GameActionUpdateInput>(
     "game_actions"
   ),
+  match: createTableClient<MatchRecord, MatchCreateInput, MatchUpdateInput>("matches"),
+  matchParticipant: createTableClient<
+    MatchParticipantRecord,
+    MatchParticipantCreateInput,
+    MatchParticipantUpdateInput
+  >("match_participants"),
+  $queryRaw: async (sql: string, params: QueryParam[] = []): Promise<CamelRecord[]> => {
+    const adapter = await getAdapter();
+    const rows = await adapter.all(sql, params);
+    return rows.map((row) => rowToCamel(row));
+  },
+  $driver: (): DatabaseDriver => getDatabaseDriver(),
   $disconnect: async (): Promise<void> => {
-    if (dbInstance) {
-      dbInstance.close();
-      dbInstance = null;
-      initializedDbPath = null;
+    const adapter = activeAdapter;
+    activeAdapter = null;
+    activeUrl = null;
+    adapterInitPromise = null;
+    if (adapter) {
+      await adapter.close();
     }
   },
-  $connect: async (): Promise<void> => {
-    getDb();
+  $connect: async (): Promise<DatabaseDriver> => {
+    const adapter = await getAdapter();
+    return adapter.driver;
   },
 };
