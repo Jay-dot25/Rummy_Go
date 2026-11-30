@@ -1,13 +1,14 @@
-name: CI
+name: RummyGo CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   pull_request:
+    branches: [main]
 
 jobs:
-  build-and-test:
-    name: Typecheck, Build, & Test (Node 22)
+  verify:
+    name: Typecheck, Test & Build (Node 22)
     runs-on: ubuntu-latest
 
     steps:
@@ -29,8 +30,14 @@ jobs:
       - name: Typecheck client
         run: cd client && ../node_modules/.bin/tsc --noEmit
 
+      - name: Run automated test suite
+        env:
+          NODE_ENV: test
+          JWT_SECRET: ci-test-jwt-secret
+          LIVEKIT_API_KEY: ci-test-lk-key
+          LIVEKIT_API_SECRET: ci-test-lk-secret
+          LIVEKIT_URL: wss://ci.livekit.invalid
+        run: npm test
+
       - name: Build server and client
         run: npm run build
-
-      - name: Run automated test suite
-        run: npm test

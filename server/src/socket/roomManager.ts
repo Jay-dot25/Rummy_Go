@@ -6,6 +6,15 @@ import { Game } from "../engine/Game";
 import { LeastCountGame } from "../engine/LeastCountGame";
 import { Card, GameMode, PublicGameState } from "../engine/types";
 import { AuthTokenPayload } from "../routes/auth";
+import {
+  formatZodIssues,
+  socketDiscardCardsSchema,
+  socketJoinRoomSchema,
+  socketPokerFaceUpdateSchema,
+  socketRequestJokerUnlockSchema,
+  socketSendChatSchema,
+  socketUpdateRoomSettingsSchema,
+} from "../validation/schemas";
 
 export type ActiveGameInstance = Game | LeastCountGame;
 
@@ -69,13 +78,6 @@ export interface RoomManagerOptions {
   roundEndAutoAdvanceMs?: number;
   pokerFaceRateLimitMs?: number;
 }
-
-const VALID_POKER_FACE_VIBES = new Set([
-  "STONE_COLD",
-  "SMIRK",
-  "SWEATING",
-  "SHOCKED",
-]);
 
 function getErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof Error && err.message) {
@@ -670,23 +672,30 @@ export class RoomManager {
     }
 
     // Event: JOIN_ROOM
-    socket.on(
-      "JOIN_ROOM",
-      async (payload: { roomCode?: unknown; password?: unknown }) => {
-        try {
-          const rawCode =
-            typeof payload?.roomCode === "string" ? payload.roomCode.trim() : "";
-          const providedPassword =
-            typeof payload?.password === "string" ? payload.password : undefined;
-          await this.joinUserToRoom(socket, user, rawCode, providedPassword);
-        } catch (err: unknown) {
-          console.error("JOIN_ROOM error:", err);
+    socket.on("JOIN_ROOM", async (payload: unknown) => {
+      try {
+        const parsed = socketJoinRoomSchema.safeParse(payload);
+        if (!parsed.success) {
           socket.emit("ERROR", {
-            message: getErrorMessage(err, "Failed to join room"),
+            message:
+              formatZodIssues(parsed.error)[0]?.message ||
+              "Invalid JOIN_ROOM payload",
           });
+          return;
         }
+        await this.joinUserToRoom(
+          socket,
+          user,
+          parsed.data.roomCode,
+          parsed.data.password
+        );
+      } catch (err: unknown) {
+        console.error("JOIN_ROOM error:", err);
+        socket.emit("ERROR", {
+          message: getErrorMessage(err, "Failed to join room"),
+        });
       }
-    );
+    });
 
     // Event: LEAVE_ROOM
     socket.on("LEAVE_ROOM", async () => {
@@ -868,72 +877,78 @@ export class RoomManager {
     });
 
     // Event: UPDATE_ROOM_SETTINGS (Host only while in WAITING lobby)
-    socket.on(
-      "UPDATE_ROOM_SETTINGS",
-      async (payload: { gameMode?: unknown; targetPoints?: unknown }) => {
-        const session = this.socketSessions.get(socket.id);
-        if (!session) return;
-        const { roomCode, userId } = session;
+    socket.on("UPDATE_ROOM_SETTINGS", async (payload: unknown) => {
+      const session = this.socketSessions.get(socket.id);
+      if (!session) return;
+      const { roomCode, userId } = session;
 
-        const playersMap = this.lobbyPlayers.get(roomCode);
-        const hostPlayer = playersMap?.get(userId);
-        if (!hostPlayer || !hostPlayer.isHost) {
-          socket.emit("ERROR", {
-            message: "Only the room host can update table settings",
-          });
-          return;
-        }
+      const playersMap = this.lobbyPlayers.get(roomCode);
+      const hostPlayer = playersMap?.get(userId);
+      if (!hostPlayer || !hostPlayer.isHost) {
+        socket.emit("ERROR", {
+          message: "Only the room host can update table settings",
+        });
+        return;
+      }
 
-        const existingGame = this.activeGames.get(roomCode);
-        if (
-          existingGame &&
-          existingGame.status !== "WAITING" &&
-          existingGame.status !== "GAME_OVER"
-        ) {
-          socket.emit("ERROR", {
-            message: "Cannot change mode or pool target while a game is in progress",
-          });
-          return;
-        }
+      const parsed = socketUpdateRoomSettingsSchema.safeParse(payload);
+      if (!parsed.success) {
+        socket.emit("ERROR", {
+          message:
+            formatZodIssues(parsed.error)[0]?.message ||
+            "Invalid room settings payload",
+        });
+        return;
+      }
 
-        try {
-          const room = await prisma.room.findUnique({ where: { roomCode } });
-          if (!room) return;
+      const existingGame = this.activeGames.get(roomCode);
+      if (
+        existingGame &&
+        existingGame.status !== "WAITING" &&
+        existingGame.status !== "GAME_OVER"
+      ) {
+        socket.emit("ERROR", {
+          message: "Cannot change mode or pool target while a game is in progress",
+        });
+        return;
+      }
 
-          const nextGameMode =
-            payload?.gameMode !== undefined
-              ? normalizeGameMode(payload.gameMode)
-              : normalizeGameMode(room.gameMode);
+      try {
+        const room = await prisma.room.findUnique({ where: { roomCode } });
+        if (!room) return;
 
-          const parsedPts = parseInt(String(payload?.targetPoints ?? ""), 10);
-          const nextTargetPoints =
-            parsedPts === 201
-              ? 201
-              : parsedPts === 101
-              ? 101
-              : room.targetPoints ?? 101;
+        const nextGameMode =
+          parsed.data.gameMode !== undefined
+            ? parsed.data.gameMode
+            : normalizeGameMode(room.gameMode);
 
-          await prisma.room.update({
-            where: { roomCode },
-            data: {
-              gameMode: nextGameMode,
-              targetPoints: nextTargetPoints,
-            },
-          });
+        const nextTargetPoints =
+          parsed.data.targetPoints === 201
+            ? 201
+            : parsed.data.targetPoints === 101
+            ? 101
+            : room.targetPoints ?? 101;
 
-          this.io.to(`room_${roomCode}`).emit("ROOM_SETTINGS_UPDATE", {
-            roomCode,
+        await prisma.room.update({
+          where: { roomCode },
+          data: {
             gameMode: nextGameMode,
             targetPoints: nextTargetPoints,
-          });
-        } catch (err: unknown) {
-          console.error("UPDATE_ROOM_SETTINGS error:", err);
-          socket.emit("ERROR", {
-            message: getErrorMessage(err, "Failed to update room settings"),
-          });
-        }
+          },
+        });
+
+        this.io.to(`room_${roomCode}`).emit("ROOM_SETTINGS_UPDATE", {
+          roomCode,
+          gameMode: nextGameMode,
+          targetPoints: nextTargetPoints,
+        });
+      } catch (err: unknown) {
+        console.error("UPDATE_ROOM_SETTINGS error:", err);
+        socket.emit("ERROR", {
+          message: getErrorMessage(err, "Failed to update room settings"),
+        });
       }
-    );
+    });
 
     // Event: START_GAME (Host only)
     socket.on("START_GAME", async () => {
@@ -1311,34 +1326,36 @@ export class RoomManager {
     });
 
     // Event: DISCARD_CARD (supports single cardId OR multi-card cardIds in LEAST_COUNT)
-    const handleDiscardEvent = async (payload: {
-      cardId?: string;
-      cardIds?: string[];
-    }) => {
+    const handleDiscardEvent = async (payload: unknown) => {
       const session = this.socketSessions.get(socket.id);
       if (!session) return;
       const game = this.activeGames.get(session.roomCode);
       if (!game) return;
 
+      const parsed = socketDiscardCardsSchema.safeParse(payload);
+      if (!parsed.success) {
+        socket.emit("ERROR", {
+          message:
+            formatZodIssues(parsed.error)[0]?.message ||
+            "Invalid discard payload",
+        });
+        return;
+      }
+
       try {
         if (game instanceof LeastCountGame) {
           const ids =
-            Array.isArray(payload?.cardIds) && payload.cardIds.length > 0
-              ? payload.cardIds
-              : typeof payload?.cardId === "string" && payload.cardId
-              ? [payload.cardId]
+            parsed.data.cardIds && parsed.data.cardIds.length > 0
+              ? parsed.data.cardIds
+              : parsed.data.cardId
+              ? [parsed.data.cardId]
               : [];
           const result = game.discardCards(session.userId, ids);
           if (game.status === "ROUND_END" || game.status === "GAME_OVER") {
             await this.persistRoundEnd(game, result.publicState);
           }
         } else {
-          const cid =
-            typeof payload?.cardId === "string"
-              ? payload.cardId
-              : Array.isArray(payload?.cardIds)
-              ? payload.cardIds[0]
-              : "";
+          const cid = parsed.data.cardId ?? parsed.data.cardIds?.[0] ?? "";
           game.discardCard(session.userId, cid);
         }
       } catch (err: unknown) {
@@ -1380,33 +1397,37 @@ export class RoomManager {
     socket.on("LEAST_COUNT_SHOW", handleLeastCountShow);
 
     // Event: REQUEST_JOKER_UNLOCK (Closed Joker Pure Life verification request)
-    socket.on(
-      "REQUEST_JOKER_UNLOCK",
-      (payload: { cardIds?: unknown }) => {
-        const session = this.socketSessions.get(socket.id);
-        if (!session) return;
-        const game = this.activeGames.get(session.roomCode);
-        if (!game) return;
+    socket.on("REQUEST_JOKER_UNLOCK", (payload: unknown) => {
+      const session = this.socketSessions.get(socket.id);
+      if (!session) return;
+      const game = this.activeGames.get(session.roomCode);
+      if (!game) return;
 
-        if (!(game instanceof Game) || game.gameMode !== "CLOSED_JOKER") {
-          socket.emit("ERROR", {
-            message: "Joker unlock is only available in Closed Joker mode",
-          });
-          return;
-        }
-
-        try {
-          const cardIds = Array.isArray(payload?.cardIds)
-            ? payload.cardIds.filter((id): id is string => typeof id === "string")
-            : [];
-          game.requestJokerUnlock(session.userId, cardIds);
-        } catch (err: unknown) {
-          socket.emit("ERROR", {
-            message: getErrorMessage(err, "Failed to request Joker unlock"),
-          });
-        }
+      if (!(game instanceof Game) || game.gameMode !== "CLOSED_JOKER") {
+        socket.emit("ERROR", {
+          message: "Joker unlock is only available in Closed Joker mode",
+        });
+        return;
       }
-    );
+
+      const parsed = socketRequestJokerUnlockSchema.safeParse(payload);
+      if (!parsed.success) {
+        socket.emit("ERROR", {
+          message:
+            formatZodIssues(parsed.error)[0]?.message ||
+            "Invalid Joker unlock payload",
+        });
+        return;
+      }
+
+      try {
+        game.requestJokerUnlock(session.userId, parsed.data.cardIds);
+      } catch (err: unknown) {
+        socket.emit("ERROR", {
+          message: getErrorMessage(err, "Failed to request Joker unlock"),
+        });
+      }
+    });
 
     // Event: RESPOND_JOKER_UNLOCK (Verifier clicks Accept / Reject on Pure Life popup)
     socket.on(
@@ -1858,16 +1879,25 @@ export class RoomManager {
       }
     );
 
-    // Event: CHAT_MESSAGE (Real-time room-scoped table chat)
-    socket.on("CHAT_MESSAGE", (payload: { text?: unknown }) => {
+    // Event: CHAT_MESSAGE / SEND_CHAT (Real-time room-scoped table chat)
+    const handleChatEvent = (payload: unknown) => {
       const session = this.socketSessions.get(socket.id);
       if (!session) {
         socket.emit("ERROR", { message: "Join a room to send chat messages" });
         return;
       }
-      const rawText = typeof payload?.text === "string" ? payload.text.trim() : "";
-      if (!rawText) return;
-      const text = rawText.slice(0, 300);
+
+      const parsed = socketSendChatSchema.safeParse(payload);
+      if (!parsed.success) {
+        socket.emit("ERROR", {
+          message:
+            formatZodIssues(parsed.error)[0]?.message ||
+            "Invalid chat message payload",
+        });
+        return;
+      }
+
+      const text = parsed.data.text.slice(0, 300);
 
       this.io.to(`room_${session.roomCode}`).emit("CHAT_MESSAGE", {
         id: `chat_${Date.now()}_${crypto.randomInt(1000, 9999)}`,
@@ -1877,7 +1907,10 @@ export class RoomManager {
         text,
         timestamp: Date.now(),
       });
-    });
+    };
+
+    socket.on("CHAT_MESSAGE", handleChatEvent);
+    socket.on("SEND_CHAT", handleChatEvent);
 
     // Event: SEND_REACTION (Real-time room-scoped quick emoji reaction)
     socket.on("SEND_REACTION", (payload: { emoji?: unknown }) => {
@@ -1900,58 +1933,51 @@ export class RoomManager {
     });
 
     // Event: POKER_FACE_UPDATE (Rate-limited room-scoped Live Poker Face vibe broadcast)
-    socket.on(
-      "POKER_FACE_UPDATE",
-      (payload: { roomCode?: unknown; vibe?: unknown; confidence?: unknown }) => {
-        const session = this.socketSessions.get(socket.id);
-        if (!session) return;
+    socket.on("POKER_FACE_UPDATE", (payload: unknown) => {
+      const session = this.socketSessions.get(socket.id);
+      if (!session) return;
 
-        const requestedRoom =
-          typeof payload?.roomCode === "string" && payload.roomCode.trim()
-            ? payload.roomCode.trim().toUpperCase()
-            : session.roomCode;
+      const parsed = socketPokerFaceUpdateSchema.safeParse(payload);
+      if (!parsed.success) {
+        socket.emit("ERROR", {
+          message:
+            formatZodIssues(parsed.error)[0]?.message ||
+            "Invalid POKER_FACE_UPDATE payload",
+        });
+        return;
+      }
 
-        // Validate player is an active member of the target room
-        if (
-          requestedRoom !== session.roomCode ||
-          !this.isActiveMember(requestedRoom, user.userId)
-        ) {
-          return;
-        }
+      const requestedRoom =
+        parsed.data.roomCode && parsed.data.roomCode.length > 0
+          ? parsed.data.roomCode.toUpperCase()
+          : session.roomCode;
 
-        const rawVibe = payload?.vibe;
-        const normalizedVibe =
-          rawVibe === null
-            ? null
-            : typeof rawVibe === "string" &&
-              VALID_POKER_FACE_VIBES.has(rawVibe.trim().toUpperCase())
-            ? rawVibe.trim().toUpperCase()
-            : undefined;
+      // Validate player is an active member of the target room
+      if (
+        requestedRoom !== session.roomCode ||
+        !this.isActiveMember(requestedRoom, user.userId)
+      ) {
+        return;
+      }
 
-        if (normalizedVibe === undefined) return;
+      const normalizedVibe = parsed.data.vibe;
+      const confidence = Math.max(
+        0,
+        Math.min(1, Number((parsed.data.confidence ?? 0).toFixed(2)))
+      );
 
-        const rawConfidence =
-          typeof payload?.confidence === "number" &&
-          Number.isFinite(payload.confidence)
-            ? payload.confidence
-            : 0;
-        const confidence = Math.max(
-          0,
-          Math.min(1, Number(rawConfidence.toFixed(2)))
-        );
+      const now = Date.now();
+      const rateKey = `${requestedRoom}:${user.userId}`;
+      const lastUpdateAt = this.pokerFaceLastUpdateAt.get(rateKey) ?? 0;
 
-        const now = Date.now();
-        const rateKey = `${requestedRoom}:${user.userId}`;
-        const lastUpdateAt = this.pokerFaceLastUpdateAt.get(rateKey) ?? 0;
-
-        // Server-side rate limit: max 1 vibe update per second per player
-        // (allow explicit null clear immediately when camera is turned off / meter disabled)
-        if (
-          normalizedVibe !== null &&
-          now - lastUpdateAt < this.pokerFaceRateLimitMs
-        ) {
-          return;
-        }
+      // Server-side rate limit: max 1 vibe update per second per player
+      // (allow explicit null clear immediately when camera is turned off / meter disabled)
+      if (
+        normalizedVibe !== null &&
+        now - lastUpdateAt < this.pokerFaceRateLimitMs
+      ) {
+        return;
+      }
 
         if (normalizedVibe === null) {
           this.pokerFaceLastUpdateAt.delete(rateKey);

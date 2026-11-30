@@ -7,6 +7,11 @@ import { prisma, RoomPlayerRecord } from "../db/prisma";
 import { GameMode } from "../engine/types";
 import { AuthenticatedRequest, authMiddleware } from "../middleware/auth";
 import { RoomManager } from "../socket/roomManager";
+import {
+  createRoomSchema,
+  joinRoomSchema,
+  validateBody,
+} from "../validation/schemas";
 
 const VALID_GAME_MODES = new Set<GameMode>([
   "POOL_RUMMY",
@@ -41,6 +46,7 @@ export function createRoomsRouter(roomManager?: RoomManager): Router {
   router.post(
     "/create",
     authMiddleware,
+    validateBody(createRoomSchema),
     async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       try {
         const user = req.user;
@@ -50,39 +56,28 @@ export function createRoomsRouter(roomManager?: RoomManager): Router {
         }
 
         const body = req.body as {
-          roomName?: unknown;
-          maxPlayers?: unknown;
-          roundCount?: unknown;
-          targetPoints?: unknown;
-          gameMode?: unknown;
-          entryPoints?: unknown;
-          turnTimeLimitSeconds?: unknown;
-          password?: unknown;
+          roomName?: string;
+          maxPlayers?: number;
+          roundCount?: number;
+          targetPoints?: number;
+          gameMode?: GameMode;
+          entryPoints?: number;
+          turnTimerSeconds?: number;
+          turnTimeLimitSeconds?: number;
+          password?: string;
         };
 
-        const parsedMaxPlayers = parseInt(String(body?.maxPlayers ?? ""), 10);
-        const parsedRoundCount = parseInt(String(body?.roundCount ?? ""), 10);
-        const parsedTargetPoints = parseInt(String(body?.targetPoints ?? ""), 10);
-        const gameMode = normalizeGameMode(body?.gameMode);
-        const parsedEntryPoints = parseInt(String(body?.entryPoints ?? ""), 10);
-        const parsedTurnLimit = parseInt(String(body?.turnTimeLimitSeconds ?? ""), 10);
-        const roomNameInput = typeof body?.roomName === "string" ? body.roomName.trim() : "";
-        const rawPassword = typeof body?.password === "string" ? body.password.trim() : "";
-        const passwordHash = rawPassword.length > 0 ? await bcrypt.hash(rawPassword, 10) : null;
-        const turnTimeLimitSeconds = Number.isNaN(parsedTurnLimit)
-          ? 30
-          : Math.min(120, Math.max(15, parsedTurnLimit));
-        const targetPoints =
-          parsedTargetPoints === 201
-            ? 201
-            : parsedTargetPoints === 101
-            ? 101
-            : !Number.isNaN(parsedTargetPoints) && parsedTargetPoints >= 20 && parsedTargetPoints <= 500
-            ? parsedTargetPoints
-            : 101;
-        const entryPoints = Number.isNaN(parsedEntryPoints)
-          ? 80
-          : Math.min(500, Math.max(40, parsedEntryPoints));
+        const gameMode = normalizeGameMode(body.gameMode);
+        const roomNameInput = body.roomName?.trim() || "";
+        const rawPassword = body.password?.trim() || "";
+        const passwordHash =
+          rawPassword.length > 0 ? await bcrypt.hash(rawPassword, 10) : null;
+        const turnTimeLimitSeconds =
+          body.turnTimeLimitSeconds ?? body.turnTimerSeconds ?? 30;
+        const targetPoints = body.targetPoints ?? 101;
+        const maxPlayers = body.maxPlayers ?? 6;
+        const roundCount = body.roundCount ?? 1;
+        const entryPoints = body.entryPoints ?? 80;
 
         let roomCode = generateRoomCode();
         // Ensure uniqueness
@@ -96,8 +91,8 @@ export function createRoomsRouter(roomManager?: RoomManager): Router {
           data: {
             roomCode,
             roomName: roomNameInput || `${user.username}'s Table`,
-            maxPlayers: Math.min(6, Math.max(2, Number.isNaN(parsedMaxPlayers) ? 6 : parsedMaxPlayers)),
-            roundCount: Math.max(1, Number.isNaN(parsedRoundCount) ? 1 : parsedRoundCount),
+            maxPlayers,
+            roundCount,
             targetPoints,
             gameMode,
             entryPoints,
@@ -135,6 +130,55 @@ export function createRoomsRouter(roomManager?: RoomManager): Router {
       } catch (error) {
         console.error("Create room error:", error);
         res.status(500).json({ error: "Failed to create room" });
+      }
+    }
+  );
+
+  // POST /api/rooms/join - Validate room code & optional password before socket join
+  router.post(
+    "/join",
+    authMiddleware,
+    validateBody(joinRoomSchema),
+    async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+      try {
+        const { roomCode, password } = req.body as {
+          roomCode: string;
+          password?: string;
+        };
+
+        const room = await prisma.room.findUnique({
+          where: { roomCode: roomCode.toUpperCase() },
+        });
+        if (!room) {
+          res.status(404).json({ error: "Room not found or code is invalid" });
+          return;
+        }
+
+        if (room.passwordHash) {
+          const validPassword =
+            typeof password === "string" &&
+            (await bcrypt.compare(password, room.passwordHash));
+          if (!validPassword) {
+            res.status(403).json({ error: "Incorrect room password" });
+            return;
+          }
+        }
+
+        res.json({
+          room: {
+            id: room.id,
+            roomCode: room.roomCode,
+            roomName: room.roomName,
+            maxPlayers: room.maxPlayers,
+            targetPoints: room.targetPoints ?? 101,
+            gameMode: normalizeGameMode(room.gameMode),
+            hasPassword: Boolean(room.passwordHash),
+            status: room.status,
+          },
+        });
+      } catch (error) {
+        console.error("Join room validation error:", error);
+        res.status(500).json({ error: "Failed to join room" });
       }
     }
   );

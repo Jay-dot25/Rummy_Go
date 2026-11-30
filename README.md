@@ -1,155 +1,148 @@
-# Indian Rummy Live — Real-Time Multiplayer Rummy & Video Conferencing
+# ♠♥♦♣ RummyGo — Real-Time Multiplayer Rummy & Live Video Table
 
-A full-stack, real-time multiplayer 13-card Indian Rummy web application built with **Node.js 22 (`node:sqlite`)**, **Express + Socket.IO**, **LiveKit WebRTC**, and **Next.js 16 (App Router)**.
-
----
-
-## Key Features
-
-- **Server-Authoritative Card Privacy & Rules Engine**
-  - All deck shuffling (`crypto.randomInt` Fisher-Yates), dealing, turn validation, meld verification, and scoring run strictly on the server.
-  - Public `GAME_STATE_UPDATE` broadcasts expose only `cardCount` per player and never leak private hand IDs or card faces.
-  - Private hands are sent exclusively to each player's authenticated Socket.IO connection via `PRIVATE_HAND_UPDATE`.
-  - Complete 13-card Indian Points Rummy rules: 2 decks (108 cards including 4 printed jokers), wild joker cut (including Printed Joker cut -> Ace wild rank), Pure/Impure Sequence and Set validation, Opponent **Show/Meld** submission phase with deadwood scoring (capped at 80 pts), multi-round cumulative scoring & final rankings, per-player First Drop (20 pts) / Middle Drop (40 pts), and server-authoritative turn/show timers with auto-timeout handling.
-- **Private Tables, Live Presence & In-App Invites**
-  - 6-character room codes, shareable invite links, QR codes, optional room passwords (`bcrypt`), configurable player limit (2–6), round count, turn timer (`15–120s`), and entry points.
-  - Host controls (`KICK_PLAYER`, `LEAVE_ROOM` with automatic host transfer, `NEXT_ROUND`, `RETURN_TO_LOBBY`) and instant guest play.
-  - Multi-tab Socket.IO online/offline presence surfaced in `/api/friends`, profile editing (`PATCH /api/auth/me`), and real-time in-app friend invitations (`INVITE_FRIEND` -> `ROOM_INVITE_RECEIVED` toast).
-- **LiveKit WebRTC Video & Audio**
-  - Server-side LiveKit JWT minting restricted to active room members.
-  - Perimeter video tiles with compact fanned opponent card-backs, mute/camera toggles, active speaker highlights, and graceful audio-only / avatar fallback when media devices or LiveKit are unavailable.
-- **Interactive Card Table UI**
-  - Desktop HTML5 & mobile touch drag-and-drop card reordering within and across meld groups, Framer Motion transitions, `canvas-confetti` win celebrations, and Web Audio API sound cues with mute toggle.
+**RummyGo** is a full-stack, server-authoritative real-time multiplayer card platform supporting **13-Card Pool Rummy (101 / 201)**, **Closed Joker Rummy**, and **Least Count**, paired with **LiveKit WebRTC video/audio**, **on-device Poker Face Meter**, **Showdown Polaroid**, **Friends & Live Presence**, **Match History**, **Player Analytics**, and **Global & Friends Leaderboards**.
 
 ---
 
-## Technology Stack
+## Feature Highlights
 
-| Layer | Technologies |
-|---|---|
-| **Runtime & Database** | Node.js 22+ with built-in `node:sqlite` (`DatabaseSync`, foreign keys enforced, tables auto-initialized on boot) |
-| **Backend** | Express 4, Socket.IO 4, TypeScript 5, JWT (`jsonwebtoken`), `bcryptjs` |
-| **Video / Audio** | LiveKit (`livekit-server-sdk`, `livekit-client`, `@livekit/components-react`) |
-| **Frontend** | Next.js 16 (App Router), React 18, TypeScript 5, Tailwind CSS 3, Framer Motion, Zustand, `canvas-confetti` |
-| **Testing & CI** | Node built-in test runner (`node --test`), GitHub Actions (Node 22) |
-| **Deployment** | Docker (Node 22 Alpine) & Docker Compose |
+- **Three Server-Authoritative Game Modes**
+  - **13-Card Pool Rummy (101 / 201):** Dynamic 53-card single deck (2–3 players) or 106-card double deck (4–6 players), Toss turn order, Pure/Impure Sequence & Set evaluator, Show-phase opponent meld submission (deadwood capped at 80), First/Middle Drop penalties, and automatic multi-round elimination.
+  - **Closed Joker Rummy:** Face-down Wild Joker hidden per player until their Pure Life is verified via live table unlock approval (`REQUEST_JOKER_UNLOCK` / `RESPOND_JOKER_UNLOCK`).
+  - **Least Count:** 7-card fast mode with auto-grouped rank clusters, multi-card same-rank drag-to-discard, `SHOW <= 5 pts` rule, and Wrong/False Show scoring.
+- **Zero-Leak Card Privacy:** Cryptographic Fisher-Yates shuffling (`crypto.randomInt`), private hands sent strictly per-socket via `PRIVATE_HAND_UPDATE`, and sanitized public state broadcasts.
+- **LiveKit WebRTC Video & Audio:** Room-scoped LiveKit JWT minting, dynamic perimeter video seats on a `100dvh` zero-scroll dark-emerald & gold table, mobile headerless fullscreen mode, and graceful audio/avatar fallbacks.
+- **Poker Face Meter & Showdown Polaroid:** 100% client-side MediaPipe Face Landmarker WASM expression vibe badges (`STONE_COLD`, `SMIRK`, `SWEATING`, `SHOCKED`) broadcast at max 1/sec, plus client-side Showdown Polaroid snapshots on `ROUND_END` / `GAME_OVER`.
+- **Match History, Analytics & Leaderboards:** Automatic match persistence on `GAME_OVER`, `/profile` Player Analytics KPIs & per-mode breakdown, and `/leaderboard` Global & Friends rankings.
+- **Production Persistence & Hardening:** Dual **PostgreSQL (Neon / `pg.Pool` with pooled runtime + direct unpooled DDL migrations & scale-to-zero resilience)** with seamless local **SQLite (`node:sqlite`)** fallback, `helmet` security headers, `express-rate-limit` (`draft-8`), Zod REST & Socket.IO validation, and Next.js error boundaries.
 
 ---
 
-## Project Structure
+## System Architecture
 
-```text
-.
-├── client/                          # Next.js 16 App Router frontend
-│   ├── next.config.mjs              # Remote image patterns (DiceBear SVG) & env
-│   └── src/
-│       ├── app/                     # /, /login, /profile, /rules, /room/[code]
-│       ├── components/
-│       │   ├── game/                # Card, CardHand, MeldGroup, DeckPiles, DeclareModal, Table
-│       │   ├── lobby/               # LobbyView, InviteToast
-│       │   └── video/               # VideoOverlay, VideoTile, VideoErrorBoundary
-│       ├── hooks/                   # useSocket
-│       ├── lib/                     # api.ts, clientEvaluator.ts, soundEffects.ts
-│       ├── store/                   # useAuthStore, useGameStore, useVideoStore
-│       └── types/                   # Shared client TypeScript types
-├── server/                          # Express + Socket.IO backend
-│   ├── src/
-│   │   ├── config.ts                # Strict env validation & typed config
-│   │   ├── db/prisma.ts             # Strictly-typed node:sqlite data access layer
-│   │   ├── engine/                  # Deck.ts, Evaluator.ts, Game.ts, types.ts
-│   │   ├── routes/                  # auth.ts, rooms.ts, friends.ts, livekit.ts
-│   │   ├── socket/                  # authMiddleware.ts, roomManager.ts
-│   │   └── index.ts                 # HTTP + Socket.IO entrypoint
-│   └── tests/
-│       ├── engine.test.cjs          # Game engine unit tests
-│       ├── privacy_multiplayer.test.cjs # Real RoomManager + Socket.IO privacy & anti-cheat tests
-│       ├── phase1_security.test.cjs # Auth, DB, CORS, LiveKit authz & socket guard tests
-│       ├── dbErrors.test.cjs        # DB write-failure resilience tests
-│       ├── phase3_e2e.test.cjs      # Full HTTP + Socket.IO E2E multiplayer suite
-│       └── run_e2e.cjs              # Self-contained E2E server runner
-├── prisma/schema.prisma             # Reference schema matching node:sqlite tables
-├── .github/workflows/ci.yml         # Node 22 CI workflow
-├── Dockerfile.server
-├── Dockerfile.client
-├── docker-compose.yml
-└── .env.example
+```mermaid
+flowchart LR
+    subgraph Browser["Client Browser (Next.js 16 on Vercel)"]
+        UI["RummyGo Table, Profile & Leaderboard UI\n(React 18, Zustand, Framer Motion)"]
+        WASM["MediaPipe Face Landmarker WASM\n(100% On-Device Poker Face Meter\n& Showdown Polaroid)"]
+        LKClient["LiveKit WebRTC SDK"]
+        UI <--> WASM
+        UI <--> LKClient
+    end
+
+    subgraph Backend["Realtime Game Server (Node.js 22 on Render)"]
+        Express["Express 4 REST API\n(Helmet, Rate Limit, Zod, JWT)"]
+        SocketIO["Socket.IO 4 RoomManager\n(Authoritative Game Engines,\nPresence, Invites, Chat)"]
+        DBLayer["Dual DB Adapter (server/src/db/prisma.ts)\npg.Pool (Pooled) + Direct DDL Client\n+ Local node:sqlite Fallback"]
+        Express --> DBLayer
+        SocketIO --> DBLayer
+    end
+
+    subgraph Cloud["Managed Cloud Services"]
+        Neon[("Neon Lakebase Postgres\n(Pooled DATABASE_URL &\nDirect DATABASE_URL_UNPOOLED)")]
+        LiveKit["LiveKit Cloud\n(SFU Audio/Video Rooms)"]
+    end
+
+    UI <-->|"HTTPS REST + WSS Socket.IO"| Express
+    UI <-->|"WSS Game Events & Private Hands"| SocketIO
+    DBLayer <-->|"TLS Pooled Queries & Direct Migrations"| Neon
+    Express -->|"Mint Room-Scoped JWT"| LiveKit
+    LKClient <-->|"WebRTC Media Streams"| LiveKit
 ```
 
 ---
 
-## Prerequisites & Local Setup
+## Quick Start
 
-1. **Node.js 22+** is required (for built-in `node:sqlite`).
-2. **Install dependencies:**
-   ```bash
-   npm ci
-   ```
-3. **Configure environment variables:**
-   ```bash
-   cp .env.example .env
-   ```
-   Edit `.env` and set real values for the required secrets before starting the server. No external database server or Prisma client generation step is required—SQLite tables are created automatically on startup.
+### Option A — Local Development (Node.js 22+, zero DB setup)
+SQLite (`node:sqlite`) is used automatically when `DATABASE_URL` is a local path or unset.
 
-### Environment Variables
-
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `PORT` | No | `4000` | Backend Express / Socket.IO port |
-| `NODE_ENV` | No | `development` | Runtime mode (`development`, `production`, `test`) |
-| `DATABASE_URL` | No | `./prisma/dev.db` | SQLite file path (`file:...` prefix supported; Docker uses `file:/app/data/rummy.db`) |
-| `CLIENT_URL` | No | `http://localhost:3000` | Comma-separated CORS allowlist; first URL is used for room invite links |
-| `NEXT_PUBLIC_SERVER_URL` | Build-time (client) | `http://localhost:4000` | Backend URL baked into the Next.js frontend bundle |
-| `JWT_SECRET` | **Yes** | — | Secret key used to sign/verify auth JWTs (server exits on boot if unset) |
-| `LIVEKIT_API_KEY` | **Yes** | — | LiveKit API key for room video/audio token generation |
-| `LIVEKIT_API_SECRET` | **Yes** | — | LiveKit API secret |
-| `LIVEKIT_URL` | **Yes** | — | LiveKit WebSocket URL (`wss://...` or `ws://...`) |
-
-### Running Locally
-
-**Development (server on `:4000`, client on `:3000`):**
 ```bash
+cp .env.example .env
+# Edit .env with your JWT_SECRET and LiveKit credentials (or Neon DATABASE_URL)
+npm install
 npm run dev
-# Or separately:
-npm run dev:server
-npm run dev:client
 ```
 
-**Production build & start:**
+- **Web App:** `http://localhost:3000`
+- **API & Socket.IO Server:** `http://localhost:4000` (`GET /api/health`)
+
+### Option B — Full Stack with PostgreSQL 16 via Docker Compose
+
 ```bash
-npm run build
-npm run start:server
-npm run start:client
+cp .env.example .env
+docker compose up --build
 ```
 
----
+Spins up:
+- `postgres` — PostgreSQL 16 Alpine with healthcheck & persistent volume (`rummygo_pgdata`)
+- `server` — Multi-stage Node 22 Express + Socket.IO backend on `:4000` connected to `postgres`
+- `client` — Next.js 16 production frontend on `:3000`
 
-## Automated Testing & Typechecks
+### Testing & Verification
 
 ```bash
-# Typecheck server and client
 npx tsc -p server/tsconfig.json --noEmit
 cd client && ../node_modules/.bin/tsc --noEmit
-
-# Build backend & Next.js production bundle
-npm run build
-
-# Unit, real RoomManager privacy/anti-cheat, security, & DB resilience tests
-# (automatically builds server first)
-npm test
-
-# Full end-to-end HTTP + Socket.IO multiplayer suite
-# (automatically builds server, runs against an isolated temp SQLite DB, and stops server cleanly)
-npm run test:e2e
+npm test          # Unit + integration suites (engine, rules, security, stats, poker face)
+npm run test:e2e  # Full end-to-end multiplayer HTTP + Socket.IO suite
+npm run build     # Production server + Next.js client build
 ```
 
 ---
 
-## Docker Deployment
+## Environment Variables
 
-1. Copy `.env.example` to `.env` and populate `JWT_SECRET`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_URL`, `CLIENT_URL`, and `NEXT_PUBLIC_SERVER_URL`.
-2. Build and start both containers:
-   ```bash
-   docker compose up --build -d
-   ```
-- Backend server (`node:22-alpine`): `http://localhost:4000` (persists SQLite at `/app/data/rummy.db` via named volume `rummy_data`)
-- Next.js frontend (`node:22-alpine`): `http://localhost:3000` (`NEXT_PUBLIC_SERVER_URL` is injected at build time via Docker build arg)
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `PORT` | No | `4000` | Backend HTTP & Socket.IO listening port |
+| `NODE_ENV` | No | `development` | `development` \| `production` \| `test` |
+| `DATABASE_URL` | No | `./prisma/dev.db` | PostgreSQL connection URL (Neon `-pooler` URL in prod) or local SQLite path |
+| `DATABASE_URL_UNPOOLED` | No | — | Direct (non-pooled) PostgreSQL URL used for startup DDL migrations on Neon |
+| `NEON_BRANCH` | No | — | Optional Neon branch identifier surfaced in startup logs & `/api/health` |
+| `CLIENT_URL` | No | `http://localhost:3000` | Comma-separated allowed CORS origins; first entry used for room invite links |
+| `NEXT_PUBLIC_SERVER_URL` | No | `http://localhost:4000` | Backend base URL baked into the Next.js client bundle |
+| `JWT_SECRET` | **Yes** | — | Secret key for signing 30-day auth JWTs (server fails fast if unset) |
+| `LIVEKIT_API_KEY` | **Yes** | — | LiveKit server API key for minting room-scoped video tokens |
+| `LIVEKIT_API_SECRET` | **Yes** | — | LiveKit server API secret |
+| `LIVEKIT_URL` | **Yes** | — | LiveKit WebSocket URL (`wss://...`) |
+
+---
+
+## REST API Summary
+
+| Method & Path | Auth | Validation / Rate Limit | Description |
+| --- | --- | --- | --- |
+| `GET /api/health` | Public | General API limiter | Server status, active DB driver (`postgresql` \| `sqlite`), and Neon metadata |
+| `POST /api/auth/register` & `/signup` | Public | Zod + Auth limiter (`30/15m`) | Create account (`username`, `email`, `password`) and return JWT |
+| `POST /api/auth/login` | Public | Zod + Auth limiter (`30/15m`) | Authenticate via username/email + password |
+| `POST /api/auth/guest` | Public | Zod + Auth limiter (`30/15m`) | Instant guest session with optional `displayName` |
+| `GET /api/auth/me` | Bearer JWT | General API limiter | Verify session and auto-restore user row if needed |
+| `PATCH /api/auth/me` | Bearer JWT | Zod + General API limiter | Update display name and/or DiceBear avatar seed |
+| `POST /api/rooms/create` | Bearer JWT | Zod + General API limiter | Create private table (`gameMode`, `targetPoints`, `maxPlayers`, `turnTimerSeconds`, optional `password`) |
+| `POST /api/rooms/join` | Bearer JWT | Zod + General API limiter | Validate room code & password before joining via Socket.IO |
+| `GET /api/rooms/:code` | Public | General API limiter | Fetch room metadata, seats, invite URL, and QR code |
+| `POST /api/livekit/token` | Bearer JWT | Room membership guard | Mint LiveKit WebRTC token strictly for active table members |
+| `GET /api/friends` | Bearer JWT | General API limiter | Accepted friends with live `isOnline` & `inRoomCode`, plus incoming/outgoing requests |
+| `POST /api/friends/request` | Bearer JWT | Zod + General API limiter | Send friend request by `username` or `targetUserId` |
+| `POST /api/friends/respond` | Bearer JWT | Zod + General API limiter | `ACCEPT` or `DECLINE` a pending friend request |
+| `DELETE /api/friends/:friendId` | Bearer JWT | General API limiter | Remove an existing friend |
+| `GET /api/stats/me` | Bearer JWT | General API limiter | Player analytics KPIs, per-mode breakdown, and last 20 completed matches |
+| `GET /api/leaderboard` | Public (`global`) / JWT (`friends`) | General API limiter | Top 50 rankings filtered by `scope=global\|friends` and `mode=ALL\|POOL_RUMMY\|CLOSED_JOKER\|LEAST_COUNT` |
+
+---
+
+## Socket.IO Events Summary
+
+| Direction | Event | Description |
+| --- | --- | --- |
+| Client → Server | `JOIN_ROOM`, `LEAVE_ROOM`, `TOGGLE_READY`, `KICK_PLAYER` | Lobby seat management, password enforcement, and host transfer |
+| Client → Server | `UPDATE_ROOM_SETTINGS`, `START_GAME`, `NEXT_ROUND`, `RESTART_MATCH` | Host-controlled mode/pool settings and match lifecycle |
+| Client → Server | `DRAW_CARD`, `DISCARD_CARD`, `DISCARD_CARDS`, `SORT_HAND`, `DROP` | Core turn actions (single or multi-card rank cluster discards in Least Count) |
+| Client → Server | `DECLARE`, `SUBMIT_MELDS`, `CALL_SHOW` / `LEAST_COUNT_SHOW` | Winning declaration, opponent show melds, and Least Count show calls |
+| Client → Server | `REQUEST_JOKER_UNLOCK`, `RESPOND_JOKER_UNLOCK` | Closed Joker Pure Life verification workflow |
+| Client → Server | `CHAT_MESSAGE` / `SEND_CHAT`, `SEND_REACTION`, `POKER_FACE_UPDATE` | Room-scoped chat, quick emoji reactions, and rate-limited Poker Face vibes |
+| Client → Server | `INVITE_FRIEND`, `ACCEPT_ROOM_INVITE`, `DECLINE_ROOM_INVITE` | Real-time direct table invites with instant pass validation |
+| Server → Client | `ROOM_PLAYERS_UPDATE`, `ROOM_SETTINGS_UPDATE`, `GAME_STATE_UPDATE` | Authoritative public room & game state broadcasts |
+| Server → Client | `PRIVATE_HAND_UPDATE` | Strictly single-socket private hand delivery |
+| Server → Client | `PLAYER_POKER_FACE`, `FRIEND_STATUS_UPDATE`, `ROOM_INVITE_RECEIVED`, `ERROR` | Live vibe telemetry, presence updates, invite toasts, and structured validation errors |

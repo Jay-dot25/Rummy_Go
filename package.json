@@ -15,7 +15,7 @@
     "build": "npm run build:server && npm run build:client",
     "start:server": "node server/dist/index.js",
     "start:client": "cd client && next start -p 3000",
-    "test": "npm run build:server && node --test server/tests/engine.test.cjs server/tests/rummy_rules_audit.test.cjs server/tests/game_modes.test.cjs server/tests/auth_ephemeral_reset.test.cjs server/tests/sprint_7_fixes.test.cjs server/tests/friends_presence_invites.test.cjs server/tests/privacy_multiplayer.test.cjs server/tests/phase1_security.test.cjs server/tests/dbErrors.test.cjs server/tests/poker_face.test.cjs server/tests/stats_leaderboard.test.cjs",
+    "test": "npm run build:server && node --test server/tests/engine.test.cjs server/tests/rummy_rules_audit.test.cjs server/tests/game_modes.test.cjs server/tests/auth_ephemeral_reset.test.cjs server/tests/sprint_7_fixes.test.cjs server/tests/friends_presence_invites.test.cjs server/tests/privacy_multiplayer.test.cjs server/tests/phase1_security.test.cjs server/tests/dbErrors.test.cjs server/tests/poker_face.test.cjs server/tests/stats_leaderboard.test.cjs server/tests/security_validation.test.cjs",
     "test:e2e": "npm run build:server && node server/tests/run_e2e.cjs",
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push"
@@ -23,6 +23,8 @@
   "dependencies": {
     "@livekit/components-react": "^2.6.8",
     "@mediapipe/tasks-vision": "^1.2.3",
+    "@neon/config": "^1.14.8",
+    "@neon/env": "^2.1.11",
     "@prisma/client": "^5.22.0",
     "bcryptjs": "^2.4.3",
     "canvas-confetti": "^1.9.4",
@@ -30,7 +32,9 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "express-rate-limit": "^8.7.5",
     "framer-motion": "^11.13.1",
+    "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.2",
     "livekit-client": "^2.7.4",
     "livekit-server-sdk": "^2.9.4",
@@ -44,6 +48,7 @@
     "socket.io-client": "^4.8.1",
     "tailwind-merge": "^2.5.5",
     "uuid": "^11.0.3",
+    "zod": "^4.6.7",
     "zustand": "^5.0.2"
   },
   "devDependencies": {

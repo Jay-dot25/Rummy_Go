@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import fs from "fs";
 import path from "path";
 import { DatabaseSync, SQLInputValue, SQLOutputValue } from "node:sqlite";
-import { Pool } from "pg";
+import { Client, Pool } from "pg";
 import { config } from "../config";
 
 // ---------------------------------------------------------------------------
@@ -15,6 +15,57 @@ export function isPostgresUrl(url: string | undefined): boolean {
   if (!url) return false;
   const trimmed = url.trim().toLowerCase();
   return trimmed.startsWith("postgres://") || trimmed.startsWith("postgresql://");
+}
+
+export function isNeonUrl(url: string | undefined): boolean {
+  if (!isPostgresUrl(url)) return false;
+  try {
+    const parsed = new URL(url!.trim());
+    const host = parsed.hostname.toLowerCase();
+    return host.endsWith(".neon.tech") || host.endsWith(".neon.build");
+  } catch {
+    return false;
+  }
+}
+
+export function isPooledNeonUrl(url: string | undefined): boolean {
+  if (!isNeonUrl(url)) return false;
+  try {
+    const parsed = new URL(url!.trim());
+    return parsed.hostname.toLowerCase().includes("-pooler.");
+  } catch {
+    return false;
+  }
+}
+
+export function shouldRequirePostgresSsl(
+  connectionString: string,
+  nodeEnv: string = config.nodeEnv
+): boolean {
+  if (/[?&]sslmode=disable\b/i.test(connectionString)) {
+    return false;
+  }
+  return (
+    nodeEnv === "production" ||
+    /[?&]sslmode=(require|verify-ca|verify-full)\b/i.test(connectionString) ||
+    isNeonUrl(connectionString)
+  );
+}
+
+/**
+ * Per Neon Postgres best practices, schema migrations (DDL) should use the
+ * direct/unpooled connection string (`DATABASE_URL_UNPOOLED`) rather than the
+ * PgBouncer pooled connection (`DATABASE_URL`), falling back to `DATABASE_URL`
+ * when no unpooled URL is provided.
+ */
+export function resolveMigrationConnectionString(
+  pooledUrl: string,
+  unpooledUrl?: string
+): string {
+  if (unpooledUrl && isPostgresUrl(unpooledUrl)) {
+    return unpooledUrl.trim();
+  }
+  return pooledUrl.trim();
 }
 
 export function getDatabaseDriver(url?: string): DatabaseDriver {
@@ -792,26 +843,48 @@ function createSqliteAdapter(rawUrl: string): DbAdapter {
   };
 }
 
-async function createPostgresAdapter(connectionString: string): Promise<DbAdapter> {
-  const disableSsl = /[?&]sslmode=disable/i.test(connectionString);
-  const requireSsl =
-    !disableSsl &&
-    (config.nodeEnv === "production" || /[?&]sslmode=require/i.test(connectionString));
+async function createPostgresAdapter(
+  connectionString: string,
+  unpooledConnectionString?: string
+): Promise<DbAdapter> {
+  const requireSsl = shouldRequirePostgresSsl(connectionString);
 
+  // Run idempotent PostgreSQL DDL migrations over the direct/unpooled connection
+  // (DATABASE_URL_UNPOOLED) when configured, avoiding PgBouncer transaction-mode pitfalls.
+  const migrationUrl = resolveMigrationConnectionString(
+    connectionString,
+    unpooledConnectionString
+  );
+  const migrationSsl = shouldRequirePostgresSsl(migrationUrl);
+  const migrationClient = new Client({
+    connectionString: migrationUrl,
+    connectionTimeoutMillis: 15000,
+    ...(migrationSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+  });
+
+  await migrationClient.connect();
+  try {
+    for (const stmt of POSTGRES_SCHEMA_STATEMENTS) {
+      await migrationClient.query(stmt);
+    }
+  } finally {
+    await migrationClient.end();
+  }
+
+  // Runtime application traffic uses node-postgres Pool on pooled DATABASE_URL
+  // with Neon scale-to-zero idle resilience.
   const pool = new Pool({
     connectionString,
+    max: 10,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 15000,
     ...(requireSsl ? { ssl: { rejectUnauthorized: false } } : {}),
   });
 
-  // Run idempotent PostgreSQL migrations once on startup
-  const client = await pool.connect();
-  try {
-    for (const stmt of POSTGRES_SCHEMA_STATEMENTS) {
-      await client.query(stmt);
-    }
-  } finally {
-    client.release();
-  }
+  // Prevent unhandled error crashes when Neon suspends an idle compute (scale-to-zero)
+  pool.on("error", (err) => {
+    console.warn("[Postgres Pool] Idle client closed (reconnecting on next query):", err.message);
+  });
 
   return {
     driver: "postgresql",
@@ -867,7 +940,7 @@ async function getAdapter(): Promise<DbAdapter> {
   adapterInitPromise = (async () => {
     try {
       const adapter = isPostgresUrl(targetUrl)
-        ? await createPostgresAdapter(targetUrl)
+        ? await createPostgresAdapter(targetUrl, config.databaseUrlUnpooled)
         : createSqliteAdapter(targetUrl);
       activeAdapter = adapter;
       return adapter;

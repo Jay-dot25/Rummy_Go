@@ -2,6 +2,11 @@ import { Response, Router } from "express";
 import { FriendshipRecord, prisma, UserRecord } from "../db/prisma";
 import { AuthenticatedRequest, authMiddleware } from "../middleware/auth";
 import { RoomManager } from "../socket/roomManager";
+import {
+  respondFriendRequestSchema,
+  sendFriendRequestSchema,
+  validateBody,
+} from "../validation/schemas";
 
 export function createFriendsRouter(roomManager?: RoomManager): Router {
   const router = Router();
@@ -87,6 +92,7 @@ export function createFriendsRouter(roomManager?: RoomManager): Router {
   router.post(
     "/request",
     authMiddleware,
+    validateBody(sendFriendRequestSchema),
     async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       try {
         const user = req.user;
@@ -96,20 +102,11 @@ export function createFriendsRouter(roomManager?: RoomManager): Router {
         }
 
         const body = req.body as {
-          targetUserId?: unknown;
-          username?: unknown;
+          targetUserId?: string;
+          username?: string;
         };
-        const targetUserId =
-          typeof body?.targetUserId === "string" ? body.targetUserId.trim() : "";
-        const username =
-          typeof body?.username === "string" ? body.username.trim() : "";
-
-        if (!targetUserId && !username) {
-          res
-            .status(400)
-            .json({ error: "targetUserId or username is required" });
-          return;
-        }
+        const targetUserId = body.targetUserId ?? "";
+        const username = body.username ?? "";
 
         let targetUser: UserRecord | null = null;
         if (targetUserId) {
@@ -218,6 +215,7 @@ export function createFriendsRouter(roomManager?: RoomManager): Router {
   router.post(
     "/respond",
     authMiddleware,
+    validateBody(respondFriendRequestSchema),
     async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       try {
         const user = req.user;
@@ -226,25 +224,10 @@ export function createFriendsRouter(roomManager?: RoomManager): Router {
           return;
         }
 
-        const body = req.body as { requestId?: unknown; action?: unknown };
-        const requestId =
-          typeof body?.requestId === "string" ? body.requestId.trim() : "";
-        const action =
-          typeof body?.action === "string"
-            ? body.action.trim().toUpperCase()
-            : "";
-
-        if (!requestId) {
-          res.status(400).json({ error: "requestId is required" });
-          return;
-        }
-
-        if (action !== "ACCEPT" && action !== "DECLINE" && action !== "REJECT") {
-          res
-            .status(400)
-            .json({ error: 'action must be "ACCEPT" or "DECLINE"' });
-          return;
-        }
+        const { requestId, action } = req.body as {
+          requestId: string;
+          action: "ACCEPT" | "DECLINE" | "REJECT";
+        };
 
         const friendship = await prisma.friendship.findUnique({
           where: { id: requestId },

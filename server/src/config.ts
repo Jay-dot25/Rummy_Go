@@ -44,6 +44,14 @@ export const config = {
   get databaseUrl(): string {
     return process.env.DATABASE_URL?.trim() || "./prisma/dev.db";
   },
+  get databaseUrlUnpooled(): string | undefined {
+    const raw = process.env.DATABASE_URL_UNPOOLED?.trim();
+    return raw && raw.length > 0 ? raw : undefined;
+  },
+  get neonBranch(): string | undefined {
+    const raw = process.env.NEON_BRANCH?.trim();
+    return raw && raw.length > 0 ? raw : undefined;
+  },
   get clientUrl(): string {
     return this.allowedOrigins[0] || "http://localhost:3000";
   },

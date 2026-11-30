@@ -35,6 +35,10 @@ const {
   convertPlaceholdersToPostgres,
   getDatabaseDriver,
   isPostgresUrl,
+  isNeonUrl,
+  isPooledNeonUrl,
+  shouldRequirePostgresSsl,
+  resolveMigrationConnectionString,
 } = require("../dist/db/prisma");
 const { statsRouter, leaderboardRouter } = require("../dist/routes/stats");
 const { RoomManager } = require("../dist/socket/roomManager");
@@ -143,6 +147,43 @@ test("1. PostgreSQL placeholder conversion (? -> $1, $2...) and driver auto-dete
 
   // Current test environment uses local SQLite fallback
   assert.equal(getDatabaseDriver(), "sqlite");
+
+  // Neon pooled vs direct/unpooled connection routing & SSL enforcement
+  const neonPooled =
+    "postgresql://neondb_owner:secret@ep-cool-darkness-12345-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require";
+  const neonDirect =
+    "postgresql://neondb_owner:secret@ep-cool-darkness-12345.us-east-2.aws.neon.tech/neondb?sslmode=require";
+  assert.equal(isNeonUrl(neonPooled), true);
+  assert.equal(isNeonUrl(neonDirect), true);
+  assert.equal(isNeonUrl("postgresql://user:pass@localhost:5432/rummy"), false);
+  assert.equal(isPooledNeonUrl(neonPooled), true);
+  assert.equal(isPooledNeonUrl(neonDirect), false);
+
+  // SSL enforced for Neon hosts even in development, unless explicitly disabled
+  assert.equal(
+    shouldRequirePostgresSsl(
+      "postgresql://user:pass@ep-demo.us-east-2.aws.neon.tech/neondb",
+      "development"
+    ),
+    true
+  );
+  assert.equal(
+    shouldRequirePostgresSsl(
+      "postgresql://user:pass@localhost:5432/rummy?sslmode=disable",
+      "production"
+    ),
+    false
+  );
+
+  // DDL migrations must prefer DATABASE_URL_UNPOOLED over pooled DATABASE_URL
+  assert.equal(
+    resolveMigrationConnectionString(neonPooled, neonDirect),
+    neonDirect
+  );
+  assert.equal(
+    resolveMigrationConnectionString(neonPooled, undefined),
+    neonPooled
+  );
 });
 
 test("2. Automatic GAME_OVER match persistence, /api/health, /api/stats/me, and /api/leaderboard", async () => {
