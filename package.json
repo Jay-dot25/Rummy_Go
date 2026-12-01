@@ -1,5 +1,5 @@
 {
-  "name": "rummy-multiplayer",
+  "name": "dekko",
   "version": "1.0.0",
   "description": "Production-quality real-time multiplayer Indian Rummy with private cards and LiveKit video calling",
   "private": true,

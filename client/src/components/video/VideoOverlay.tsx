@@ -286,7 +286,7 @@ interface VideoOverlayProps {
 }
 
 /**
- * Wraps the active RummyGo Table in a single resilient LiveKit connection.
+ * Wraps the active Dekko Table in a single resilient LiveKit connection.
  * When LiveKit is unavailable, offline, or credentials are placeholders, renders
  * children directly inside a safe fallback context (ZERO LiveKit hooks called).
  */

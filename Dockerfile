@@ -1,4 +1,4 @@
-# Multi-stage production Dockerfile for the RummyGo Node.js / Express / Socket.IO Server
+# Multi-stage production Dockerfile for the Dekko Node.js / Express / Socket.IO Server
 FROM node:22-alpine AS builder
 
 WORKDIR /app

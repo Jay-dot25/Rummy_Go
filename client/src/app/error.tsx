@@ -17,7 +17,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("[RummyGo UI Error Boundary]", error);
+    console.error("[Dekko UI Error Boundary]", error);
   }, [error]);
 
   return (
@@ -30,7 +30,7 @@ export default function GlobalError({
         <div className="space-y-2">
           <div className="flex items-center justify-center gap-2 text-[11px] font-black uppercase tracking-[0.22em] text-brass-bright">
             <BrandMark className="h-4 w-6" />
-            <span>RummyGo</span>
+            <span>Dekko</span>
           </div>
           <h1 className="font-display text-2xl font-bold text-brass-bright">
             Something went wrong at the table

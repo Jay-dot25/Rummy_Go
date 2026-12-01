@@ -4,9 +4,9 @@ import BrandMark from "@/components/BrandMark";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | RummyGo",
+  title: "Privacy Policy | Dekko",
   description:
-    "What RummyGo collects, what stays on your device, and the choices you have about your data.",
+    "What Dekko collects, what stays on your device, and the choices you have about your data.",
 };
 
 const SECTIONS: Array<{ title: string; body: string[] }> = [
@@ -68,7 +68,7 @@ const SECTIONS: Array<{ title: string; body: string[] }> = [
   {
     title: "8. Children",
     body: [
-      "RummyGo is a general-audience game and is not directed at children under 13. Guest rooms should be supervised by a parent or guardian where applicable.",
+      "Dekko is a general-audience game and is not directed at children under 13. Guest rooms should be supervised by a parent or guardian where applicable.",
     ],
   },
   {
@@ -89,7 +89,7 @@ export default function PrivacyPage() {
           className="inline-flex items-center gap-2 text-xs font-bold text-brass-bright hover:text-brass transition-colors"
         >
           <BrandMark className="h-4 w-6" />
-          RummyGo
+          Dekko
         </Link>
 
         <h1 className="font-display font-semibold text-3xl sm:text-4xl text-ink tracking-tight mt-5">

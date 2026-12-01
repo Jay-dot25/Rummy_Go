@@ -1,7 +1,7 @@
 /**
- * RummyGo bespoke icon set.
+ * Dekko bespoke icon set.
  *
- * A single-weight, solid-glyph system drawn for the RummyGo table UI.
+ * A single-weight, solid-glyph system drawn for the Dekko table UI.
  * These are NOT the Feather/Lucide outline family: glyphs are filled
  * silhouettes with a 24px grid, tuned for dense dark-felt UI at 12-20px.
  * Props mirror the minimal SVG component contract used across the app.

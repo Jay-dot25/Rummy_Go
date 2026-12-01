@@ -29,11 +29,11 @@ export default function RulesPage() {
           <div className="flex items-center gap-2 mb-2">
             <span className="w-2 h-2 rounded-sm bg-brass inline-block" aria-hidden="true" />
             <span className="text-xs font-bold text-brass-bright uppercase tracking-widest">
-              RummyGo Official Regulations
+              Dekko Official Regulations
             </span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-black text-ink tracking-tight">
-            RummyGo: Game Modes &amp; Official Rules
+            Dekko: Game Modes &amp; Official Rules
           </h1>
           <p className="text-sm text-ink-muted mt-2">
             Play 13-Card Pool Rummy (101/201), Closed Joker Rummy, or 7-Card Least Count. Uses 1 deck (53 cards) for 2 players, 2 decks (106 cards) for 3–4 players, and 3 decks (159 cards) for 5–6 players.

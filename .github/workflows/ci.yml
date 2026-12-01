@@ -1,4 +1,4 @@
-name: RummyGo CI
+name: Dekko CI
 
 on:
   push:

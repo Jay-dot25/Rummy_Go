@@ -99,7 +99,7 @@ export default function CreateRoomPage() {
 
           <Link href="/" className="flex items-center gap-2">
             <BrandMark className="h-5 w-7" />
-            <span className="font-display font-semibold text-brass-bright text-lg tracking-wide">RummyGo</span>
+            <span className="font-display font-semibold text-brass-bright text-lg tracking-wide">Dekko</span>
           </Link>
         </div>
 

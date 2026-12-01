@@ -4,22 +4,22 @@ import BrandMark from "@/components/BrandMark";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Terms of Service | RummyGo",
+  title: "Terms of Service | Dekko",
   description:
-    "The rules that govern accounts, fair play, and acceptable use on RummyGo, the private-table Rummy platform.",
+    "The rules that govern accounts, fair play, and acceptable use on Dekko, the private-table Rummy platform.",
 };
 
 const SECTIONS: Array<{ title: string; body: string[] }> = [
   {
     title: "1. Acceptance of these terms",
     body: [
-      "By accessing RummyGo you agree to these Terms of Service. If you do not agree, do not use the service. Guest play is subject to the same terms as registered accounts.",
+      "By accessing Dekko you agree to these Terms of Service. If you do not agree, do not use the service. Guest play is subject to the same terms as registered accounts.",
     ],
   },
   {
-    title: "2. What RummyGo is",
+    title: "2. What Dekko is",
     body: [
-      "RummyGo is a real-time multiplayer card platform for 13-Card Pool Rummy (101/201), Closed Joker Rummy, and 7-Card Least Count, with optional live video and audio provided through LiveKit.",
+      "Dekko is a real-time multiplayer card platform for 13-Card Pool Rummy (101/201), Closed Joker Rummy, and 7-Card Least Count, with optional live video and audio provided through LiveKit.",
       "The service is a social games platform. It is not a gambling service, does not process wagers, and does not award cash prizes. Any play-money points have no monetary value and cannot be redeemed.",
     ],
   },
@@ -56,14 +56,14 @@ const SECTIONS: Array<{ title: string; body: string[] }> = [
   {
     title: "7. Availability and changes",
     body: [
-      "RummyGo is provided as-is. We may rotate decks, retire modes, change rate limits, or take the service down for maintenance without notice. Planned match interruption caused by a server fault voids the affected round; points are not awarded for interrupted rounds.",
+      "Dekko is provided as-is. We may rotate decks, retire modes, change rate limits, or take the service down for maintenance without notice. Planned match interruption caused by a server fault voids the affected round; points are not awarded for interrupted rounds.",
       "We may update these terms to reflect product changes. Continued use after an update means you accept the revised terms.",
     ],
   },
   {
     title: "8. Limitation of liability",
     body: [
-      "To the maximum extent permitted by law, RummyGo and its operators are not liable for indirect or consequential damages, lost points, lost streaks, or interrupted matches arising from use of the service.",
+      "To the maximum extent permitted by law, Dekko and its operators are not liable for indirect or consequential damages, lost points, lost streaks, or interrupted matches arising from use of the service.",
     ],
   },
   {
@@ -83,7 +83,7 @@ export default function TermsPage() {
           className="inline-flex items-center gap-2 text-xs font-bold text-brass-bright hover:text-brass transition-colors"
         >
           <BrandMark className="h-4 w-6" />
-          RummyGo
+          Dekko
         </Link>
 
         <h1 className="font-display font-semibold text-3xl sm:text-4xl text-ink tracking-tight mt-5">

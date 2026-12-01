@@ -3,7 +3,7 @@
 import React from "react";
 
 /**
- * Skeleton: flat loading placeholder matching the RummyGo surface system.
+ * Skeleton: flat loading placeholder matching the Dekko surface system.
  * Uses a subtle opacity pulse (flat tones, no gradients) and conveys structure
  * of the content about to arrive. Decorative motion is avoided otherwise.
  */

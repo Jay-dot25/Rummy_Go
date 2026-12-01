@@ -18,7 +18,7 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV PORT=4000
-ENV DATABASE_URL=file:/app/data/rummy.db
+ENV DATABASE_URL=file:/app/data/dekko.db
 
 COPY package*.json ./
 RUN npm ci --omit=dev && mkdir -p /app/data

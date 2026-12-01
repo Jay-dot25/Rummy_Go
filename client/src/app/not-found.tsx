@@ -22,7 +22,7 @@ export default function NotFound() {
           </h1>
           <p className="text-xs sm:text-sm text-ink-muted leading-relaxed">
             The table code or page you&apos;re looking for may have closed or
-            moved. Head back to the RummyGo lobby to start or join a live table.
+            moved. Head back to the Dekko lobby to start or join a live table.
           </p>
         </div>
 

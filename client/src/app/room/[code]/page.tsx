@@ -239,7 +239,7 @@ export default function RoomPage() {
         <div className="w-full max-w-md rounded-3xl bg-surface/90 border border-brass-deep/30 p-6 sm:p-8 shadow-2xl">
           <div className="flex flex-col items-center text-center mb-6">
             <BrandMark className="h-9 w-13 mb-1" />
-            <h2 className="text-2xl font-black text-ink">Join RummyGo Table</h2>
+            <h2 className="text-2xl font-black text-ink">Join Dekko Table</h2>
             <p className="text-xs text-brass-bright font-mono mt-1 font-bold">
               Room Code: {roomCode}
             </p>

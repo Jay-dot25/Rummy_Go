@@ -22,7 +22,7 @@ const jwt = require("jsonwebtoken");
 const { Server: SocketIOServer } = require("socket.io");
 const { io: ClientIO } = require("socket.io-client");
 
-const tempDbDir = fs.mkdtempSync(path.join(os.tmpdir(), "rummygo-stats-test-"));
+const tempDbDir = fs.mkdtempSync(path.join(os.tmpdir(), "dekko-stats-test-"));
 const tempDbPath = path.join(tempDbDir, "stats_leaderboard.db");
 process.env.DATABASE_URL = tempDbPath;
 process.env.NODE_ENV = "test";
@@ -194,7 +194,7 @@ test("2. Automatic GAME_OVER match persistence, /api/health, /api/stats/me, and 
   app.get("/api/health", (_req, res) => {
     res.json({
       status: "ok",
-      service: "RummyGo Server",
+      service: "Dekko Server",
       database: getDatabaseDriver(),
     });
   });

@@ -13,7 +13,7 @@ const config: Config = {
         "mobile-landscape": { raw: "(orientation: landscape) and (max-height: 520px)" },
       },
       colors: {
-        // RummyGo restrained palette (single brass accent, deep felt, warm ink)
+        // Dekko restrained palette (single brass accent, deep felt, warm ink)
         canvas: "#101512",
         surface: {
           DEFAULT: "#161D18",

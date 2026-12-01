@@ -98,7 +98,7 @@ export function buildBlendshapeMap(
 }
 
 /**
- * Maps MediaPipe FaceLandmarker blendshapes into one of the 4 RummyGo table vibes:
+ * Maps MediaPipe FaceLandmarker blendshapes into one of the 4 Dekko table vibes:
  * - SHOCKED: High jawOpen + eyeWideLeft / eyeWideRight
  * - SMIRK: Elevated mouthSmileLeft / mouthSmileRight (extra boost for asymmetric smirk)
  * - SWEATING: Elevated browInnerUp + browDownLeft/Right or mouthPressLeft/Right

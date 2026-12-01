@@ -20,14 +20,21 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "RummyGo | 13-Card Indian Rummy with Live Video",
+  title: "Dekko | 13-Card Indian Rummy with Live Video",
   description:
-    "Play 13-card Pool 101 & Pool 201 Rummy, Closed Joker Rummy, and Least Count on RummyGo in private tables with friends, live WebRTC video calling, and strict private card security.",
+    "Play 13-card Pool 101 & Pool 201 Rummy, Closed Joker Rummy, and Least Count on Dekko in private tables with friends, live WebRTC video calling, and strict private card security.",
   manifest: "/manifest.json",
+  openGraph: {
+    title: "Dekko | 13-Card Indian Rummy with Live Video",
+    description:
+      "Play 13-card Pool 101 & Pool 201 Rummy, Closed Joker Rummy, and Least Count in private tables with friends, live WebRTC video calling, and strict private card security.",
+    siteName: "Dekko",
+    type: "website",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "RummyGo",
+    title: "Dekko",
   },
   other: {
     "mobile-web-app-capable": "yes",

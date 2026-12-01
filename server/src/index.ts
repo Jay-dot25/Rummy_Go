@@ -105,7 +105,7 @@ app.get("/api/health", (_req, res) => {
   const neonEnabled = isNeonUrl(config.databaseUrl);
   res.json({
     status: "ok",
-    service: "RummyGo Server",
+    service: "Dekko Server",
     database: driver,
     neon: {
       enabled: neonEnabled,
@@ -134,7 +134,7 @@ if (require.main === module) {
           : "SQLite";
       console.log(`Database connected: ${dbLabel}`);
       server.listen(PORT, "0.0.0.0", () => {
-        console.log(`♠♥♦♣ Rummy Server is running on 0.0.0.0:${PORT}`);
+        console.log(`Dekko Server is running on 0.0.0.0:${PORT}`);
         console.log(`Allowed CORS origins: ${allowedOrigins.join(", ")}`);
         console.log(`LiveKit Video Token endpoint: http://localhost:${PORT}/api/livekit/token`);
         console.log(`Socket.IO endpoint ready`);

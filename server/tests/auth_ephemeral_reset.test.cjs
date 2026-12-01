@@ -11,7 +11,7 @@
  *  5. Username collision after a DB reset still restores the exact user ID and allows room creation.
  */
 process.env.JWT_SECRET =
-  process.env.JWT_SECRET || "rummygo-test-ephemeral-jwt-secret";
+  process.env.JWT_SECRET || "dekko-test-ephemeral-jwt-secret";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");

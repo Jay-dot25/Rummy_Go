@@ -31,7 +31,7 @@ export const GAME_MODE_OPTIONS: Array<{
 ];
 
 /**
- * Deck scaling for all RummyGo modes (server-authoritative):
+ * Deck scaling for all Dekko modes (server-authoritative):
  * - 2 players -> 1 deck (53 cards)
  * - 3-4 players -> 2 decks (106 cards)
  * - 5-6 players -> 3 decks (159 cards)

@@ -19,7 +19,7 @@ const express = require("express");
 const { Server: SocketIOServer } = require("socket.io");
 const { io: ClientIO } = require("socket.io-client");
 
-const tempDbDir = fs.mkdtempSync(path.join(os.tmpdir(), "rummygo-sec-test-"));
+const tempDbDir = fs.mkdtempSync(path.join(os.tmpdir(), "dekko-sec-test-"));
 process.env.DATABASE_URL = path.join(tempDbDir, "security_validation.db");
 process.env.NODE_ENV = "test";
 process.env.JWT_SECRET = process.env.JWT_SECRET || "test-sec-jwt-secret";
@@ -74,7 +74,7 @@ test("1. Helmet security headers, Zod REST validation, global error handler, and
   app.use("/api/friends", createFriendsRouter(roomManager));
 
   app.get("/api/health", (_req, res) => {
-    res.json({ status: "ok", service: "RummyGo Server" });
+    res.json({ status: "ok", service: "Dekko Server" });
   });
 
   app.get("/api/test-boom", (_req, _res, next) => {
@@ -120,7 +120,7 @@ test("1. Helmet security headers, Zod REST validation, global error handler, and
     // 1c. Valid POST /api/auth/signup succeeds with 201
     const goodSignup = await httpRequest(port, "POST", "/api/auth/signup", {
       username: "SecPlayer1",
-      email: "sec1@rummygo.dev",
+      email: "sec1@dekko.dev",
       password: "StrongPassword123!",
     });
     assert.equal(goodSignup.status, 201);

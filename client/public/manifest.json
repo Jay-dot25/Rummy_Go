@@ -1,7 +1,7 @@
 {
-  "name": "RummyGo",
-  "short_name": "RummyGo",
-  "description": "Play 13-Card Pool Rummy, Closed Joker Rummy, and 7-Card Least Count in private tables with friends and live video.",
+  "name": "Dekko",
+  "short_name": "Dekko",
+  "description": "Dekko: 13-Card Pool Rummy, Closed Joker Rummy, and 7-Card Least Count in private tables with friends, live video, and pool standings.",
   "start_url": "/",
   "scope": "/",
   "display": "fullscreen",

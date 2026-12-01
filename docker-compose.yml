@@ -2,18 +2,18 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-rummygo}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rummygo}
-      POSTGRES_DB: ${POSTGRES_DB:-rummygo}
+      POSTGRES_USER: ${POSTGRES_USER:-dekko}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dekko}
+      POSTGRES_DB: ${POSTGRES_DB:-dekko}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - rummygo_pgdata:/var/lib/postgresql/data
+      - dekko_pgdata:/var/lib/postgresql/data
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          "pg_isready -U ${POSTGRES_USER:-rummygo} -d ${POSTGRES_DB:-rummygo}",
+          "pg_isready -U ${POSTGRES_USER:-dekko} -d ${POSTGRES_DB:-dekko}",
         ]
       interval: 5s
       timeout: 5s
@@ -30,8 +30,8 @@ services:
     environment:
       PORT: "4000"
       NODE_ENV: production
-      DATABASE_URL: ${DATABASE_URL:-postgresql://rummygo:rummygo@postgres:5432/rummygo?sslmode=disable}
-      DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:-postgresql://rummygo:rummygo@postgres:5432/rummygo?sslmode=disable}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://dekko:dekko@postgres:5432/dekko?sslmode=disable}
+      DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:-postgresql://dekko:dekko@postgres:5432/dekko?sslmode=disable}
       CLIENT_URL: ${CLIENT_URL:-http://localhost:3000}
       JWT_SECRET: ${JWT_SECRET:-change_me_to_a_strong_random_secret}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-your_livekit_api_key}
@@ -72,4 +72,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  rummygo_pgdata:
+  dekko_pgdata:

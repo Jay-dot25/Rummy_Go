@@ -1,6 +1,6 @@
-# RummyGo: Real-Time Multiplayer Rummy & Live Video Table
+# Dekko: Real-Time Multiplayer Rummy & Live Video Table
 
-**RummyGo** is a full-stack, server-authoritative real-time multiplayer card platform supporting **13-Card Pool Rummy (101 / 201)**, **Closed Joker Rummy**, and **Least Count**, paired with **LiveKit WebRTC video/audio**, **on-device Poker Face Meter**, **Showdown Polaroid**, **Friends & Live Presence**, **Match History**, **Player Analytics**, and **Global & Friends Leaderboards**.
+**Dekko** is a full-stack, server-authoritative real-time multiplayer card platform supporting **13-Card Pool Rummy (101 / 201)**, **Closed Joker Rummy**, and **Least Count**, paired with **LiveKit WebRTC video/audio**, **on-device Poker Face Meter**, **Showdown Polaroid**, **Friends & Live Presence**, **Match History**, **Player Analytics**, and **Global & Friends Leaderboards**.
 
 ---
 
@@ -24,7 +24,7 @@
 ```mermaid
 flowchart LR
     subgraph Browser["Client Browser (Next.js 16 on Vercel)"]
-        UI["RummyGo Table, Profile & Leaderboard UI\n(React 18, Zustand, Framer Motion)"]
+        UI["Dekko Table, Profile & Leaderboard UI\n(React 18, Zustand, Framer Motion)"]
         WASM["MediaPipe Face Landmarker WASM\n(100% On-Device Poker Face Meter\n& Showdown Polaroid)"]
         LKClient["LiveKit WebRTC SDK"]
         UI <--> WASM
@@ -76,7 +76,7 @@ docker compose up --build
 ```
 
 Spins up:
-- `postgres` — PostgreSQL 16 Alpine with healthcheck & persistent volume (`rummygo_pgdata`)
+- `postgres` — PostgreSQL 16 Alpine with healthcheck & persistent volume (`dekko_pgdata`)
 - `server` — Multi-stage Node 22 Express + Socket.IO backend on `:4000` connected to `postgres`
 - `client` — Next.js 16 production frontend on `:3000`
 

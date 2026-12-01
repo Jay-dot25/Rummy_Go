@@ -1,7 +1,7 @@
 import React from "react";
 
 /**
- * BrandMark: the bespoke RummyGo mark: two bound cards with a star pip.
+ * BrandMark: the bespoke Dekko mark: two bound cards with a star pip.
  * Not a card suit glyph and not a stock icon.
  */
 export const BrandMark: React.FC<{ className?: string }> = ({

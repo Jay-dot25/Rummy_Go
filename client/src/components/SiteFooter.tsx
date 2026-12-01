@@ -26,7 +26,7 @@ export const SiteFooter: React.FC = () => {
         <div className="flex items-center gap-2 text-ink-muted">
           <BrandMark className="h-4 w-6" />
           <span className="text-[11px]">
-            RummyGo. Pools are play points; no real money is wagered or awarded.
+            Dekko. Pools are play points; no real money is wagered or awarded.
           </span>
         </div>
         <nav

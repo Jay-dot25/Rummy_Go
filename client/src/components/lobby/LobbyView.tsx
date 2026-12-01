@@ -241,11 +241,11 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
   // Part 2 Item 8: One-tap native Share Invite with clipboard fallback
   const handleOneTapShare = async () => {
-    const shareText = `Join my RummyGo table (${activeModeSubtitle}) with live video! Room Code: ${roomCode}`;
+    const shareText = `Join my Dekko table (${activeModeSubtitle}) with live video! Room Code: ${roomCode}`;
     try {
       if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
         await navigator.share({
-          title: `RummyGo: Room ${roomCode}`,
+          title: `Dekko: Room ${roomCode}`,
           text: shareText,
           url: inviteUrl,
         });
@@ -314,10 +314,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               )}
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-ink tracking-wide">
-              {roomData?.roomName || `RummyGo Table ${roomCode}`}
+              {roomData?.roomName || `Dekko Table ${roomCode}`}
             </h1>
             <p className="text-xs text-ink-muted mt-0.5">
-              RummyGo • {activeModeSubtitle} (Eliminated at {poolTarget}+ pts) •{" "}
+              Dekko • {activeModeSubtitle} (Eliminated at {poolTarget}+ pts) •{" "}
               {roomData?.turnTimeLimitSeconds ?? 30}s Turn •{" "}
               {(roomData?.maxPlayers || 6) <= 2
                 ? "2 Players"

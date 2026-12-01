@@ -67,7 +67,7 @@ export const Card: React.FC<CardProps> = ({
   const isMini = size === "xs";
   const isCompact = size === "xs" || size === "sm" || size === "hand";
 
-  // Ornate RummyGo Filigree Card Back (Royal Navy & Gold)
+  // Ornate Dekko Filigree Card Back (Royal Navy & Gold)
   if (faceDown || !card) {
     return (
       <motion.div
@@ -105,7 +105,7 @@ export const Card: React.FC<CardProps> = ({
           />
           {!isMini && (
             <span className="font-display text-brass-bright/95 font-bold text-[6px] sm:text-[7px] tracking-[0.12em] leading-none">
-              RummyGo
+              Dekko
             </span>
           )}
         </div>

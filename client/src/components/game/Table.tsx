@@ -185,7 +185,7 @@ const FELT_THEMES: Array<{
 ];
 
 /**
- * Arranges 1–5 opponents clockwise into the RummyGo Dynamic Video Ring:
+ * Arranges 1–5 opponents clockwise into the Dekko Dynamic Video Ring:
  * - 2P (1 opp): 1 centered top tile
  * - 3P (2 opps): 2 side-by-side top tiles
  * - 4P (3 opps): 3 balanced top tiles
@@ -395,7 +395,7 @@ function resolvePointDropZone(
 }
 
 /**
- * Inner RummyGo Table Stage rendered inside <VideoOverlay> so perimeter opponent
+ * Inner Dekko Table Stage rendered inside <VideoOverlay> so perimeter opponent
  * video tiles, bottom-left local video tile, and spotlight modal all read live
  * WebRTC streams from the single <LiveKitRoom> context.
  */
@@ -912,10 +912,10 @@ const TableStage: React.FC<TableStageProps> = ({
                 {/* Gold Inner Decorative Ring */}
                 <div className="rummy-felt-inner-ring" />
 
-                {/* Faint Luxury Serif RummyGo Watermark */}
+                {/* Faint Luxury Serif Dekko Watermark */}
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center opacity-[0.07] select-none">
                   <span className="font-display text-3xl sm:text-5xl lg:text-6xl mobile-landscape:text-2xl font-bold tracking-[0.22em] text-brass-bright">
-                    RummyGo
+                    Dekko
                   </span>
                   <span className="text-[9px] sm:text-xs tracking-[0.34em] uppercase text-brass-bright mt-1">
                     {formatTableModeSubtitle(
@@ -1803,7 +1803,7 @@ export const Table: React.FC<TableProps> = ({
 
     if (typeof document !== "undefined") {
       if (turnId === currentUserId) {
-        document.title = "Your turn | RummyGo";
+        document.title = "Your turn | Dekko";
       } else if (originalTitleRef.current !== null) {
         document.title = originalTitleRef.current;
       }
@@ -2191,20 +2191,20 @@ export const Table: React.FC<TableProps> = ({
         </div>
       )}
 
-      {/* BAND 1: SINGLE-ROW RUMMYGO GLASSMORPHIC TOP HUD BAR (Hidden on mobile viewports max-height: 520px landscape or mobile UA) */}
+      {/* BAND 1: SINGLE-ROW DEKKO SINGLE-ROW TOP HUD BAR (Hidden on mobile viewports max-height: 520px landscape or mobile UA) */}
       <header
         className={`${
           isMobileGameplay ? "hidden" : "flex mobile-landscape:hidden"
         } shrink-0 h-11 sm:h-12 w-full items-center justify-between gap-2 px-2.5 sm:px-4 hud-panel border-x-0 border-t-0 border-b border-ink/10 z-30`}
       >
-        {/* Left: RummyGo Gold Star Emblem + Room Code + Live Video Pill */}
+        {/* Left: Dekko Gold Star Emblem + Room Code + Live Video Pill */}
         <div className="flex items-center gap-2 min-w-0">
           <div className="flex items-center gap-1.5 shrink-0">
             <div className="w-7 h-7 sm:w-8 sm:h-8 mobile-landscape:w-6 mobile-landscape:h-6 rounded-xl bg-brass flex items-center justify-center shadow-md shadow-black/45">
             </div>
             <div className="hidden sm:flex flex-col leading-none">
               <span className="font-display text-sm font-bold tracking-wide text-brass-bright">
-                RummyGo
+                Dekko
               </span>
               <span className="text-[9px] uppercase tracking-[0.14em] text-ink">
                 {activeModeSubtitle} • {deckCountLabel}
@@ -2327,7 +2327,7 @@ export const Table: React.FC<TableProps> = ({
             type="button"
             onClick={() => setShowRulesModal(true)}
             className="p-1.5 mobile-landscape:p-1 rounded-lg bg-surface-2/80 hover:bg-surface-3 border border-ink/10 text-brass-bright transition"
-            title="RummyGo Rules & Drop Penalties"
+            title="Dekko Rules & Drop Penalties"
           >
             <BookOpen className="w-3.5 h-3.5" />
           </button>
@@ -2727,7 +2727,7 @@ export const Table: React.FC<TableProps> = ({
               <div className="flex items-center gap-2">
                 <Settings className="w-4 h-4 text-brass-bright" />
                 <h3 className="text-base font-bold text-ink">
-                  RummyGo Settings
+                  Dekko Settings
                 </h3>
               </div>
               <button
@@ -2939,7 +2939,7 @@ export const Table: React.FC<TableProps> = ({
         </div>
       )}
 
-      {/* IN-GAME RUMMYGO RULES & DROP PENALTIES MODAL */}
+      {/* IN-GAME DEKKO RULES & DROP PENALTIES MODAL */}
       {showRulesModal && (
         <div
           className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
@@ -2953,7 +2953,7 @@ export const Table: React.FC<TableProps> = ({
               <div className="flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-brass-bright" />
                 <h3 className="text-base font-bold text-ink">
-                  RummyGo: Pool {targetPoints} Rules
+                  Dekko: Pool {targetPoints} Rules
                 </h3>
               </div>
               <button

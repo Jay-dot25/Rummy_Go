@@ -4,7 +4,7 @@
 
 :root {
   --foreground-rgb: 234, 230, 217;
-  /* RummyGo design tokens: felt, brass, ink. Restrained, table-first palette. */
+  /* Dekko design tokens: felt, brass, ink. Restrained, table-first palette. */
   --ink: #EAE6D9;
   --ink-muted: #A3A08E;
   --canvas: #101512;
@@ -113,7 +113,7 @@ body {
 }
 
 /* =========================================================================
-   RummyGo Dynamic 2P–6P CSS Custom Properties (--tw, --th, --lw, --lh, --pw, --cw, --ch)
+   Dekko Dynamic 2P–6P CSS Custom Properties (--tw, --th, --lw, --lh, --pw, --cw, --ch)
    ========================================================================= */
 
 /* 2 Players (1 centered top opponent + generous local tile & cards) */
@@ -501,7 +501,7 @@ body.compact,
   animation: floatEmoji 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* RummyGo Card Back: flat academy navy with a single brass ring */
+/* Dekko Card Back: flat academy navy with a single brass ring */
 .card-back {
   background: #141F38;
   border: 1px solid #C8A24E;
@@ -511,7 +511,7 @@ body.compact,
     0 8px 18px rgba(0, 0, 0, 0.4);
 }
 
-/* RummyGo warm ivory card face (flat) */
+/* Dekko warm ivory card face (flat) */
 .card-royal-face {
   background: #F7F1E3;
   box-shadow:

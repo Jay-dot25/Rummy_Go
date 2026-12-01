@@ -8,7 +8,7 @@
  *            including Jokers, Valid/Tied/False Show scoring, Pool 101/201 elimination)
  */
 process.env.JWT_SECRET =
-  process.env.JWT_SECRET || "rummygo-test-jwt-secret-key-2026";
+  process.env.JWT_SECRET || "dekko-test-jwt-secret-key-2026";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");

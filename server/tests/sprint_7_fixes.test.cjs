@@ -486,7 +486,7 @@ test("FIRST-TURN OPEN JOKER: First player CAN draw an initial dealt Printed or W
 test("AUTH PERSISTENCE: generateToken issues a 30-day JWT for persistent login across restarts", () => {
   const prevSecret = process.env.JWT_SECRET;
   if (!process.env.JWT_SECRET) {
-    process.env.JWT_SECRET = "test_rummygo_jwt_secret_30d";
+    process.env.JWT_SECRET = "test_dekko_jwt_secret_30d";
   }
   try {
     const { generateToken } = require("../dist/routes/auth");

@@ -149,7 +149,7 @@ export default function LeaderboardPage() {
               </div>
               <div>
                 <h1 className="font-display text-2xl sm:text-3xl font-bold text-brass-bright tracking-wide">
-                  RummyGo Leaderboard
+                  Dekko Leaderboard
                 </h1>
                 <p className="text-xs sm:text-sm text-ink mt-0.5">
                   Top 50 players ranked by Wins, Win Rate, and Lowest Average Score
@@ -220,7 +220,7 @@ export default function LeaderboardPage() {
                   Sign in to view Friends Leaderboard
                 </h2>
                 <p className="text-xs text-ink-muted max-w-sm mx-auto">
-                  Compare your win rate, wins, and average score directly against your RummyGo friends.
+                  Compare your win rate, wins, and average score directly against your Dekko friends.
                 </p>
               </div>
               <Link
@@ -245,7 +245,7 @@ export default function LeaderboardPage() {
               <p className="text-xs text-ink-muted max-w-md mx-auto">
                 {scope === "friends"
                   ? "Play a completed match with your friends to appear on the Friends Leaderboard!"
-                  : "Complete a match in this mode to claim the #1 spot on the RummyGo Leaderboard!"}
+                  : "Complete a match in this mode to claim the #1 spot on the Dekko Leaderboard!"}
               </p>
             </div>
           ) : (

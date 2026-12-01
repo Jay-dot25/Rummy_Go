@@ -133,7 +133,7 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
             className="fixed inset-0 bg-black/65"
           />
 
-          {/* Slide-over RummyGo Drawer */}
+          {/* Slide-over Dekko Drawer */}
           <motion.aside
             initial={{ x: "100%" }}
             animate={{ x: 0 }}

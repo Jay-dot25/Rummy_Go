@@ -645,18 +645,18 @@ export function captureShowdownPolaroid({
       ctx.restore();
     });
 
-    // 4. Clean Polaroid Footer (RummyGo logo + Mode/Round + Showdown Headline)
+    // 4. Clean Polaroid Footer (Dekko logo + Mode/Round + Showdown Headline)
     const footerTop = wellTop + wellH + 38;
     const modeRoundLabel = buildModeRoundLabel(gameState);
     const headline = buildShowdownHeadline(gameState);
 
-    // Top row of footer: RummyGo crest (left) + Mode & Round badge (right)
+    // Top row of footer: Dekko crest (left) + Mode & Round badge (right)
     ctx.save();
     ctx.fillStyle = "#111827";
     ctx.font = `700 34px Georgia, "Times New Roman", serif`;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText("RummyGo", wellPadX, footerTop + 18);
+    ctx.fillText("Dekko", wellPadX, footerTop + 18);
 
     drawPill(ctx, modeRoundLabel, CANVAS_W - wellPadX, footerTop, {
       bg: "#111827",
@@ -737,7 +737,7 @@ export function captureShowdownPolaroid({
     const safeRoom = (gameState.roomCode || "table")
       .toLowerCase()
       .replace(/[^a-z0-9]/g, "");
-    const filename = `rummygo-showdown-${safeRoom}-r${gameState.roundNumber || 1}.png`;
+    const filename = `dekko-showdown-${safeRoom}-r${gameState.roundNumber || 1}.png`;
 
     return {
       dataUrl,
@@ -801,7 +801,7 @@ export async function shareShowdownPolaroid(
     try {
       const file = new File([blob], polaroid.filename, { type: "image/png" });
       const sharePayload: ShareData = {
-        title: `RummyGo: ${polaroid.modeRoundLabel}`,
+        title: `Dekko: ${polaroid.modeRoundLabel}`,
         text: `${polaroid.headline} (${polaroid.modeRoundLabel})`,
         files: [file],
       };

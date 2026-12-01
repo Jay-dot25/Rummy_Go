@@ -77,7 +77,7 @@ function LoginForm() {
       {/* Brand Header */}
       <div className="flex flex-col items-center text-center mb-6">
         <BrandMark className="h-9 w-13 mb-2" />
-        <h1 className="font-display text-3xl font-semibold text-brass-bright tracking-wide">RummyGo</h1>
+        <h1 className="font-display text-3xl font-semibold text-brass-bright tracking-wide">Dekko</h1>
         <p className="text-xs text-ink-muted mt-1">
           13-Card Pool Rummy with private cards &amp; live video calling
         </p>
@@ -255,7 +255,7 @@ function LoginForm() {
 
       <div className="mt-6 text-center">
         <Link href="/rules" className="text-xs text-brass-bright/80 hover:text-brass-bright underline">
-          Learn RummyGo 13-Card Pool Rules &amp; Scoring
+          Learn Dekko 13-Card Pool Rules &amp; Scoring
         </Link>
       </div>
     </div>

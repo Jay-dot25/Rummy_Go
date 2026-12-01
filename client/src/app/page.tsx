@@ -109,10 +109,10 @@ export default function HomePage() {
 
       {/* Top Header */}
       <header className="w-full flex items-center justify-between gap-3 px-4 sm:px-6 py-3 sm:py-4 bg-canvas border-b border-line">
-        <Link href="/" className="flex items-center gap-2 shrink-0" aria-label="RummyGo home">
+        <Link href="/" className="flex items-center gap-2 shrink-0" aria-label="Dekko home">
           <BrandMark className="h-6 w-8" />
           <span className="font-display font-semibold text-brass-bright text-xl tracking-wide">
-            RummyGo
+            Dekko
           </span>
         </Link>
 
