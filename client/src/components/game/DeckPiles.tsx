@@ -1,7 +1,11 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Award, HelpCircle, Lock, Sparkles } from "lucide-react";
+import {
+  Award,
+  HelpCircle,
+  Lock
+} from "@/components/icons";
 import React, { useEffect, useRef, useState } from "react";
 import { Card } from "@/components/game/Card";
 import {
@@ -33,11 +37,11 @@ interface DeckPilesProps {
 }
 
 const SUIT_GLYPH: Record<Suit, { symbol: string; color: string }> = {
-  SPADES: { symbol: "♠", color: "text-slate-200" },
-  CLUBS: { symbol: "♣", color: "text-slate-200" },
-  HEARTS: { symbol: "♥", color: "text-red-400" },
-  DIAMONDS: { symbol: "♦", color: "text-red-400" },
-  JOKER: { symbol: "★", color: "text-amber-300" },
+  SPADES: { symbol: "♠", color: "text-ink" },
+  CLUBS: { symbol: "♣", color: "text-ink" },
+  HEARTS: { symbol: "♥", color: "text-clay-bright" },
+  DIAMONDS: { symbol: "♦", color: "text-clay-bright" },
+  JOKER: { symbol: "J", color: "text-brass-bright" },
 };
 
 const RIFFLE_CARDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
@@ -56,14 +60,14 @@ const RiffleShuffleOverlay: React.FC<{
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.92 }}
       transition={{ duration: 0.16 }}
-      className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/30 backdrop-blur-[1.5px] rounded-[inherit]"
+      className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center bg-canvas/30-[1.5px] rounded-[inherit]"
     >
       <div className="relative w-44 h-28 sm:w-56 sm:h-32 mobile-landscape:w-36 mobile-landscape:h-20 flex items-center justify-center">
         <motion.div
           initial={{ opacity: 0, scale: 0.7 }}
           animate={{ opacity: [0, 0.25, 0.75, 0], scale: [0.7, 1.08, 1.18, 1.3] }}
           transition={{ duration: 1.05, times: [0, 0.35, 0.78, 1] }}
-          className="absolute w-20 h-28 sm:w-24 sm:h-32 mobile-landscape:w-14 mobile-landscape:h-20 rounded-xl border-2 border-[#f6e09e] shadow-[0_0_28px_rgba(246,224,158,0.65)]"
+          className="absolute w-20 h-28 sm:w-24 sm:h-32 mobile-landscape:w-14 mobile-landscape:h-20 rounded-xl border-2 border-brass-bright shadow-[0_0_28px_rgba(246,224,158,0.65)]"
         />
 
         {RIFFLE_CARDS.map((idx) => {
@@ -99,9 +103,10 @@ const RiffleShuffleOverlay: React.FC<{
               }}
               className="card-back absolute w-[var(--pw,68px)] h-[calc(var(--pw,68px)*1.42)] rounded-lg flex items-center justify-center shadow-xl"
             >
-              <span className="text-amber-300/90 text-xs sm:text-sm leading-none">
-                ★
-              </span>
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"
+                className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-brass-bright/90">
+                <path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.58 1.1 6.47L12 17.9l-5.8 3.1 1.1-6.47-4.7-4.58 6.5-.95L12 2.6z" />
+              </svg>
             </motion.div>
           );
         })}
@@ -110,7 +115,7 @@ const RiffleShuffleOverlay: React.FC<{
       <motion.div
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        className="mt-1 glass-pill px-3 py-1 rounded-full border border-[#f6e09e]/50 text-[#f6e09e] text-[10px] sm:text-xs mobile-landscape:text-[9px] font-bold tracking-wide shadow-lg"
+        className="mt-1 hud-pill px-3 py-1 rounded-full border border-brass-bright/50 text-brass-bright text-[10px] sm:text-xs mobile-landscape:text-[9px] font-bold tracking-wide shadow-lg"
       >
         {label}
       </motion.div>
@@ -235,17 +240,17 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
   const modeLabel = formatModeShortLabel(gameMode);
   const poolTarget = gameState.targetPoints ?? 101;
 
-  // Format Wild display for top status pill: e.g. "7♥", "A★", or "Closed"
+  // Format Wild display for top status pill: e.g. "7♥", "A-Joker", or "Closed"
   const wildDisplay = (() => {
     if (isClosedJoker && gameState.wildJokerHidden) {
-      return { text: "Closed", isHidden: true, suitColor: "text-amber-300" };
+      return { text: "Closed", isHidden: true, suitColor: "text-brass-bright" };
     }
     if (!gameState.wildJoker) return null;
     if (
       gameState.wildJoker.isPrintedJoker ||
       gameState.wildJoker.rank === "PRINTED_JOKER"
     ) {
-      return { text: "A★", isHidden: false, suitColor: "text-amber-300" };
+      return { text: "A-Joker", isHidden: false, suitColor: "text-brass-bright" };
     }
     const glyph = SUIT_GLYPH[gameState.wildJoker.suit];
     return {
@@ -276,25 +281,23 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
       </AnimatePresence>
 
       {/* Top Glassmorphic Table Info Pill: {GameMode} · Pool {101|201} · {N}P · Wild {Rank/Suit or Closed} */}
-      <div className="glass-pill px-3 py-1 mobile-landscape:px-2.5 mobile-landscape:py-0.5 rounded-full flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] mobile-landscape:text-[9px] text-slate-200 font-medium shadow max-w-full overflow-hidden">
-        <span className="font-semibold text-amber-200 truncate">
+      <div className="hud-pill px-3 py-1 mobile-landscape:px-2.5 mobile-landscape:py-0.5 rounded-full flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] mobile-landscape:text-[9px] text-ink font-medium shadow max-w-full overflow-hidden">
+        <span className="font-semibold text-brass-bright truncate">
           {modeLabel}
         </span>
-        <span className="text-white/30">·</span>
+        <span className="text-ink/30">·</span>
         <span className="whitespace-nowrap">Pool {poolTarget}</span>
-        <span className="text-white/30">·</span>
-        <span className="whitespace-nowrap font-mono text-emerald-200/95">
+        <span className="text-ink/30">·</span>
+        <span className="whitespace-nowrap font-mono text-sage-bright/95">
           {playerCount}P
         </span>
         {wildDisplay && (
           <>
-            <span className="text-white/30">·</span>
-            <span className="inline-flex items-center gap-1 font-bold whitespace-nowrap text-amber-300">
+            <span className="text-ink/30">·</span>
+            <span className="inline-flex items-center gap-1 font-bold whitespace-nowrap text-brass-bright">
               {wildDisplay.isHidden ? (
                 <HelpCircle className="w-3 h-3 shrink-0" />
-              ) : (
-                <Sparkles className="w-3 h-3 shrink-0" />
-              )}
+              ) : null}
               <span>
                 Wild{" "}
                 <span className={wildDisplay.suitColor}>
@@ -304,8 +307,8 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
             </span>
           </>
         )}
-        <span className="hidden md:inline text-white/30">·</span>
-        <span className="hidden md:inline text-slate-300 whitespace-nowrap">
+        <span className="hidden md:inline text-ink/30">·</span>
+        <span className="hidden md:inline text-ink whitespace-nowrap">
           R{gameState.roundNumber}
         </span>
       </div>
@@ -323,18 +326,18 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ rotateY: 90, opacity: 0 }}
                 transition={{ duration: 0.25 }}
-                className="absolute -left-2 sm:-left-3 mobile-landscape:-left-1.5 top-2 mobile-landscape:top-1 -rotate-90 z-0 transition-transform group-hover:-translate-x-1 pointer-events-none"
-                title="Wildcard Joker is hidden — verify a Pure Sequence to unlock!"
+                className="absolute -left-2 sm:-left-3 mobile-landscape:-left-1.5 top-2 mobile-landscape:top-1 -rotate-90 z-0 pointer-events-none"
+                title="Wildcard Joker is hidden. Verify a Pure Sequence to unlock!"
               >
                 <div className="relative">
                   <Card faceDown size="deck" disabled />
                   <div className="absolute inset-0 flex items-center justify-center">
-                    <span className="text-lg sm:text-xl font-black text-amber-300 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                    <span className="text-lg sm:text-xl font-black text-brass-bright drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
                       ?
                     </span>
                   </div>
                 </div>
-                <div className="absolute -top-2 left-1/2 -translate-x-1/2 bg-slate-950/95 border border-amber-400/75 text-amber-300 text-[7px] sm:text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full shadow leading-none whitespace-nowrap">
+                <div className="absolute -top-2 left-1/2 -translate-x-1/2 bg-canvas/95 border border-brass/75 text-brass-bright text-[7px] sm:text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full shadow leading-none whitespace-nowrap">
                   ? Closed Joker
                 </div>
               </motion.div>
@@ -344,10 +347,10 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
                 initial={{ rotateY: 90, opacity: 0.35, scale: 0.92 }}
                 animate={{ rotateY: 0, opacity: 1, scale: 1 }}
                 transition={{ type: "spring", stiffness: 260, damping: 22 }}
-                className="absolute -left-2 sm:-left-3 mobile-landscape:-left-1.5 top-2 mobile-landscape:top-1 -rotate-90 z-0 transition-transform group-hover:-translate-x-1 pointer-events-none"
+                className="absolute -left-2 sm:-left-3 mobile-landscape:-left-1.5 top-2 mobile-landscape:top-1 -rotate-90 z-0 pointer-events-none"
               >
                 <Card card={gameState.wildJoker} size="deck" disabled />
-                <div className="absolute -top-2 left-1/2 -translate-x-1/2 bg-gradient-to-r from-[#f6e09e] to-[#d4af37] text-slate-950 text-[7px] sm:text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full shadow leading-none whitespace-nowrap">
+                <div className="absolute -top-2 left-1/2 -translate-x-1/2 bg-brass text-canvas text-[7px] sm:text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full shadow leading-none whitespace-nowrap">
                   {isClosedJoker ? "Joker Unlocked" : "Joker"}
                 </div>
               </motion.div>
@@ -387,7 +390,7 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
               }}
               className={`relative rounded-lg transition-all ${
                 canDrawFromClosed
-                  ? "cursor-grab active:cursor-grabbing touch-none can-draw ring-2 ring-[#f6e09e] hover:scale-105"
+                  ? "cursor-grab active:cursor-grabbing touch-none can-draw ring-2 ring-[#f6e09e] "
                   : closedDimmed
                   ? "not-draw cursor-default"
                   : "cursor-default"
@@ -404,18 +407,18 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
             >
               <Card faceDown size="deck" disabled={!canDrawFromClosed} />
               {/* Remaining Deck Count Badge */}
-              <div className="absolute -top-2 -right-2 bg-slate-950/95 text-[#f6e09e] border border-[#d4af37]/60 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-mono font-bold px-1.5 py-0.5 rounded-full shadow-lg leading-none pointer-events-none">
+              <div className="absolute -top-2 -right-2 bg-canvas/95 text-brass-bright border border-brass-deep/60 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-mono font-bold px-1.5 py-0.5 rounded-full shadow-lg leading-none pointer-events-none">
                 {gameState.closedDeckCount}
               </div>
               {isMustDrawPhase && (
-                <div className="pointer-events-none absolute -bottom-2 left-1/2 -translate-x-1/2 z-20 px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[7px] sm:text-[8px] font-black uppercase tracking-wider whitespace-nowrap shadow-lg animate-pulse">
+                <div className="pointer-events-none absolute -bottom-2 left-1/2 -translate-x-1/2 z-20 px-1.5 py-0.5 rounded-full bg-brass text-canvas text-[7px] sm:text-[8px] font-black uppercase tracking-wider whitespace-nowrap shadow-lg animate-pulse">
                   Draw Closed
                 </div>
               )}
             </div>
           </div>
 
-          <span className="mt-1.5 mobile-landscape:mt-1 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-bold uppercase tracking-wider text-emerald-100/80 leading-none">
+          <span className="mt-1.5 mobile-landscape:mt-1 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-bold uppercase tracking-wider text-sage-bright/80 leading-none">
             Closed Deck
           </span>
         </div>
@@ -457,17 +460,17 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
               className={`pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 z-40 px-2.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider whitespace-nowrap shadow-lg transition-all ${
                 draggingMatchesOpenInLeastCount
                   ? isDiscardZoneHovered
-                    ? "bg-emerald-400 text-slate-950 scale-110"
-                    : "bg-emerald-500/90 text-slate-950"
+                    ? "bg-sage text-canvas scale-110"
+                    : "bg-sage/90 text-canvas"
                   : isDiscardZoneHovered
-                  ? "bg-amber-400 text-slate-950 scale-110"
-                  : "bg-amber-500/85 text-slate-950/90 opacity-90"
+                  ? "bg-brass text-canvas scale-110"
+                  : "bg-brass/85 text-canvas/90 opacity-90"
               }`}
             >
               {draggingMatchesOpenInLeastCount
                 ? draggingCardCount > 1
-                  ? `Drop Match (${draggingCardCount}) ✓`
-                  : "Drop Match (No Draw!) ✓"
+                  ? `Drop Match (${draggingCardCount})`
+                  : "Drop Match (No Draw!)"
                 : draggingCardCount > 1
                 ? `Drop to Discard (${draggingCardCount})`
                 : "Drop to Discard"}
@@ -484,9 +487,9 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
                 transition={{ duration: 0.16 }}
                 onMouseEnter={() => setRecentHoverOpen(true)}
                 onMouseLeave={() => setRecentHoverOpen(false)}
-                className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 z-50 glass-panel rounded-xl px-2.5 py-2 border border-amber-400/45 shadow-2xl whitespace-nowrap"
+                className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 z-50 hud-panel rounded-xl px-2.5 py-2 border border-brass/45 shadow-2xl whitespace-nowrap"
               >
-                <div className="text-[9px] uppercase tracking-wider font-bold text-amber-300 mb-1.5 text-center flex items-center justify-center gap-1">
+                <div className="text-[9px] uppercase tracking-wider font-bold text-brass-bright mb-1.5 text-center flex items-center justify-center gap-1">
                   <span>↺</span>
                   <span>Last {recentDiscards.length} Discards</span>
                 </div>
@@ -496,10 +499,10 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
                     return (
                       <span
                         key={`${rc.id}-${i}`}
-                        className={`px-1.5 py-0.5 rounded-md bg-slate-950/90 border text-[10px] sm:text-[11px] font-bold font-mono flex items-center gap-0.5 ${
+                        className={`px-1.5 py-0.5 rounded-md bg-canvas/90 border text-[10px] sm:text-[11px] font-bold font-mono flex items-center gap-0.5 ${
                           i === 0
-                            ? "border-[#f6e09e]/80 text-white shadow-[0_0_8px_rgba(246,224,158,0.28)]"
-                            : "border-white/15 text-slate-300"
+                            ? "border-brass-bright/80 text-ink shadow-[0_0_8px_rgba(246,224,158,0.28)]"
+                            : "border-ink/15 text-ink"
                         }`}
                       >
                         <span>{rc.isPrintedJoker ? "JKR" : rc.rank}</span>
@@ -548,13 +551,13 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
             }}
             className={`relative z-10 rounded-lg transition-all ${
               isDiscardZoneHovered && isDiscardPhase
-                ? "ring-4 ring-amber-400 shadow-[0_0_28px_rgba(251,191,36,0.75)]"
+                ? "ring-4 ring-brass shadow-[0_0_28px_rgba(251,191,36,0.75)]"
                 : isDiscardZoneActive
-                ? "ring-2 ring-amber-400/75 shadow-[0_0_18px_rgba(251,191,36,0.4)]"
+                ? "ring-2 ring-brass/30 shadow-[0_0_18px_rgba(251,191,36,0.4)]"
                 : canDrawFromOpen
-                ? "cursor-grab active:cursor-grabbing touch-none can-draw ring-2 ring-[#f6e09e] hover:scale-105"
+                ? "cursor-grab active:cursor-grabbing touch-none can-draw ring-2 ring-[#f6e09e] "
                 : isDrawPhase && isOpenJokerLocked
-                ? "cursor-not-allowed not-draw ring-1 ring-amber-500/45"
+                ? "cursor-not-allowed not-draw ring-1 ring-brass-deep/60"
                 : openDimmed
                 ? "not-draw cursor-default"
                 : "cursor-default"
@@ -589,7 +592,7 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
                   />
                 </motion.div>
               ) : (
-                <div className="w-[var(--pw,72px)] h-[calc(var(--pw,72px)*1.42)] rounded-lg border-2 border-dashed border-white/20 bg-black/15 flex items-center justify-center text-slate-400 text-[9px] text-center px-1">
+                <div className="w-[var(--pw,72px)] h-[calc(var(--pw,72px)*1.42)] rounded-lg border-2 border-dashed border-ink/20 bg-black/15 flex items-center justify-center text-ink-muted text-[9px] text-center px-1">
                   Open Pile
                 </div>
               )}
@@ -598,7 +601,7 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
             {/* Lock Badge when Open Pile Joker is locked */}
             {isOpenJokerLocked && !isDiscardZoneActive && (
               <div
-                className="pointer-events-none absolute -bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-slate-950/95 border border-amber-400/65 text-amber-300 text-[7px] sm:text-[8px] font-black uppercase tracking-wider whitespace-nowrap shadow-lg"
+                className="pointer-events-none absolute -bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-canvas/95 border border-brass/65 text-brass-bright text-[7px] sm:text-[8px] font-black uppercase tracking-wider whitespace-nowrap shadow-lg"
                 title="Cannot pick a Joker from the Open Pile"
               >
                 <Lock className="w-2.5 h-2.5 shrink-0" />
@@ -612,7 +615,7 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
               (canPickInitialOpenJoker || isClosedJokerOpenPickupFree) &&
               !isDiscardZoneActive && (
                 <div
-                  className="pointer-events-none absolute -bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-950/95 border border-emerald-400/75 text-emerald-200 text-[7px] sm:text-[8px] font-black uppercase tracking-wider whitespace-nowrap shadow-lg"
+                  className="pointer-events-none absolute -bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-surface-2/95 border border-sage/75 text-sage-bright text-[7px] sm:text-[8px] font-black uppercase tracking-wider whitespace-nowrap shadow-lg"
                   title={
                     isClosedJokerOpenPickupFree
                       ? "Open Pile Jokers are pickable until all players unlock the Closed Joker"
@@ -621,14 +624,14 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
                 >
                   <span>
                     {isClosedJokerOpenPickupFree
-                      ? "Open Joker ✓"
-                      : "1st Turn Joker ✓"}
+                      ? "Open Joker"
+                      : "1st Turn Joker"}
                   </span>
                 </div>
               )}
 
             {/* Discard Count Badge (Top-Right) */}
-            <div className="absolute -top-2 -right-2 bg-slate-950/95 text-emerald-300 border border-emerald-400/45 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-mono font-bold px-1.5 py-0.5 rounded-full shadow-lg leading-none pointer-events-none">
+            <div className="absolute -top-2 -right-2 bg-canvas/95 text-sage-bright border border-sage/45 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-mono font-bold px-1.5 py-0.5 rounded-full shadow-lg leading-none pointer-events-none">
               {gameState.discardPileCount}
             </div>
 
@@ -647,8 +650,8 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
                 }}
                 className={`absolute -bottom-2 -right-2 z-30 w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-[11px] sm:text-xs font-black border shadow-lg transition active:scale-90 ${
                   isRecentPopoverOpen
-                    ? "bg-gradient-to-r from-[#f6e09e] to-[#d4af37] text-slate-950 border-amber-200"
-                    : "bg-slate-950/95 hover:bg-slate-800 text-[#f6e09e] border-amber-400/60"
+                    ? "bg-brass text-canvas border-brass"
+                    : "bg-canvas/95 hover:bg-surface-2 text-brass-bright border-brass/60"
                 }`}
               >
                 ↺
@@ -656,7 +659,7 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
             )}
           </div>
 
-          <span className="mt-1.5 mobile-landscape:mt-1 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-bold uppercase tracking-wider text-emerald-100/80 leading-none">
+          <span className="mt-1.5 mobile-landscape:mt-1 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-bold uppercase tracking-wider text-sage-bright/80 leading-none">
             Open Pile
           </span>
         </div>
@@ -699,7 +702,7 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
                 }}
                 className={`relative z-10 rounded-lg transition-all ${
                   canPickPreviousOpen
-                    ? "cursor-grab active:cursor-grabbing touch-none can-draw ring-2 ring-[#f6e09e] hover:scale-105"
+                    ? "cursor-grab active:cursor-grabbing touch-none can-draw ring-2 ring-[#f6e09e] "
                     : "not-draw cursor-default"
                 } ${
                   activeDrag?.kind === "DRAW_OPEN" ? "opacity-60 scale-95" : ""
@@ -716,12 +719,12 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
                   disabled={!canPickPreviousOpen}
                 />
                 {canPickPreviousOpen && (
-                  <div className="pointer-events-none absolute -bottom-2 left-1/2 -translate-x-1/2 z-20 px-1.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[7px] sm:text-[8px] font-black uppercase tracking-wider whitespace-nowrap shadow-lg animate-pulse">
+                  <div className="pointer-events-none absolute -bottom-2 left-1/2 -translate-x-1/2 z-20 px-1.5 py-0.5 rounded-full bg-sage text-canvas text-[7px] sm:text-[8px] font-black uppercase tracking-wider whitespace-nowrap shadow-lg animate-pulse">
                     Pick Prev
                   </div>
                 )}
               </div>
-              <span className="mt-1.5 mobile-landscape:mt-1 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-bold uppercase tracking-wider text-emerald-200 leading-none">
+              <span className="mt-1.5 mobile-landscape:mt-1 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-bold uppercase tracking-wider text-sage-bright leading-none">
                 Prev Open
               </span>
             </div>
@@ -759,8 +762,8 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
               <div
                 className={`pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 z-40 px-2.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider whitespace-nowrap shadow-lg transition-all ${
                   isDeclareZoneHovered
-                    ? "bg-emerald-400 text-slate-950 scale-110"
-                    : "bg-emerald-500/85 text-slate-950/90 opacity-90"
+                    ? "bg-sage text-canvas scale-110"
+                    : "bg-sage/85 text-canvas/90 opacity-90"
                 }`}
               >
                 Drop to Declare
@@ -773,14 +776,14 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
               disabled={!isDiscardPhase && !isDraggingHandCard}
               className={`w-[var(--pw,72px)] h-[calc(var(--pw,72px)*1.42)] rounded-lg border-2 border-dashed flex flex-col items-center justify-center gap-1 px-1 text-center transition-all ${
                 isDeclareZoneHovered && isDiscardPhase
-                  ? "border-emerald-300 bg-emerald-500/30 text-emerald-100 scale-105 ring-4 ring-emerald-400/80 shadow-[0_0_28px_rgba(52,211,153,0.7)]"
+                  ? "border-sage-bright/70 bg-sage/30 text-sage-bright scale-105 ring-4 ring-sage/70 shadow-[0_0_28px_rgba(0,0,0,0.45)]"
                   : isDraggingHandCard && isDiscardPhase
-                  ? "border-emerald-400/80 bg-emerald-500/15 text-emerald-200 ring-2 ring-emerald-400/50 shadow-[0_0_16px_rgba(52,211,153,0.35)]"
+                  ? "border-sage/80 bg-sage/15 text-sage-bright ring-2 ring-sage/50 shadow-[0_0_16px_rgba(0,0,0,0.45)]"
                   : isDeclareZoneHovered && !isDiscardPhase
-                  ? "border-red-400/80 bg-red-500/15 text-red-200"
+                  ? "border-red-400/80 bg-clay/15 text-clay-bright"
                   : isDiscardPhase
-                  ? "border-[#f6e09e] bg-amber-500/15 hover:bg-amber-500/25 text-[#f6e09e] cursor-pointer shadow-[0_0_20px_rgba(212,175,55,0.3)] hover:scale-105"
-                  : "border-[#d4af37]/35 bg-black/15 text-[#d4af37]/55 cursor-not-allowed not-draw"
+                  ? "border-brass-bright bg-brass/15 hover:bg-brass/25 text-brass-bright cursor-pointer shadow-[0_0_20px_rgba(0,0,0,0.45)] "
+                  : "border-brass-deep/35 bg-black/15 text-brass/55 cursor-not-allowed not-draw"
               }`}
               title={
                 isDiscardPhase
@@ -796,7 +799,7 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
               </span>
             </button>
 
-            <span className="mt-1.5 mobile-landscape:mt-1 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-bold uppercase tracking-wider text-amber-200/75 leading-none">
+            <span className="mt-1.5 mobile-landscape:mt-1 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-bold uppercase tracking-wider text-brass-bright/75 leading-none">
               Declare
             </span>
           </div>
@@ -805,21 +808,21 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
 
       {/* Bottom Center Live Step Status Pill */}
       <div
-        className={`glass-pill px-3.5 py-1 mobile-landscape:px-2.5 mobile-landscape:py-0.5 rounded-full text-[10px] sm:text-xs mobile-landscape:text-[9px] font-semibold flex items-center gap-1.5 shadow max-w-full truncate ${
+        className={`hud-pill px-3.5 py-1 mobile-landscape:px-2.5 mobile-landscape:py-0.5 rounded-full text-[10px] sm:text-xs mobile-landscape:text-[9px] font-semibold flex items-center gap-1.5 shadow max-w-full truncate ${
           isMustDrawPhase
-            ? "border-emerald-300/80 text-emerald-200"
+            ? "border-sage-bright/70/80 text-sage-bright"
             : isMyTurn
-            ? "border-[#f6e09e]/65 text-[#f6e09e]"
-            : "border-white/10 text-slate-200"
+            ? "border-brass-bright/65 text-brass-bright"
+            : "border-ink/10 text-ink"
         }`}
       >
         <span
           className={`w-2 h-2 rounded-full shrink-0 ${
             isMustDrawPhase
-              ? "bg-emerald-300 animate-ping"
+              ? "bg-sage"
               : isMyTurn
-              ? "bg-[#f6e09e] animate-pulse"
-              : "bg-emerald-400"
+              ? "bg-brass-bright animate-pulse"
+              : "bg-sage"
           }`}
         />
         {isMustDrawPhase ? (
@@ -840,7 +843,7 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
           </span>
         ) : activePlayer ? (
           <span className="truncate">
-            <strong className="text-white">{activePlayer.username}</strong>&apos;s
+            <strong className="text-ink">{activePlayer.username}</strong>&apos;s
             turn ·{" "}
             {gameState.turnPhase === "MUST_DRAW"
               ? "Must Draw"

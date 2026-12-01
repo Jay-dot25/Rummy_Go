@@ -9,10 +9,8 @@ export interface BlendshapeCategory {
 
 export interface PokerFaceMeta {
   vibe: PokerFaceVibe;
-  emoji: string;
   label: string;
-  displayText: string;
-  /** Tailwind styling classes for the VideoTile glassmorphic pill */
+  /** Tailwind styling classes for the VideoTile vibe pill */
   pillClass: string;
   /** Hex/RGBA colors for HTML5 Canvas Polaroid stamping */
   canvasBg: string;
@@ -30,47 +28,35 @@ export const VALID_POKER_FACE_VIBES: readonly PokerFaceVibe[] = [
 export const POKER_FACE_META: Record<PokerFaceVibe, PokerFaceMeta> = {
   STONE_COLD: {
     vibe: "STONE_COLD",
-    emoji: "🗿",
     label: "Stone Cold",
-    displayText: "🗿 Stone Cold",
-    pillClass:
-      "bg-slate-950/75 border-slate-300/35 text-slate-100 shadow-[0_2px_10px_rgba(0,0,0,0.45)]",
-    canvasBg: "rgba(15, 23, 42, 0.88)",
-    canvasBorder: "rgba(203, 213, 225, 0.55)",
-    canvasText: "#f1f5f9",
+    pillClass: "bg-surface-2 border-line-strong text-ink",
+    canvasBg: "rgba(22, 29, 24, 0.92)",
+    canvasBorder: "rgba(234, 230, 217, 0.35)",
+    canvasText: "#EAE6D9",
   },
   SMIRK: {
     vibe: "SMIRK",
-    emoji: "😏",
     label: "Sus Smirk",
-    displayText: "😏 Sus Smirk",
-    pillClass:
-      "bg-amber-950/80 border-amber-300/55 text-amber-100 shadow-[0_2px_12px_rgba(245,158,11,0.3)]",
-    canvasBg: "rgba(69, 26, 3, 0.90)",
-    canvasBorder: "rgba(252, 211, 77, 0.72)",
-    canvasText: "#fef3c7",
+    pillClass: "bg-[#241F12] border-brass-deep text-brass-bright",
+    canvasBg: "rgba(36, 31, 18, 0.92)",
+    canvasBorder: "rgba(200, 162, 78, 0.55)",
+    canvasText: "#DCC07A",
   },
   SWEATING: {
     vibe: "SWEATING",
-    emoji: "😅",
     label: "Sweating",
-    displayText: "😅 Sweating",
-    pillClass:
-      "bg-sky-950/80 border-sky-300/55 text-sky-100 shadow-[0_2px_12px_rgba(56,189,248,0.3)]",
-    canvasBg: "rgba(8, 47, 73, 0.90)",
-    canvasBorder: "rgba(125, 211, 252, 0.72)",
-    canvasText: "#e0f2fe",
+    pillClass: "bg-[#18242C] border-steel-deep text-steel-bright",
+    canvasBg: "rgba(24, 36, 44, 0.92)",
+    canvasBorder: "rgba(110, 140, 168, 0.55)",
+    canvasText: "#9DB4CC",
   },
   SHOCKED: {
     vibe: "SHOCKED",
-    emoji: "😱",
     label: "Shocked",
-    displayText: "😱 Shocked",
-    pillClass:
-      "bg-rose-950/85 border-rose-300/60 text-rose-100 shadow-[0_2px_12px_rgba(244,63,94,0.38)]",
-    canvasBg: "rgba(76, 5, 25, 0.92)",
-    canvasBorder: "rgba(253, 164, 175, 0.78)",
-    canvasText: "#ffe4e6",
+    pillClass: "bg-[#26161A] border-clay-deep text-clay-bright",
+    canvasBg: "rgba(38, 22, 26, 0.92)",
+    canvasBorder: "rgba(182, 84, 62, 0.6)",
+    canvasText: "#CE8B74",
   },
 };
 

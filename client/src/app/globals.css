@@ -3,15 +3,27 @@
 @tailwind utilities;
 
 :root {
-  --foreground-rgb: 255, 255, 255;
-  --background-start-rgb: 9, 9, 11;
-  --background-end-rgb: 0, 0, 0;
-  --gold-light: #f6e09e;
-  --gold-mid: #d4af37;
-  --gold-dark: #8c6b1c;
-  --felt-center: #116947;
-  --felt-mid: #0a4930;
-  --felt-edge: #052619;
+  --foreground-rgb: 234, 230, 217;
+  /* RummyGo design tokens: felt, brass, ink. Restrained, table-first palette. */
+  --ink: #EAE6D9;
+  --ink-muted: #A3A08E;
+  --canvas: #101512;
+  --surface: #161D18;
+  --surface-2: #1C2420;
+  --surface-3: #222B26;
+  --line: rgba(234, 230, 217, 0.10);
+  --line-strong: rgba(234, 230, 217, 0.18);
+  --brass: #C8A24E;
+  --brass-bright: #DCC07A;
+  --brass-deep: #8F7032;
+  --felt-center: #1B4630;
+  --felt-mid: #143222;
+  --felt-edge: #0F2418;
+  --rail: #1C1712;
+  --rail-hi: #241E17;
+  --outer: #221B14;
+  --danger: #B6543E;
+  --ok: #4E8A5F;
 
   /* Default Dynamic Table Sizing Custom Properties (fallback outside data-players) */
   --tw: clamp(195px, 31vw, 440px);
@@ -25,109 +37,79 @@
 }
 
 [data-felt-theme="emerald"] {
-  --felt-center: #116947;
-  --felt-mid: #0a4930;
-  --felt-edge: #052619;
+  --felt-center: #1B4630;
+  --felt-mid: #143222;
+  --felt-edge: #0F2418;
 }
 
 [data-felt-theme="royal"] {
-  --felt-center: #134e7a;
-  --felt-mid: #0b3252;
-  --felt-edge: #061c30;
+  --felt-center: #1B3A52;
+  --felt-mid: #12293B;
+  --felt-edge: #0C1B29;
 }
 
 [data-felt-theme="burgundy"] {
-  --felt-center: #6b182c;
-  --felt-mid: #470f1d;
-  --felt-edge: #26070f;
+  --felt-center: #4E1E28;
+  --felt-mid: #38141D;
+  --felt-edge: #230B11;
 }
 
 body {
-  color: rgb(var(--foreground-rgb));
-  background: #09090b;
+  color: var(--ink);
+  background: var(--canvas);
   min-height: 100dvh;
-  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Open Sans", "Helvetica Neue", sans-serif;
+  font-family: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-feature-settings: "tnum" 1;
   user-select: none;
   overflow-x: hidden;
 }
 
-.font-serif-luxury {
-  font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+.font-display {
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-optical-sizing: auto;
 }
 
-/* RummyGo Dark Radial Table Backdrop */
-.royal-backdrop {
-  background: radial-gradient(circle at 50% 42%, #182235 0%, #0b101b 55%, #05080f 100%);
-}
-
-/* =========================================================================
-   3-Layer Brass / Leather / Radial Felt Oval Table (.t-outer -> .t-rail -> .t-felt)
-   ========================================================================= */
+/* Flat felt table: no gradients. Depth comes from a single inner shadow. */
 .t-outer,
 .rummy-table-outer {
-  background: linear-gradient(145deg, #2b231d 0%, #14100d 45%, #3a2e1a 100%);
+  background: var(--outer);
+  border: 1px solid rgba(200, 162, 78, 0.35);
   box-shadow:
-    0 24px 64px rgba(0, 0, 0, 0.85),
-    0 0 0 1px rgba(212, 175, 55, 0.38),
-    inset 0 2px 4px rgba(246, 224, 158, 0.28);
+    0 24px 56px rgba(0, 0, 0, 0.55),
+    inset 0 2px 2px rgba(234, 230, 217, 0.08);
 }
 
 .t-rail,
 .rummy-table-rail {
-  background: linear-gradient(180deg, #1b1715 0%, #0e0c0b 100%);
-  box-shadow:
-    inset 0 4px 12px rgba(0, 0, 0, 0.9),
-    inset 0 -2px 6px rgba(212, 175, 55, 0.22);
+  background: var(--rail);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.55);
 }
 
 .t-felt,
 .rummy-felt {
-  background: radial-gradient(
-    ellipse at 50% 46%,
-    var(--felt-center) 0%,
-    var(--felt-mid) 58%,
-    var(--felt-edge) 100%
-  );
-  box-shadow:
-    inset 0 0 60px rgba(0, 0, 0, 0.65),
-    inset 0 0 0 1px rgba(246, 224, 158, 0.14);
+  background: var(--felt-mid);
+  box-shadow: inset 0 0 0 1px rgba(234, 230, 217, 0.07);
   position: relative;
-}
-
-.t-felt::before,
-.rummy-felt::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0);
-  background-size: 10px 10px;
-  pointer-events: none;
 }
 
 .rummy-felt-inner-ring {
   position: absolute;
   inset: 12px;
   border-radius: inherit;
-  border: 1.5px solid rgba(212, 175, 55, 0.25);
-  box-shadow: inset 0 0 24px rgba(212, 175, 55, 0.06);
+  border: 1px solid rgba(200, 162, 78, 0.32);
   pointer-events: none;
 }
 
-/* Glassmorphism HUD Panels */
-.glass-panel {
-  background: rgba(13, 19, 31, 0.76);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+/* Solid HUD panels (replace glassmorphism) */
+.hud-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
 }
 
-.glass-pill {
-  background: rgba(15, 23, 42, 0.72);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+.hud-pill {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
 }
 
 /* =========================================================================
@@ -189,7 +171,7 @@ body {
   --ch: clamp(64px, 5.6vw, 82px);
 }
 
-/* Compact Video Mode — scales opponent tiles cleanly to 0.86 */
+/* Compact Video Mode: scales opponent tiles cleanly to 0.86 */
 body.compact,
 [data-compact-video="true"] {
   --compact-scale: 0.86;
@@ -244,7 +226,7 @@ body.compact,
   }
 }
 
-/* Compact Mobile Landscape Overrides (e.g. 844x390, 667x375) — strictly zero-scroll */
+/* Compact Mobile Landscape Overrides (e.g. 844x390, 667x375): strictly zero-scroll */
 @media (max-height: 520px) and (orientation: landscape) {
   [data-players="2"] {
     --tw: clamp(148px, 30vw, 248px);
@@ -434,31 +416,18 @@ body.compact,
   height: var(--lh);
 }
 
-.video-tile:hover {
-  transform: translateY(-2px);
-}
-
-.video-tile.is-active-turn {
-  transform: scale(1.04);
-}
-
-.video-tile.is-active-turn:hover {
-  transform: scale(1.04) translateY(-2px);
+.video-tile.is-active-turn .video-feed-inner {
+  border-color: var(--brass);
+  box-shadow: 0 0 0 1.5px var(--brass), 0 12px 28px rgba(0, 0, 0, 0.5);
 }
 
 .video-feed-inner {
-  border-radius: 14px;
+  border-radius: 10px;
   overflow: hidden;
-  border: 1.5px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
-}
-
-.video-tile.is-active-turn .video-feed-inner {
-  border-color: rgba(246, 224, 158, 0.92);
-  box-shadow:
-    0 0 24px rgba(212, 175, 55, 0.48),
-    0 12px 28px rgba(0, 0, 0, 0.65);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  transition: border-color 0.25s ease;
 }
 
 .turn-timer-svg {
@@ -472,12 +441,11 @@ body.compact,
 
 .turn-timer-rect {
   fill: none;
-  stroke: url(#goldTimerGrad);
+  stroke: var(--brass);
   stroke-width: 3.5;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
   transition: stroke-dashoffset 0.25s linear;
-  filter: drop-shadow(0 0 6px rgba(246, 224, 158, 0.85));
 }
 
 .turn-timer-rect.no-anim {
@@ -510,7 +478,7 @@ body.compact,
 }
 
 /* Floating Emoji Reaction Animation */
-@keyframes floatEmoji {
+@keyframes floatToken {
   0% {
     opacity: 0;
     transform: translate(-50%, 8px) scale(0.6);
@@ -529,42 +497,26 @@ body.compact,
   }
 }
 
-.floating-emoji {
+.floating-token {
   animation: floatEmoji 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Ornate RummyGo Card Back — Royal Navy & Gold Filigree */
+/* RummyGo Card Back: flat academy navy with a single brass ring */
 .card-back {
-  background:
-    radial-gradient(circle at 50% 50%, rgba(246, 224, 158, 0.28) 0%, transparent 56%),
-    repeating-linear-gradient(
-      45deg,
-      rgba(212, 175, 55, 0.16) 0px,
-      rgba(212, 175, 55, 0.16) 1.5px,
-      transparent 1.5px,
-      transparent 6px
-    ),
-    repeating-linear-gradient(
-      -45deg,
-      rgba(212, 175, 55, 0.16) 0px,
-      rgba(212, 175, 55, 0.16) 1.5px,
-      transparent 1.5px,
-      transparent 6px
-    ),
-    linear-gradient(155deg, #132145 0%, #0a1228 54%, #1b1334 100%);
-  border: 2px solid #ecd9a8;
+  background: #141F38;
+  border: 1px solid #C8A24E;
   box-shadow:
-    inset 0 0 0 2.5px #0b132a,
-    inset 0 0 0 4px rgba(212, 175, 55, 0.65),
-    0 8px 18px rgba(0, 0, 0, 0.48);
+    inset 0 0 0 3px #141F38,
+    inset 0 0 0 5px rgba(200, 162, 78, 0.85),
+    0 8px 18px rgba(0, 0, 0, 0.4);
 }
 
-/* Bespoke RummyGo Warm Ivory Card Face */
+/* RummyGo warm ivory card face (flat) */
 .card-royal-face {
-  background: linear-gradient(180deg, #fcf9f0 0%, #f8f2e4 58%, #efe5cf 100%);
+  background: #F7F1E3;
   box-shadow:
-    inset 0 0 0 1px rgba(212, 175, 55, 0.28),
-    0 6px 16px rgba(0, 0, 0, 0.45);
+    inset 0 0 0 1px rgba(143, 112, 50, 0.35),
+    0 6px 14px rgba(0, 0, 0, 0.4);
 }
 
 /* Turn-Start Golden Inner-Edge Viewport Flash (0.8s) */
@@ -581,9 +533,7 @@ body.compact,
 }
 
 .turn-edge-flash {
-  box-shadow:
-    inset 0 0 0 4px rgba(246, 224, 158, 0.9),
-    inset 0 0 56px 14px rgba(212, 175, 55, 0.45);
+  box-shadow: inset 0 0 0 3px var(--brass);
   animation: turnEdgeFlash 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
@@ -620,19 +570,9 @@ body.compact,
 }
 
 /* Visual Draw Phase Cues (.can-draw & .not-draw) */
-@keyframes deckPulse {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(246, 224, 158, 0.62), 0 10px 24px rgba(0, 0, 0, 0.5);
-  }
-  50% {
-    box-shadow: 0 0 0 9px rgba(246, 224, 158, 0), 0 10px 28px rgba(212, 175, 55, 0.5);
-  }
-}
-
 .can-draw,
 .draw-highlight {
-  animation: deckPulse 1.55s ease-in-out infinite;
-  box-shadow: 0 0 0 2px rgba(246, 224, 158, 0.85), 0 10px 24px rgba(212, 175, 55, 0.35);
+  box-shadow: 0 0 0 2px var(--brass), 0 10px 24px rgba(0, 0, 0, 0.45);
 }
 
 .not-draw {
@@ -653,10 +593,26 @@ body.compact,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(212, 175, 55, 0.35);
+  background: rgba(234, 230, 217, 0.18);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(212, 175, 55, 0.65);
+  background: rgba(200, 162, 78, 0.55);
+}
+
+/* Skeleton loaders: flat two-tone pulse, no gradients */
+.skeleton {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
 }

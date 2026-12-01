@@ -101,7 +101,8 @@ test("pokerFace.ts: classifyBlendshapes accurately detects STONE_COLD, SMIRK, SW
   const neutralEmpty = classifyBlendshapes([]);
   assert.equal(neutralEmpty.vibe, "STONE_COLD");
   assert.ok(neutralEmpty.confidence >= 0.55);
-  assert.equal(POKER_FACE_META.STONE_COLD.displayText, "🗿 Stone Cold");
+  assert.equal(POKER_FACE_META.STONE_COLD.label, "Stone Cold");
+  assert.ok(!/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(POKER_FACE_META.STONE_COLD.label), "label must not contain emoji");
 
   const neutralCalm = classifyBlendshapes(
     makeBlendshapes({
@@ -128,7 +129,8 @@ test("pokerFace.ts: classifyBlendshapes accurately detects STONE_COLD, SMIRK, SW
   );
   assert.equal(asymSmirk.vibe, "SMIRK");
   assert.ok(asymSmirk.confidence >= 0.45);
-  assert.equal(POKER_FACE_META.SMIRK.displayText, "😏 Sus Smirk");
+  assert.equal(POKER_FACE_META.SMIRK.label, "Sus Smirk");
+  assert.ok(!/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(POKER_FACE_META.SMIRK.label), "label must not contain emoji");
 
   // 3. Elevated symmetric smile -> SMIRK
   const fullSmirk = classifyBlendshapes(
@@ -151,7 +153,8 @@ test("pokerFace.ts: classifyBlendshapes accurately detects STONE_COLD, SMIRK, SW
   );
   assert.equal(sweatingBrows.vibe, "SWEATING");
   assert.ok(sweatingBrows.confidence >= 0.45);
-  assert.equal(POKER_FACE_META.SWEATING.displayText, "😅 Sweating");
+  assert.equal(POKER_FACE_META.SWEATING.label, "Sweating");
+  assert.ok(!/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(POKER_FACE_META.SWEATING.label), "label must not contain emoji");
 
   const sweatingLips = classifyBlendshapes(
     makeBlendshapes({
@@ -174,7 +177,8 @@ test("pokerFace.ts: classifyBlendshapes accurately detects STONE_COLD, SMIRK, SW
   );
   assert.equal(shocked.vibe, "SHOCKED");
   assert.ok(shocked.confidence >= 0.6);
-  assert.equal(POKER_FACE_META.SHOCKED.displayText, "😱 Shocked");
+  assert.equal(POKER_FACE_META.SHOCKED.label, "Shocked");
+  assert.ok(!/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(POKER_FACE_META.SHOCKED.label), "label must not contain emoji");
 });
 
 test("pokerFace.ts: PokerFaceSmoother applies 3-frame rolling average and 1.5s debounce", () => {

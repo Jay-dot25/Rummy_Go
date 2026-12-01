@@ -1,7 +1,9 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Ungroup } from "lucide-react";
+import {
+  Ungroup
+} from "@/components/icons";
 import React from "react";
 import {
   parseDragDataTransfer,
@@ -57,24 +59,24 @@ export const MeldGroupView: React.FC<MeldGroupProps> = ({
 
   const badgeConfig = {
     PURE_SEQUENCE: {
-      label: "Pure Sequence ✓",
-      shortLabel: "Pure ✓",
-      color: "bg-emerald-500/25 text-emerald-200 border-emerald-400/60",
+      label: "Pure Sequence",
+      shortLabel: "Pure",
+      color: "bg-sage/25 text-sage-bright border-sage/60",
     },
     IMPURE_SEQUENCE: {
-      label: "Impure Sequence ✓",
-      shortLabel: "Impure ✓",
-      color: "bg-sky-500/25 text-sky-200 border-sky-400/60",
+      label: "Impure Sequence",
+      shortLabel: "Impure",
+      color: "bg-steel/25 text-steel-bright border-steel/60",
     },
     SET: {
-      label: "Set ✓",
-      shortLabel: "Set ✓",
-      color: "bg-purple-500/25 text-purple-200 border-purple-400/60",
+      label: "Set",
+      shortLabel: "Set",
+      color: "bg-brass-deep/25 text-brass-bright border-brass-deep/60",
     },
     INVALID: {
       label: "Ungrouped",
       shortLabel: `${cards.length}c`,
-      color: "bg-slate-800/80 text-slate-300 border-white/15",
+      color: "bg-surface-2/80 text-ink border-ink/15",
     },
   }[meld.type];
 
@@ -124,13 +126,13 @@ export const MeldGroupView: React.FC<MeldGroupProps> = ({
       className={`flex flex-col items-center px-1.5 py-1 mobile-landscape:px-1 mobile-landscape:py-0.5 rounded-xl mobile-landscape:rounded-lg border transition-all shrink-0 ${
         isGroupHovered
           ? isDrawDrag
-            ? "bg-emerald-900/55 border-emerald-300 ring-2 ring-emerald-400/60 shadow-[0_0_16px_rgba(52,211,153,0.35)]"
-            : "bg-emerald-900/50 border-[#f6e09e] ring-2 ring-[#f6e09e]/60"
+            ? "bg-surface-3/55 border-sage-bright/70 ring-2 ring-sage/60 shadow-[0_0_16px_rgba(0,0,0,0.45)]"
+            : "bg-surface-3/50 border-brass-bright ring-2 ring-brass/25"
           : canTapMoveSelectedHere
-          ? "bg-amber-950/35 border-[#f6e09e]/55 shadow-[0_0_12px_rgba(246,224,158,0.18)]"
+          ? "bg-surface-2/35 border-brass-bright/55 shadow-[0_0_12px_rgba(246,224,158,0.18)]"
           : isDrawDrag
-          ? "bg-slate-900/60 border-emerald-400/35"
-          : "bg-slate-950/45 border-white/10"
+          ? "bg-surface/60 border-sage/35"
+          : "bg-canvas/45 border-ink/10"
       }`}
     >
       {/* Colored Meld Validation Pill (clickable "+ Move here" when cards are selected) & Optional Ungroup Button */}
@@ -143,7 +145,7 @@ export const MeldGroupView: React.FC<MeldGroupProps> = ({
               onMoveSelectedHere?.();
             }}
             title={`Move ${selectedCardIds.length} selected card(s) into this group`}
-            className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-black px-2 py-0.5 mobile-landscape:px-1.5 rounded-full border border-[#f6e09e] bg-gradient-to-r from-[#f6e09e] to-[#d4af37] text-slate-950 leading-none whitespace-nowrap shadow hover:brightness-110 active:scale-95 transition"
+            className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-black px-2 py-0.5 mobile-landscape:px-1.5 rounded-full border border-brass-bright bg-brass text-canvas leading-none whitespace-nowrap shadow hover:opacity-90 active:scale-95 transition"
           >
             <span>+ Move here</span>
           </button>
@@ -163,7 +165,7 @@ export const MeldGroupView: React.FC<MeldGroupProps> = ({
           <button
             type="button"
             onClick={onUngroup}
-            className="flex items-center gap-0.5 px-1 py-0.5 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-amber-200 border border-white/10 text-[9px] font-semibold leading-none transition"
+            className="flex items-center gap-0.5 px-1 py-0.5 rounded-full bg-surface-2/80 hover:bg-surface-3 text-ink hover:text-brass-bright border border-ink/10 text-[9px] font-semibold leading-none transition"
             title="Ungroup cards back to hand"
             aria-label={`Ungroup group ${groupIndex + 1}`}
           >
@@ -257,7 +259,7 @@ export const MeldGroupView: React.FC<MeldGroupProps> = ({
                     : ""
                 } ${
                   isCardDropTarget
-                    ? "pl-2.5 border-l-2 border-[#f6e09e]"
+                    ? "rounded-xl ring-2 ring-brass-bright bg-brass/10"
                     : ""
                 }`}
               >

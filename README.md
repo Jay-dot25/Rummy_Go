@@ -1,4 +1,4 @@
-# ♠♥♦♣ RummyGo — Real-Time Multiplayer Rummy & Live Video Table
+# RummyGo: Real-Time Multiplayer Rummy & Live Video Table
 
 **RummyGo** is a full-stack, server-authoritative real-time multiplayer card platform supporting **13-Card Pool Rummy (101 / 201)**, **Closed Joker Rummy**, and **Least Count**, paired with **LiveKit WebRTC video/audio**, **on-device Poker Face Meter**, **Showdown Polaroid**, **Friends & Live Presence**, **Match History**, **Player Analytics**, and **Global & Friends Leaderboards**.
 
@@ -10,6 +10,7 @@
   - **13-Card Pool Rummy (101 / 201):** Dynamic deck scaling — 53-card single deck (2 players), 106-card double deck (3–4 players), 159-card triple deck (5–6 players) — crypto-shuffle with automatic discard-pile reshuffle when the closed deck runs dry, priority-toss seating, Pure/Impure Sequence & Set evaluator, Show-phase opponent meld submission (unsubmitted hands are auto-scored on their synced arrangement, capped at 80 only for real 80+ deadwood), First/Middle Drop penalties, and automatic multi-round elimination.
   - **Closed Joker Rummy:** Face-down Wild Joker hidden per player until their Pure Life is verified via live table unlock approval (`REQUEST_JOKER_UNLOCK` / `RESPOND_JOKER_UNLOCK`).
   - **Least Count:** 7-card fast mode with auto-grouped rank clusters, multi-card same-rank drag-to-discard, `SHOW <= 5 pts` rule, and Wrong/False Show scoring.
+- **Design System (v2):** Self-hosted **Fraunces** (display) and **Public Sans** (body); a restrained dark "academy" palette (deep felt green `#143222`, warm ink `#EAE6D9`, single brass accent `#C8A24E`) on near-black canvas `#101512`; bespoke filled-glyph icon set (`client/src/components/icons.tsx`); flat felt table chrome with inset-shadow depth (no gradients, no glassmorphism, no pure white); skeleton loaders for all async views; suit glyphs (♠♥♦♣) are card data only.
 - **Zero-Leak Card Privacy:** Cryptographic Fisher-Yates shuffling (`crypto.randomInt`), private hands sent strictly per-socket via `PRIVATE_HAND_UPDATE`, and sanitized public state broadcasts.
 - **LiveKit WebRTC Video & Audio:** Room-scoped LiveKit JWT minting, dynamic perimeter video seats on a `100dvh` zero-scroll dark-emerald & gold table, mobile headerless fullscreen mode, and graceful audio/avatar fallbacks.
 - **Poker Face Meter & Showdown Polaroid:** 100% client-side MediaPipe Face Landmarker WASM expression vibe badges (`STONE_COLD`, `SMIRK`, `SWEATING`, `SHOCKED`) broadcast at max 1/sec, plus client-side Showdown Polaroid snapshots on `ROUND_END` / `GAME_OVER`.

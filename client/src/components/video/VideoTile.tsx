@@ -1,7 +1,12 @@
 "use client";
 
-import { MicOff, VolumeX, WifiOff } from "lucide-react";
+import {
+  MicOff,
+  VolumeX,
+  WifiOff
+} from "@/components/icons";
 import React, { useEffect, useRef, useState } from "react";
+import { ScanFace } from "../icons";
 import { POKER_FACE_META } from "../../lib/pokerFace";
 import { useGameStore } from "../../store/useGameStore";
 import { PlayerPublicInfo, PokerFaceState, TableReaction } from "../../types";
@@ -193,7 +198,7 @@ export const VideoTile: React.FC<VideoTileProps> = ({
       {chatBubble && (
         <div
           key={chatBubble.id}
-          className={`chat-bubble-pop pointer-events-none absolute left-1/2 z-50 w-max max-w-[175px] sm:max-w-[220px] px-2.5 py-1.5 rounded-xl bg-slate-950/95 border border-[#f6e09e]/80 text-[10px] sm:text-[11px] font-medium text-white shadow-[0_8px_22px_rgba(0,0,0,0.75)] backdrop-blur-md ${
+          className={`chat-bubble-pop pointer-events-none absolute left-1/2 z-50 w-max max-w-[175px] sm:max-w-[220px] px-2.5 py-1.5 rounded-xl bg-canvas/95 border border-brass-bright/80 text-[10px] sm:text-[11px] font-medium text-ink shadow-[0_8px_22px_rgba(0,0,0,0.75)] ${
             resolvedBubblePlacement === "bottom"
               ? "top-full mt-1.5"
               : "bottom-full mb-1.5"
@@ -204,20 +209,20 @@ export const VideoTile: React.FC<VideoTileProps> = ({
           </p>
           <span
             aria-hidden="true"
-            className={`absolute left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-slate-950/95 ${
+            className={`absolute left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-canvas/95 ${
               resolvedBubblePlacement === "bottom"
-                ? "-top-1.5 border-l border-t border-[#f6e09e]/80"
-                : "-bottom-1.5 border-r border-b border-[#f6e09e]/80"
+                ? "-top-1.5 border-l border-t border-brass-bright/80"
+                : "-bottom-1.5 border-r border-b border-brass-bright/80"
             }`}
           />
         </div>
       )}
 
-      {/* Animated Floating Emoji Reactions rising from sender's tile */}
+      {/* Floating reaction tokens rising from the sender tile */}
       {reactions.map((reaction) => (
         <div
           key={reaction.id}
-          className="floating-emoji pointer-events-none absolute top-1/4 left-1/2 z-40 text-2xl sm:text-3xl mobile-landscape:text-xl drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)]"
+          className="floating-token pointer-events-none absolute top-1/4 left-1/2 z-40 px-2 py-1 rounded-md bg-surface-2 border border-brass-deep text-[10px] sm:text-[11px] font-black uppercase tracking-[0.18em] text-brass-bright shadow-[0_4px_14px_rgba(0,0,0,0.55)]"
         >
           {reaction.emoji}
         </div>
@@ -261,23 +266,23 @@ export const VideoTile: React.FC<VideoTileProps> = ({
             className={`w-full h-full object-cover ${isSelf ? "scale-x-[-1]" : ""}`}
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_40%,#1e293b_0%,#0f172a_58%,#060a14_100%)] pb-4 mobile-landscape:pb-2">
-            <div className="w-9 h-9 sm:w-12 sm:h-12 mobile-landscape:w-6 mobile-landscape:h-6 rounded-full bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 border-2 border-[#d4af37]/80 ring-2 ring-[#f6e09e]/20 shadow-[0_0_16px_rgba(212,175,55,0.28)] flex items-center justify-center">
-              <span className="font-serif-luxury text-xs sm:text-sm mobile-landscape:text-[9px] font-bold tracking-wider text-[#f6e09e]">
+          <div className="w-full h-full flex flex-col items-center justify-center bg-canvas pb-4 mobile-landscape:pb-2">
+            <div className="w-9 h-9 sm:w-12 sm:h-12 mobile-landscape:w-6 mobile-landscape:h-6 rounded-full bg-surface-2 border-2 border-brass-deep/80 ring-2 ring-brass/25 shadow-[0_0_16px_rgba(0,0,0,0.45)] flex items-center justify-center">
+              <span className="font-display text-xs sm:text-sm mobile-landscape:text-[9px] font-bold tracking-wider text-brass-bright">
                 {initials}
               </span>
             </div>
-            <span className="hidden sm:block mobile-landscape:hidden text-[10px] text-slate-400 font-medium leading-tight mt-1">
+            <span className="hidden sm:block mobile-landscape:hidden text-[10px] text-ink-muted font-medium leading-tight mt-1">
               {isOffline ? "Offline" : cameraLabel}
             </span>
           </div>
         )}
 
-        {/* TOP-LEFT OVERLAY: Amber Countdown Badge (18s) + Cards-in-Hand Badge (🂠 13) */}
+        {/* TOP-LEFT OVERLAY: Amber Countdown Badge (18s) + Cards-in-Hand Badge */}
         <div className="absolute top-1.5 left-1.5 mobile-landscape:top-1 mobile-landscape:left-1 flex items-center gap-1 z-10 pointer-events-none">
           {showTurnRing && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-[#f6e09e] to-[#d4af37] text-slate-950 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-black font-mono leading-none shadow-md">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-700 animate-ping" />
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-brass text-canvas text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-black font-mono leading-none shadow-md">
+              <span className="w-1.5 h-1.5 rounded-full bg-sage-deep" />
               <span>
                 {typeof turnSecondsRemaining === "number"
                   ? `${turnSecondsRemaining}s`
@@ -290,12 +295,10 @@ export const VideoTile: React.FC<VideoTileProps> = ({
 
           {!hideCardCount && (
             <span
-              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-slate-950/80 border border-white/15 text-amber-200 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-mono font-bold leading-none backdrop-blur-sm"
+              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-canvas/80 border border-ink/15 text-brass-bright text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-mono font-bold leading-none"
               title={`${player.cardCount} cards in hand`}
             >
-              <span className="text-[10px] sm:text-[11px] mobile-landscape:text-[9px] leading-none opacity-90">
-                🂠
-              </span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true" className="w-2 h-3 sm:w-2.5 sm:h-3.5 opacity-90"><rect x="5" y="2.5" width="14" height="19" rx="2.4"/><path d="M9.5 9.5h5M9.5 13h3.5"/></svg>
               <span>{player.cardCount}</span>
             </span>
           )}
@@ -305,30 +308,30 @@ export const VideoTile: React.FC<VideoTileProps> = ({
         <div className="absolute top-1.5 right-1.5 mobile-landscape:top-1 mobile-landscape:right-1 flex items-center gap-1 z-10 pointer-events-none">
           {showSpeaking ? (
             <div
-              className="flex items-end gap-[2px] h-4 px-1.5 py-0.5 rounded-full bg-emerald-500/90 shadow-[0_0_10px_rgba(16,185,129,0.65)]"
+              className="flex items-end gap-[2px] h-4 px-1.5 py-0.5 rounded-full bg-sage/90 shadow-[0_0_10px_rgba(16,185,129,0.65)]"
               title="Speaking"
             >
-              <span className="w-[2px] h-2 bg-slate-950 rounded-full eq-bar-1" />
-              <span className="w-[2px] h-2.5 bg-slate-950 rounded-full eq-bar-2" />
-              <span className="w-[2px] h-2 bg-slate-950 rounded-full eq-bar-3" />
+              <span className="w-[2px] h-2 bg-canvas rounded-full eq-bar-1" />
+              <span className="w-[2px] h-2.5 bg-canvas rounded-full eq-bar-2" />
+              <span className="w-[2px] h-2 bg-canvas rounded-full eq-bar-3" />
             </div>
           ) : isLocallyMuted ? (
             <span
-              className="p-1 rounded-full bg-rose-600/95 border border-rose-300/40 text-white shadow"
+              className="p-1 rounded-full bg-clay/95 border border-clay-bright/40 text-ink shadow"
               title="Muted by you"
             >
               <VolumeX className="w-2.5 h-2.5 sm:w-3 sm:h-3 mobile-landscape:w-2 mobile-landscape:h-2" />
             </span>
           ) : isMuted ? (
             <span
-              className="p-1 rounded-full bg-rose-600/90 border border-rose-300/35 text-white shadow"
+              className="p-1 rounded-full bg-clay/90 border border-clay-bright/35 text-ink shadow"
               title="Mic muted"
             >
               <MicOff className="w-2.5 h-2.5 sm:w-3 sm:h-3 mobile-landscape:w-2 mobile-landscape:h-2" />
             </span>
           ) : (
             <span
-              className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"
+              className="w-2 h-2 rounded-full bg-sage shadow-[0_0_8px_#34d399]"
               title="Mic live"
             />
           )}
@@ -338,32 +341,30 @@ export const VideoTile: React.FC<VideoTileProps> = ({
         {activePokerFaceMeta && (
           <div className="absolute bottom-[23px] sm:bottom-[27px] mobile-landscape:bottom-[17px] left-1.5 mobile-landscape:left-1 max-w-[calc(100%-12px)] z-10 pointer-events-none">
             <span
-              className={`inline-flex items-center gap-1 max-w-full truncate px-1.5 py-0.5 rounded-full border backdrop-blur-md text-[8px] sm:text-[9px] mobile-landscape:text-[7px] font-bold tracking-tight leading-none transition-all duration-300 ${activePokerFaceMeta.pillClass}`}
+              className={`inline-flex items-center gap-1 max-w-full truncate px-1.5 py-0.5 rounded-full border text-[8px] sm:text-[9px] mobile-landscape:text-[7px] font-bold tracking-tight leading-none transition-all duration-300 ${activePokerFaceMeta.pillClass}`}
               title={`Live Poker Face: ${activePokerFaceMeta.label}`}
             >
-              <span className="leading-none shrink-0">
-                {activePokerFaceMeta.emoji}
-              </span>
+              <ScanFace className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
               <span className="truncate">{activePokerFaceMeta.label}</span>
             </span>
           </div>
         )}
 
         {/* BOTTOM GRADIENT BAR: Truncated Name + Gold Points Pill + Status Pills */}
-        <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/95 via-black/75 to-transparent px-2.5 pb-1.5 pt-3.5 mobile-landscape:px-2 mobile-landscape:pb-1 mobile-landscape:pt-2 z-10">
+        <div className="absolute bottom-0 inset-x-0 bg-surface-2 px-2.5 pb-1.5 pt-3.5 mobile-landscape:px-2 mobile-landscape:pb-1 mobile-landscape:pt-2 z-10">
           <div className="flex items-center justify-between gap-1.5 leading-none">
             <div className="flex items-center gap-1 min-w-0">
-              <span className="truncate text-[10px] sm:text-xs mobile-landscape:text-[9px] font-bold text-white drop-shadow">
+              <span className="truncate text-[10px] sm:text-xs mobile-landscape:text-[9px] font-bold text-ink drop-shadow">
                 {player.username}
                 {isSelf ? " (You)" : ""}
               </span>
               {player.isEliminated && (
-                <span className="shrink-0 px-1 py-0.5 rounded bg-rose-600/95 text-white text-[7px] sm:text-[8px] font-black uppercase tracking-wider leading-none">
+                <span className="shrink-0 px-1 py-0.5 rounded bg-clay/95 text-ink text-[7px] sm:text-[8px] font-black uppercase tracking-wider leading-none">
                   ELIMINATED
                 </span>
               )}
               {!player.isEliminated && isOffline && (
-                <span className="shrink-0 inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-rose-700/90 text-white text-[7px] sm:text-[8px] font-black uppercase tracking-wider leading-none">
+                <span className="shrink-0 inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-clay-deep/90 text-ink text-[7px] sm:text-[8px] font-black uppercase tracking-wider leading-none">
                   <WifiOff className="w-2 h-2" />
                   <span>
                     OFFLINE
@@ -375,14 +376,14 @@ export const VideoTile: React.FC<VideoTileProps> = ({
                 </span>
               )}
               {!player.isEliminated && !isOffline && player.hasDropped && (
-                <span className="shrink-0 px-1 py-0.5 rounded bg-amber-700/90 text-amber-100 text-[7px] sm:text-[8px] font-black uppercase leading-none">
+                <span className="shrink-0 px-1 py-0.5 rounded bg-brass-deep text-brass-bright text-[7px] sm:text-[8px] font-black uppercase leading-none">
                   DROPPED
                 </span>
               )}
             </div>
 
             {!hideCardCount && (
-              <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-[#d4af37]/50 text-[#f6e09e] text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-mono font-bold leading-none">
+              <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-brass/20 border border-brass-deep/50 text-brass-bright text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-mono font-bold leading-none">
                 {player.score} pts
               </span>
             )}

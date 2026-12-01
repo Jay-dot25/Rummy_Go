@@ -9,6 +9,7 @@ import {
   CameraOff,
   CheckCircle2,
   Clock,
+  Check,
   Copy,
   Download,
   KeyRound,
@@ -28,13 +29,12 @@ import {
   Settings,
   Share2,
   ShieldCheck,
-  Sparkles,
   Trophy,
   Volume2,
   VolumeX,
   X,
-  XCircle,
-} from "lucide-react";
+  XCircle
+} from "@/components/icons";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Card } from "@/components/game/Card";
 import { CardHand } from "@/components/game/CardHand";
@@ -111,7 +111,7 @@ const ACTION_SUIT_GLYPH: Record<Suit, string> = {
   HEARTS: "♥",
   DIAMONDS: "♦",
   CLUBS: "♣",
-  JOKER: "★",
+  JOKER: "Joker",
 };
 
 function formatMoveFeedMessage(
@@ -156,7 +156,7 @@ function formatMoveFeedMessage(
   }
 }
 
-const QUICK_REACTIONS = ["🔥", "😂", "👏", "😱"] as const;
+const QUICK_REACTIONS = ["Nice", "Oof", "Close", "Bravo"] as const;
 
 const FELT_THEMES: Array<{
   id: FeltTheme;
@@ -167,19 +167,19 @@ const FELT_THEMES: Array<{
   {
     id: "emerald",
     name: "Emerald Classic",
-    swatch: "from-[#116947] to-[#052619]",
-    desc: "Signature luxury casino felt",
+    swatch: "bg-[#143222]",
+    desc: "Signature classic felt",
   },
   {
     id: "royal",
     name: "Royal Sapphire",
-    swatch: "from-[#134e7a] to-[#061c30]",
+    swatch: "bg-[#12293B]",
     desc: "Deep sapphire velvet table",
   },
   {
     id: "burgundy",
     name: "Imperial Burgundy",
-    swatch: "from-[#6b182c] to-[#26070f]",
+    swatch: "bg-[#38141D]",
     desc: "Warm VIP parlor crimson",
   },
 ];
@@ -215,22 +215,22 @@ function getMeldBadgeLabel(type: MeldType): {
     case "PURE_SEQUENCE":
       return {
         label: "Pure Seq",
-        className: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
+        className: "bg-sage/20 text-sage-bright border-sage/40",
       };
     case "IMPURE_SEQUENCE":
       return {
         label: "Impure Seq",
-        className: "bg-sky-500/20 text-sky-300 border-sky-500/40",
+        className: "bg-steel/20 text-steel-bright border-steel/40",
       };
     case "SET":
       return {
         label: "Set",
-        className: "bg-amber-500/20 text-amber-300 border-amber-500/40",
+        className: "bg-brass/20 text-brass-bright border-brass-deep/40",
       };
     default:
       return {
         label: "Group",
-        className: "bg-slate-800 text-slate-300 border-slate-700",
+        className: "bg-surface-2 text-ink border-line-strong",
       };
   }
 }
@@ -265,13 +265,13 @@ const SpotlightVideoFeed: React.FC<{
   }
 
   return (
-    <div className="w-full h-full flex flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_40%,#1e293b_0%,#0f172a_58%,#060a14_100%)] gap-2.5">
-      <div className="w-16 h-16 rounded-full bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 border-2 border-[#d4af37]/85 ring-4 ring-[#f6e09e]/20 shadow-[0_0_24px_rgba(212,175,55,0.3)] flex items-center justify-center">
-        <span className="font-serif-luxury text-xl font-bold tracking-wider text-[#f6e09e]">
+    <div className="w-full h-full flex flex-col items-center justify-center bg-canvas gap-2.5">
+      <div className="w-16 h-16 rounded-full bg-surface-2 border-2 border-brass-deep/85 ring-4 ring-brass/25 shadow-[0_0_24px_rgba(0,0,0,0.45)] flex items-center justify-center">
+        <span className="font-display text-xl font-bold tracking-wider text-brass-bright">
           {getPlayerInitials(player.username)}
         </span>
       </div>
-      <span className="text-xs text-slate-400 font-medium">
+      <span className="text-xs text-ink-muted font-medium">
         {player.connectionStatus === "DISCONNECTED"
           ? "Player Offline"
           : "Camera Off"}
@@ -529,7 +529,7 @@ const TableStage: React.FC<TableStageProps> = ({
                   ? item.cardIds
                   : [item.cardId];
               // Rule B: a multi-card drag-to-discard is ONLY allowed when the
-              // dragged rank matches the top Open Card — otherwise block it.
+              // dragged rank matches the top Open Card. Otherwise block it.
               const topOpenRank = gameState?.topDiscardCard?.rank;
               const dragMatchesOpen = Boolean(
                 topOpenRank && item.card?.rank === topOpenRank
@@ -859,12 +859,12 @@ const TableStage: React.FC<TableStageProps> = ({
           <span
             className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider shadow-lg whitespace-nowrap ${
               hoveredZone?.zone === "discard-pile"
-                ? "bg-amber-400 text-slate-950"
+                ? "bg-brass text-canvas"
                 : hoveredZone?.zone === "declare-slot"
-                ? "bg-emerald-400 text-slate-950"
+                ? "bg-sage text-canvas"
                 : activeDrag.kind !== "HAND_CARD"
-                ? "bg-emerald-400 text-slate-950"
-                : "bg-[#f6e09e] text-slate-950"
+                ? "bg-sage text-canvas"
+                : "bg-brass-bright text-canvas"
             }`}
           >
             {hoveredZone?.zone === "discard-pile"
@@ -914,10 +914,10 @@ const TableStage: React.FC<TableStageProps> = ({
 
                 {/* Faint Luxury Serif RummyGo Watermark */}
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center opacity-[0.07] select-none">
-                  <span className="font-serif-luxury text-3xl sm:text-5xl lg:text-6xl mobile-landscape:text-2xl font-bold tracking-[0.22em] text-[#f6e09e]">
+                  <span className="font-display text-3xl sm:text-5xl lg:text-6xl mobile-landscape:text-2xl font-bold tracking-[0.22em] text-brass-bright">
                     RummyGo
                   </span>
-                  <span className="text-[9px] sm:text-xs tracking-[0.34em] uppercase text-[#f6e09e] mt-1">
+                  <span className="text-[9px] sm:text-xs tracking-[0.34em] uppercase text-brass-bright mt-1">
                     {formatTableModeSubtitle(
                       gameState?.gameMode,
                       gameState?.targetPoints ?? 101
@@ -927,22 +927,22 @@ const TableStage: React.FC<TableStageProps> = ({
 
                 {/* Center Interactive Content: SHOW Meld Submission OR DeckPiles / TOSS Banner */}
                 {isShowPhase && gameState ? (
-                  <div className="w-full max-w-2xl max-h-full overflow-y-auto glass-panel border border-amber-400/50 rounded-2xl p-3 sm:p-4 mobile-landscape:p-2 shadow-2xl space-y-2.5 z-20">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+                  <div className="w-full max-w-2xl max-h-full overflow-y-auto hud-panel border border-brass/50 rounded-2xl p-3 sm:p-4 mobile-landscape:p-2 shadow-2xl space-y-2.5 z-20">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/10 pb-2">
                       <div className="flex items-center gap-2">
-                        <Award className="w-4 h-4 text-[#f6e09e] shrink-0" />
+                        <Award className="w-4 h-4 text-brass-bright shrink-0" />
                         <div>
-                          <h3 className="text-xs sm:text-sm font-black text-[#f6e09e] leading-tight">
-                            Show Phase — {winnerPlayer?.username || "Winner"}{" "}
+                          <h3 className="text-xs sm:text-sm font-black text-brass-bright leading-tight">
+                            Show Phase: {winnerPlayer?.username || "Winner"}{" "}
                             Declared!
                           </h3>
-                          <p className="text-[10px] sm:text-[11px] text-slate-300">
+                          <p className="text-[10px] sm:text-[11px] text-ink">
                             Arrange your groups below and submit melds to minimize
                             deadwood.
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 text-xs font-mono font-bold">
+                      <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-brass/20 border border-brass/50 text-brass-bright text-xs font-mono font-bold">
                         <Clock className="w-3.5 h-3.5" />
                         <span>{displayedSeconds}s</span>
                       </div>
@@ -950,7 +950,7 @@ const TableStage: React.FC<TableStageProps> = ({
 
                     {gameState.winnerMelds && gameState.winnerMelds.length > 0 && (
                       <div className="space-y-1.5">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-sage-bright">
                           {winnerPlayer?.username || "Winner"}&apos;s Winning
                           Melds
                         </div>
@@ -961,7 +961,7 @@ const TableStage: React.FC<TableStageProps> = ({
                             return (
                               <div
                                 key={idx}
-                                className="flex flex-col items-center gap-1 bg-slate-950/75 border border-white/10 rounded-xl p-1.5"
+                                className="flex flex-col items-center gap-1 bg-canvas/75 border border-ink/10 rounded-xl p-1.5"
                               >
                                 <span
                                   className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${badge.className}`}
@@ -980,7 +980,7 @@ const TableStage: React.FC<TableStageProps> = ({
                       </div>
                     )}
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/10">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-ink/10">
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                         {activeShowOpponents.map((opp) => {
                           const done = submittedIds.has(opp.id);
@@ -989,8 +989,8 @@ const TableStage: React.FC<TableStageProps> = ({
                               key={opp.id}
                               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-semibold ${
                                 done
-                                  ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-200"
-                                  : "bg-slate-900 border-white/15 text-slate-300"
+                                  ? "bg-sage/20 border-sage/50 text-sage-bright"
+                                  : "bg-surface border-ink/15 text-ink"
                               }`}
                             >
                               {done && <CheckCircle2 className="w-3 h-3" />}
@@ -1007,7 +1007,7 @@ const TableStage: React.FC<TableStageProps> = ({
                         <button
                           type="button"
                           onClick={() => onSubmitMelds(handGroups)}
-                          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#f6e09e] to-[#d4af37] hover:brightness-110 text-slate-950 font-black text-xs shadow-lg transition"
+                          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-brass hover:opacity-90 text-canvas font-black text-xs shadow-lg transition"
                         >
                           <Send className="w-3.5 h-3.5" />
                           <span>
@@ -1018,13 +1018,13 @@ const TableStage: React.FC<TableStageProps> = ({
                           </span>
                         </button>
                       ) : currentUserId === gameState.winnerId ? (
-                        <span className="text-[11px] font-semibold text-emerald-300">
+                        <span className="text-[11px] font-semibold text-sage-bright">
                           Waiting for opponents to submit...
                         </span>
                       ) : submittedIds.has(currentUserId) ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-sage-bright">
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          Melds submitted — waiting on table...
+                          Melds submitted. Waiting on table...
                         </span>
                       ) : null}
                     </div>
@@ -1118,10 +1118,10 @@ const TableStage: React.FC<TableStageProps> = ({
           />
         </div>
 
-        {/* Floating Glass Call Dock (Mic, Camera, Chat + Quick Reactions 🔥😂👏😱) */}
+        {/* Floating Glass Call Dock (Mic, Camera, Chat + Quick Reactions) */}
         <div
           id="bottom-dock"
-          className="glass-panel rounded-2xl mobile-landscape:rounded-xl p-1.5 sm:p-2 mobile-landscape:p-1 flex flex-row lg:flex-col items-center gap-1.5 mobile-landscape:gap-1"
+          className="hud-panel rounded-2xl mobile-landscape:rounded-xl p-1.5 sm:p-2 mobile-landscape:p-1 flex flex-row lg:flex-col items-center gap-1.5 mobile-landscape:gap-1"
         >
           {/* Media & Chat Controls */}
           <div className="flex items-center gap-1">
@@ -1138,10 +1138,10 @@ const TableStage: React.FC<TableStageProps> = ({
               }
               className={`p-2 sm:p-2.5 mobile-landscape:p-1.5 rounded-xl mobile-landscape:rounded-lg border transition ${
                 micPermissionDenied
-                  ? "bg-slate-900/70 border-white/5 text-slate-600 cursor-not-allowed"
+                  ? "bg-surface/70 border-ink/5 text-ink-muted cursor-not-allowed"
                   : isMicMuted
-                  ? "bg-rose-600/90 hover:bg-rose-500 border-rose-400/60 text-white shadow-md shadow-rose-600/25"
-                  : "bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/50 text-emerald-300 shadow-md shadow-emerald-500/15"
+                  ? "bg-clay/90 hover:bg-clay border-clay/60 text-ink shadow-md shadow-black/30"
+                  : "bg-sage/20 hover:bg-sage/30 border-sage/50 text-sage-bright shadow-md shadow-black/15"
               }`}
             >
               {isMicMuted || micPermissionDenied ? (
@@ -1164,10 +1164,10 @@ const TableStage: React.FC<TableStageProps> = ({
               }
               className={`p-2 sm:p-2.5 mobile-landscape:p-1.5 rounded-xl mobile-landscape:rounded-lg border transition ${
                 cameraPermissionDenied
-                  ? "bg-slate-900/70 border-white/5 text-slate-600 cursor-not-allowed"
+                  ? "bg-surface/70 border-ink/5 text-ink-muted cursor-not-allowed"
                   : isCameraOff
-                  ? "bg-rose-600/90 hover:bg-rose-500 border-rose-400/60 text-white shadow-md shadow-rose-600/25"
-                  : "bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/50 text-emerald-300 shadow-md shadow-emerald-500/15"
+                  ? "bg-clay/90 hover:bg-clay border-clay/60 text-ink shadow-md shadow-black/30"
+                  : "bg-sage/20 hover:bg-sage/30 border-sage/50 text-sage-bright shadow-md shadow-black/15"
               }`}
             >
               {isCameraOff || cameraPermissionDenied ? (
@@ -1181,28 +1181,28 @@ const TableStage: React.FC<TableStageProps> = ({
               type="button"
               onClick={onOpenChat}
               title="Open Table Chat"
-              className="relative p-2 sm:p-2.5 mobile-landscape:p-1.5 rounded-xl mobile-landscape:rounded-lg bg-slate-800/85 hover:bg-slate-700 border border-white/10 text-amber-200 transition"
+              className="relative p-2 sm:p-2.5 mobile-landscape:p-1.5 rounded-xl mobile-landscape:rounded-lg bg-surface-2/85 hover:bg-surface-3 border border-ink/10 text-brass-bright transition"
             >
               <MessageSquare className="w-4 h-4 mobile-landscape:w-3.5 mobile-landscape:h-3.5" />
               {unreadChatCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black flex items-center justify-center leading-none shadow">
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-brass text-canvas text-[9px] font-black flex items-center justify-center leading-none shadow">
                   {unreadChatCount > 9 ? "9+" : unreadChatCount}
                 </span>
               )}
             </button>
           </div>
 
-          {/* Quick Emoji Reactions Row */}
-          <div className="flex items-center gap-0.5 sm:gap-1 bg-slate-950/60 rounded-xl px-1 py-0.5 border border-white/5">
-            {QUICK_REACTIONS.map((emoji) => (
+          {/* Quick Reaction Tokens */}
+          <div className="flex items-center gap-0.5 sm:gap-1 bg-canvas/60 rounded-md px-1 py-0.5 border border-line">
+            {QUICK_REACTIONS.map((token) => (
               <button
-                key={emoji}
+                key={token}
                 type="button"
-                onClick={() => onSendReaction(emoji)}
-                title={`React ${emoji}`}
-                className="w-7 h-7 sm:w-8 sm:h-7 mobile-landscape:w-6 mobile-landscape:h-5 flex items-center justify-center rounded-lg hover:bg-white/10 active:scale-90 text-sm sm:text-base mobile-landscape:text-xs transition"
+                onClick={() => onSendReaction(token)}
+                title={`Send reaction: ${token}`}
+                className="h-7 sm:h-7 mobile-landscape:h-6 px-2 sm:px-2.5 flex items-center justify-center rounded-md hover:bg-ink/10 text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-black uppercase tracking-widest text-ink-muted hover:text-brass-bright transition-colors"
               >
-                {emoji}
+                {token}
               </button>
             ))}
           </div>
@@ -1212,19 +1212,19 @@ const TableStage: React.FC<TableStageProps> = ({
       {/* OPPONENT SPOTLIGHT & MUTE MODAL */}
       {spotlightPlayer && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
           onClick={() => setSpotlightPlayerId(null)}
         >
           <div
-            className="glass-panel w-full max-w-md rounded-3xl border border-amber-400/40 overflow-hidden shadow-2xl"
+            className="hud-panel w-full max-w-md rounded-3xl border border-brass/40 overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/10">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-ink/10">
               <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold">
+                <span className="px-2 py-0.5 rounded-full bg-brass/20 border border-brass/40 text-brass-bright text-xs font-bold">
                   Seat #{spotlightPlayer.seatNumber}
                 </span>
-                <h3 className="text-base font-bold text-white">
+                <h3 className="text-base font-bold text-ink">
                   {spotlightPlayer.username}
                 </h3>
                 {spotlightMedia?.videoTrack &&
@@ -1237,7 +1237,7 @@ const TableStage: React.FC<TableStageProps> = ({
                     >
                       {
                         POKER_FACE_META[pokerFaces[spotlightPlayer.id].vibe]
-                          .displayText
+                          .label
                       }
                     </span>
                   )}
@@ -1245,14 +1245,14 @@ const TableStage: React.FC<TableStageProps> = ({
               <button
                 type="button"
                 onClick={() => setSpotlightPlayerId(null)}
-                className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition"
+                className="p-1 rounded-lg hover:bg-ink/10 text-ink-muted hover:text-ink transition"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="p-5 space-y-4">
-              <div className="w-full aspect-video rounded-2xl overflow-hidden border border-white/15 bg-slate-950 shadow-inner">
+              <div className="w-full aspect-video rounded-2xl overflow-hidden border border-ink/15 bg-canvas shadow-inner">
                 <SpotlightVideoFeed
                   player={spotlightPlayer}
                   videoTrack={spotlightMedia?.videoTrack}
@@ -1260,34 +1260,34 @@ const TableStage: React.FC<TableStageProps> = ({
               </div>
 
               <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-xl bg-slate-900/70 border border-white/10 p-2.5">
-                  <div className="text-[10px] text-slate-400 uppercase font-semibold">
+                <div className="rounded-xl bg-surface/70 border border-ink/10 p-2.5">
+                  <div className="text-[10px] text-ink-muted uppercase font-semibold">
                     Cards
                   </div>
-                  <div className="text-sm font-black text-amber-300 font-mono">
+                  <div className="text-sm font-black text-brass-bright font-mono">
                     {spotlightPlayer.cardCount}
                   </div>
                 </div>
-                <div className="rounded-xl bg-slate-900/70 border border-white/10 p-2.5">
-                  <div className="text-[10px] text-slate-400 uppercase font-semibold">
+                <div className="rounded-xl bg-surface/70 border border-ink/10 p-2.5">
+                  <div className="text-[10px] text-ink-muted uppercase font-semibold">
                     Total Pts
                   </div>
-                  <div className="text-sm font-black text-white font-mono">
+                  <div className="text-sm font-black text-ink font-mono">
                     {spotlightPlayer.score}
                   </div>
                 </div>
-                <div className="rounded-xl bg-slate-900/70 border border-white/10 p-2.5">
-                  <div className="text-[10px] text-slate-400 uppercase font-semibold">
+                <div className="rounded-xl bg-surface/70 border border-ink/10 p-2.5">
+                  <div className="text-[10px] text-ink-muted uppercase font-semibold">
                     Status
                   </div>
                   <div
                     className={`text-xs font-bold mt-0.5 ${
                       spotlightPlayer.isEliminated ||
                       spotlightPlayer.connectionStatus !== "CONNECTED"
-                        ? "text-rose-400"
+                        ? "text-clay-bright"
                         : spotlightPlayer.hasDropped
-                        ? "text-amber-300"
-                        : "text-emerald-300"
+                        ? "text-brass-bright"
+                        : "text-sage-bright"
                     }`}
                   >
                     {spotlightPlayer.isEliminated
@@ -1307,8 +1307,8 @@ const TableStage: React.FC<TableStageProps> = ({
                   onClick={() => toggleMuteRemotePlayer(spotlightPlayer.id)}
                   className={`flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 border transition ${
                     isSpotlightMutedLocally
-                      ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/30"
-                      : "bg-rose-600/90 hover:bg-rose-500 border-rose-400/55 text-white"
+                      ? "bg-sage/20 border-sage/50 text-sage-bright hover:bg-sage/30"
+                      : "bg-clay/90 hover:bg-clay border-clay/55 text-ink"
                   }`}
                 >
                   {isSpotlightMutedLocally ? (
@@ -1326,7 +1326,7 @@ const TableStage: React.FC<TableStageProps> = ({
                 <button
                   type="button"
                   onClick={() => setSpotlightPlayerId(null)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition"
+                  className="px-4 py-2.5 rounded-xl bg-surface-2 hover:bg-surface-3 text-ink text-xs font-bold transition"
                 >
                   Close
                 </button>
@@ -1678,7 +1678,7 @@ export const Table: React.FC<TableProps> = ({
   // STRICT DECLARE-WINDOW SYNC: whenever the opponent SHOW window is open, send the
   // player's current local group arrangement to the server (on window open and on every
   // re-arrangement) so that if the Show timer expires / the player disconnects before
-  // submitting, the server scores their ACTUAL synced deadwood — never a flat 80.
+  // submitting, the server scores their ACTUAL synced deadwood. Never a flat 80.
   const isShowOpponentForSync = Boolean(
     isShowPhase && currentPlayerInfo && currentUserId !== gameState?.winnerId
   );
@@ -1803,7 +1803,7 @@ export const Table: React.FC<TableProps> = ({
 
     if (typeof document !== "undefined") {
       if (turnId === currentUserId) {
-        document.title = "🔔 YOUR TURN! — RummyGo";
+        document.title = "Your turn | RummyGo";
       } else if (originalTitleRef.current !== null) {
         document.title = originalTitleRef.current;
       }
@@ -2006,24 +2006,8 @@ export const Table: React.FC<TableProps> = ({
       data-felt-theme={feltTheme}
       data-players={activePlayerCount}
       data-compact-video={isCompactVideo ? "true" : "false"}
-      className="relative h-[100dvh] w-full overflow-hidden flex flex-col justify-between royal-backdrop text-white select-none"
+      className="relative h-[100dvh] w-full overflow-hidden flex flex-col justify-between t-outer text-ink select-none"
     >
-      {/* Shared SVG Gold Gradient for Animated Turn-Timer Borders */}
-      <svg
-        width="0"
-        height="0"
-        className="absolute pointer-events-none"
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id="goldTimerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#f6e09e" />
-            <stop offset="50%" stopColor="#d4af37" />
-            <stop offset="100%" stopColor="#f59e0b" />
-          </linearGradient>
-        </defs>
-      </svg>
-
       {/* Mobile Portrait Lock Overlay (keeps Table, Socket.IO & LiveKit mounted) */}
       <RotateDeviceOverlay />
 
@@ -2051,7 +2035,7 @@ export const Table: React.FC<TableProps> = ({
             isMobileGameplay
               ? "top-2"
               : "top-12 sm:top-14 mobile-landscape:top-2"
-          } left-1/2 -translate-x-1/2 z-40 glass-pill px-3.5 py-1 rounded-full border border-[#f6e09e]/45 text-[10px] sm:text-xs font-semibold text-amber-100 shadow-xl whitespace-nowrap`}
+          } left-1/2 -translate-x-1/2 z-40 hud-pill px-3.5 py-1 rounded-full border border-brass-bright/45 text-[10px] sm:text-xs font-semibold text-brass-bright shadow-xl whitespace-nowrap`}
         >
           {moveFeedToast.text}
         </div>
@@ -2068,11 +2052,11 @@ export const Table: React.FC<TableProps> = ({
               isMobileGameplay
                 ? "top-9"
                 : "top-[74px] sm:top-[82px] mobile-landscape:top-9"
-            } left-1/2 -translate-x-1/2 z-40 px-3 py-1 rounded-full bg-slate-950/90 border border-rose-400/50 text-rose-200 text-[10px] sm:text-xs font-bold shadow-lg whitespace-nowrap`}
+            } left-1/2 -translate-x-1/2 z-40 px-3 py-1 rounded-full bg-canvas/90 border border-clay/50 text-clay-bright text-[10px] sm:text-xs font-bold shadow-lg whitespace-nowrap`}
           >
             {currentPlayerInfo.isEliminated
-              ? `Eliminated (${currentPlayerInfo.score}/${targetPoints} pts) — Spectating live table`
-              : "Sitting out this round — you will automatically rejoin next round"}
+              ? `Eliminated (${currentPlayerInfo.score}/${targetPoints} pts). Spectating live table.`
+              : "Sitting out this round. You will automatically rejoin next round."}
           </div>
         )}
 
@@ -2083,7 +2067,7 @@ export const Table: React.FC<TableProps> = ({
             isMobileGameplay
               ? "top-2"
               : "top-14 mobile-landscape:top-2"
-          } left-1/2 -translate-x-1/2 z-50 bg-red-600/95 text-white font-bold text-xs px-4 py-2 rounded-xl shadow-2xl border border-red-400 animate-bounce`}
+          } left-1/2 -translate-x-1/2 z-50 bg-clay/95 text-ink font-bold text-xs px-4 py-2 rounded-xl shadow-2xl border border-clay-bright/60`}
         >
           {error}
         </div>
@@ -2099,8 +2083,8 @@ export const Table: React.FC<TableProps> = ({
               : "top-14 mobile-landscape:top-2"
           } left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl text-xs font-extrabold shadow-2xl border flex items-center gap-2 ${
             jokerUnlockNotice.unlocked
-              ? "bg-emerald-600/95 border-emerald-300 text-white"
-              : "bg-red-600/95 border-red-300 text-white"
+              ? "bg-sage/95 border-sage-bright/70 text-ink"
+              : "bg-clay/95 border-red-300 text-ink"
           }`}
         >
           {jokerUnlockNotice.unlocked ? (
@@ -2118,7 +2102,7 @@ export const Table: React.FC<TableProps> = ({
           key={deckReshuffleNotice.id}
           className={`fixed ${
             isMobileGameplay ? "top-2" : "top-14 mobile-landscape:top-2"
-          } left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl text-xs font-extrabold shadow-2xl border flex items-center gap-2 bg-sky-700/95 border-sky-300 text-white`}
+          } left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl text-xs font-extrabold shadow-2xl border flex items-center gap-2 bg-steel-deep/95 border-steel text-ink`}
         >
           <RefreshCw className="w-4 h-4 shrink-0 animate-spin" />
           <span>{deckReshuffleNotice.message}</span>
@@ -2127,12 +2111,12 @@ export const Table: React.FC<TableProps> = ({
 
       {/* CLOSED JOKER: PURE LIFE VERIFICATION POPUP FOR NEXT ACTIVE PLAYER */}
       {pendingJokerVerifyRequest && (
-        <div className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="glass-panel w-full max-w-md rounded-3xl border border-amber-400/60 overflow-hidden shadow-2xl">
+        <div className="fixed inset-0 z-[70] bg-black/75 flex items-center justify-center p-4">
+          <div className="hud-panel w-full max-w-md rounded-3xl border border-brass/60 overflow-hidden shadow-2xl">
             {/* Live 10s Countdown Bar */}
-            <div className="h-1.5 w-full bg-slate-900">
+            <div className="h-1.5 w-full bg-surface">
               <div
-                className="h-full bg-gradient-to-r from-[#f6e09e] via-[#d4af37] to-emerald-400 transition-[width] duration-200 ease-linear"
+                className="h-full bg-sage transition-[width] duration-200 ease-linear"
                 style={{ width: `${jokerVerifyProgressPct}%` }}
               />
             </div>
@@ -2140,36 +2124,36 @@ export const Table: React.FC<TableProps> = ({
             <div className="p-5 space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-amber-300 shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-brass/20 border border-brass/50 flex items-center justify-center text-brass-bright shrink-0">
                     <KeyRound className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="text-sm sm:text-base font-black text-white">
+                    <h3 className="text-sm sm:text-base font-black text-ink">
                       Verify Pure Sequence
                     </h3>
-                    <p className="text-[11px] text-slate-300">
-                      <strong className="text-amber-300">
+                    <p className="text-[11px] text-ink">
+                      <strong className="text-brass-bright">
                         {pendingJokerVerifyRequest.requesterUsername}
                       </strong>{" "}
                       wants to unlock the Closed Joker
                     </p>
                   </div>
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 font-mono text-xs font-black shrink-0">
+                <span className="px-2 py-0.5 rounded-full bg-brass/20 border border-brass/40 text-brass-bright font-mono text-xs font-black shrink-0">
                   {jokerVerifySecondsLeft}s
                 </span>
               </div>
 
               {/* Submitted Cards Preview */}
-              <div className="rounded-2xl bg-slate-950/75 border border-white/10 p-3 flex flex-wrap items-center justify-center gap-2">
+              <div className="rounded-2xl bg-canvas/75 border border-ink/10 p-3 flex flex-wrap items-center justify-center gap-2">
                 {pendingJokerVerifyRequest.cards.map((c) => (
                   <Card key={c.id} card={c} size="sm" disabled />
                 ))}
               </div>
 
-              <p className="text-[11px] text-slate-400 text-center leading-relaxed">
+              <p className="text-[11px] text-ink-muted text-center leading-relaxed">
                 Confirm if these cards form a valid{" "}
-                <strong className="text-emerald-300">Pure Sequence</strong>{" "}
+                <strong className="text-sage-bright">Pure Sequence</strong>{" "}
                 (3+ consecutive same-suit cards, no printed jokers). Server rules
                 enforce final accuracy on Reject or timeout.
               </p>
@@ -2183,7 +2167,7 @@ export const Table: React.FC<TableProps> = ({
                       "REJECT"
                     )
                   }
-                  className="flex-1 py-2.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-black uppercase tracking-wider transition flex items-center justify-center gap-1.5 shadow-lg shadow-rose-600/25"
+                  className="flex-1 py-2.5 rounded-xl bg-clay/90 hover:bg-clay text-ink text-xs font-black uppercase tracking-wider transition flex items-center justify-center gap-1.5 shadow-lg shadow-black/30"
                 >
                   <XCircle className="w-4 h-4" />
                   <span>Reject</span>
@@ -2196,7 +2180,7 @@ export const Table: React.FC<TableProps> = ({
                       "ACCEPT"
                     )
                   }
-                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-emerald-500 hover:brightness-110 text-slate-950 text-xs font-black uppercase tracking-wider transition flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/25"
+                  className="flex-1 py-2.5 rounded-xl bg-sage hover:opacity-90 text-canvas text-xs font-black uppercase tracking-wider transition flex items-center justify-center gap-1.5 shadow-lg shadow-black/25"
                 >
                   <ShieldCheck className="w-4 h-4" />
                   <span>Accept</span>
@@ -2211,39 +2195,38 @@ export const Table: React.FC<TableProps> = ({
       <header
         className={`${
           isMobileGameplay ? "hidden" : "flex mobile-landscape:hidden"
-        } shrink-0 h-11 sm:h-12 w-full items-center justify-between gap-2 px-2.5 sm:px-4 glass-panel border-x-0 border-t-0 border-b border-white/10 z-30`}
+        } shrink-0 h-11 sm:h-12 w-full items-center justify-between gap-2 px-2.5 sm:px-4 hud-panel border-x-0 border-t-0 border-b border-ink/10 z-30`}
       >
         {/* Left: RummyGo Gold Star Emblem + Room Code + Live Video Pill */}
         <div className="flex items-center gap-2 min-w-0">
           <div className="flex items-center gap-1.5 shrink-0">
-            <div className="w-7 h-7 sm:w-8 sm:h-8 mobile-landscape:w-6 mobile-landscape:h-6 rounded-xl bg-gradient-to-br from-[#f6e09e] via-[#d4af37] to-[#8c6b1c] flex items-center justify-center shadow-md shadow-amber-500/20">
-              <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-950" />
+            <div className="w-7 h-7 sm:w-8 sm:h-8 mobile-landscape:w-6 mobile-landscape:h-6 rounded-xl bg-brass flex items-center justify-center shadow-md shadow-black/45">
             </div>
             <div className="hidden sm:flex flex-col leading-none">
-              <span className="font-serif-luxury text-sm font-bold tracking-wide text-[#f6e09e]">
+              <span className="font-display text-sm font-bold tracking-wide text-brass-bright">
                 RummyGo
               </span>
-              <span className="text-[9px] uppercase tracking-[0.14em] text-slate-300">
+              <span className="text-[9px] uppercase tracking-[0.14em] text-ink">
                 {activeModeSubtitle} • {deckCountLabel}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1 glass-pill px-2 py-1 mobile-landscape:py-0.5 rounded-lg shrink-0">
-            <span className="hidden md:inline text-[10px] text-slate-400">
+          <div className="flex items-center gap-1 hud-pill px-2 py-1 mobile-landscape:py-0.5 rounded-lg shrink-0">
+            <span className="hidden md:inline text-[10px] text-ink-muted">
               Table
             </span>
-            <span className="text-[11px] sm:text-xs font-mono font-bold text-[#f6e09e] leading-none">
+            <span className="text-[11px] sm:text-xs font-mono font-bold text-brass-bright leading-none">
               {roomCode}
             </span>
             <button
               type="button"
               onClick={copyCode}
-              className="text-slate-400 hover:text-white p-0.5 transition"
+              className="text-ink-muted hover:text-ink p-0.5 transition"
               title="Copy Room Code"
             >
               {copiedCode ? (
-                <span className="text-[9px] text-emerald-400 font-bold">✓</span>
+                <Check className="w-3 h-3 text-sage-bright" />
               ) : (
                 <Copy className="w-3 h-3" />
               )}
@@ -2254,23 +2237,23 @@ export const Table: React.FC<TableProps> = ({
           <div
             className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 mobile-landscape:py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border shrink-0 ${
               videoStatus === "live"
-                ? "bg-emerald-500/15 border-emerald-400/40 text-emerald-300"
+                ? "bg-sage/15 border-sage/40 text-sage-bright"
                 : videoStatus === "audio-only"
-                ? "bg-amber-500/15 border-amber-400/40 text-amber-200"
+                ? "bg-brass/15 border-brass/40 text-brass-bright"
                 : videoStatus === "connecting"
-                ? "bg-sky-500/15 border-sky-400/40 text-sky-200"
-                : "bg-slate-900/90 border-white/15 text-slate-400"
+                ? "bg-steel/15 border-steel/40 text-steel-bright"
+                : "bg-surface/90 border-ink/15 text-ink-muted"
             }`}
           >
             <span
               className={`w-1.5 h-1.5 rounded-full ${
                 videoStatus === "live"
-                  ? "bg-emerald-400 animate-ping"
+                  ? "bg-sage"
                   : videoStatus === "audio-only"
-                  ? "bg-amber-400"
+                  ? "bg-brass"
                   : videoStatus === "connecting"
-                  ? "bg-sky-400 animate-pulse"
-                  : "bg-slate-500"
+                  ? "bg-steel animate-pulse"
+                  : "bg-surface-3"
               }`}
             />
             <span>{videoStatusLabel}</span>
@@ -2278,7 +2261,7 @@ export const Table: React.FC<TableProps> = ({
               <button
                 type="button"
                 onClick={requestRetry}
-                className="ml-0.5 text-amber-300 hover:text-white transition"
+                className="ml-0.5 text-brass-bright hover:text-ink transition"
                 title="Reconnect Video"
               >
                 <RefreshCw className="w-2.5 h-2.5" />
@@ -2292,8 +2275,8 @@ export const Table: React.FC<TableProps> = ({
               <div
                 className={`flex items-center gap-1 px-2 py-1 mobile-landscape:py-0.5 rounded-lg border text-[11px] font-mono font-bold shrink-0 ${
                   displayedSeconds <= 5
-                    ? "bg-red-600/25 border-red-400/60 text-red-200 animate-pulse"
-                    : "bg-slate-900/80 border-amber-400/30 text-[#f6e09e]"
+                    ? "bg-clay/25 border-clay/60 text-clay-bright animate-pulse"
+                    : "bg-surface/80 border-brass/30 text-brass-bright"
                 }`}
               >
                 <Clock className="w-3 h-3 shrink-0" />
@@ -2307,10 +2290,10 @@ export const Table: React.FC<TableProps> = ({
           <button
             type="button"
             onClick={() => setShowScoreboard(true)}
-            className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 mobile-landscape:py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-white/10 text-[11px] font-semibold text-amber-200 transition"
+            className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 mobile-landscape:py-1 rounded-lg bg-surface-2/80 hover:bg-surface-3 border border-ink/10 text-[11px] font-semibold text-brass-bright transition"
             title="Scoreboard"
           >
-            <Trophy className="w-3.5 h-3.5 text-[#f6e09e]" />
+            <Trophy className="w-3.5 h-3.5 text-brass-bright" />
             <span className="hidden md:inline mobile-landscape:hidden">
               Scoreboard
             </span>
@@ -2321,8 +2304,8 @@ export const Table: React.FC<TableProps> = ({
             onClick={toggleCompactVideo}
             className={`flex items-center gap-1 px-2 sm:px-2.5 py-1.5 mobile-landscape:py-1 rounded-lg border text-[11px] font-semibold transition ${
               isCompactVideo
-                ? "bg-amber-500/20 border-amber-400/50 text-amber-200"
-                : "bg-slate-800/80 hover:bg-slate-700 border-white/10 text-slate-200"
+                ? "bg-brass/20 border-brass/50 text-brass-bright"
+                : "bg-surface-2/80 hover:bg-surface-3 border-ink/10 text-ink"
             }`}
             title={
               isCompactVideo
@@ -2343,7 +2326,7 @@ export const Table: React.FC<TableProps> = ({
           <button
             type="button"
             onClick={() => setShowRulesModal(true)}
-            className="p-1.5 mobile-landscape:p-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-white/10 text-amber-200 transition"
+            className="p-1.5 mobile-landscape:p-1 rounded-lg bg-surface-2/80 hover:bg-surface-3 border border-ink/10 text-brass-bright transition"
             title="RummyGo Rules & Drop Penalties"
           >
             <BookOpen className="w-3.5 h-3.5" />
@@ -2352,7 +2335,7 @@ export const Table: React.FC<TableProps> = ({
           <button
             type="button"
             onClick={() => setShowSettings(true)}
-            className="p-1.5 mobile-landscape:p-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-white/10 text-slate-200 transition"
+            className="p-1.5 mobile-landscape:p-1 rounded-lg bg-surface-2/80 hover:bg-surface-3 border border-ink/10 text-ink transition"
             title="Table Settings & Felt Theme"
           >
             <Settings className="w-3.5 h-3.5" />
@@ -2361,7 +2344,7 @@ export const Table: React.FC<TableProps> = ({
           <button
             type="button"
             onClick={onExit}
-            className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 mobile-landscape:py-1 rounded-lg bg-red-950/60 hover:bg-red-900/80 border border-red-500/35 text-red-200 text-[11px] font-bold transition"
+            className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 mobile-landscape:py-1 rounded-lg bg-red-950/60 hover:bg-red-900/80 border border-clay/35 text-clay-bright text-[11px] font-bold transition"
             title="Leave Table"
           >
             <LogOut className="w-3.5 h-3.5" />
@@ -2381,10 +2364,10 @@ export const Table: React.FC<TableProps> = ({
         {gameState &&
           (gameState.status === "PLAYING" || gameState.status === "SHOW") && (
             <div
-              className={`flex items-center gap-1 px-2 py-1 rounded-full border text-[10px] font-mono font-bold shadow-lg backdrop-blur-md ${
+              className={`flex items-center gap-1 px-2 py-1 rounded-full border text-[10px] font-mono font-bold shadow-lg ${
                 displayedSeconds <= 5
-                  ? "bg-red-600/85 border-red-300/70 text-white animate-pulse"
-                  : "bg-slate-950/80 border-amber-400/40 text-[#f6e09e]"
+                  ? "bg-clay/85 border-clay-bright/60 text-ink animate-pulse"
+                  : "bg-canvas/80 border-brass/40 text-brass-bright"
               }`}
             >
               <Clock className="w-2.5 h-2.5 shrink-0" />
@@ -2397,7 +2380,7 @@ export const Table: React.FC<TableProps> = ({
           onClick={() => setShowMobileMenu((v) => !v)}
           aria-label="Open table menu"
           title="Table Menu (Scoreboard, Rules, Settings, Leave)"
-          className="glass-panel flex items-center gap-1 px-2 py-1.5 rounded-full border border-amber-400/45 text-[#f6e09e] hover:bg-slate-800/90 active:scale-95 transition shadow-xl"
+          className="hud-panel flex items-center gap-1 px-2 py-1.5 rounded-full border border-brass/45 text-brass-bright hover:bg-surface-2/90 active:scale-95 transition shadow-xl"
         >
           <Settings className="w-3.5 h-3.5" />
           <MoreVertical className="w-3.5 h-3.5 -ml-0.5" />
@@ -2406,33 +2389,31 @@ export const Table: React.FC<TableProps> = ({
 
       {showMobileMenu && (
         <div
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-start justify-end p-2.5"
+          className="fixed inset-0 z-50 bg-black/55-[2px] flex items-start justify-end p-2.5"
           onClick={() => setShowMobileMenu(false)}
         >
           <div
-            className="glass-panel w-56 rounded-2xl border border-amber-400/45 shadow-2xl overflow-hidden mt-8"
+            className="hud-panel w-56 rounded-2xl border border-brass/45 shadow-2xl overflow-hidden mt-8"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Compact Table Info Row */}
-            <div className="px-3.5 py-2.5 border-b border-white/10 flex items-center justify-between gap-2 bg-slate-950/60">
+            <div className="px-3.5 py-2.5 border-b border-ink/10 flex items-center justify-between gap-2 bg-canvas/60">
               <div className="min-w-0">
-                <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold truncate">
+                <div className="text-[10px] uppercase tracking-wider text-ink-muted font-semibold truncate">
                   {activeModeSubtitle}
                 </div>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="text-xs font-mono font-black text-[#f6e09e]">
+                  <span className="text-xs font-mono font-black text-brass-bright">
                     #{roomCode}
                   </span>
                   <button
                     type="button"
                     onClick={copyCode}
-                    className="text-slate-400 hover:text-white transition"
+                    className="text-ink-muted hover:text-ink transition"
                     title="Copy Room Code"
                   >
                     {copiedCode ? (
-                      <span className="text-[10px] text-emerald-400 font-bold">
-                        ✓
-                      </span>
+                      <Check className="w-3 h-3 text-sage-bright" />
                     ) : (
                       <Copy className="w-3 h-3" />
                     )}
@@ -2442,7 +2423,7 @@ export const Table: React.FC<TableProps> = ({
               <button
                 type="button"
                 onClick={() => setShowMobileMenu(false)}
-                className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition"
+                className="p-1 rounded-lg hover:bg-ink/10 text-ink-muted hover:text-ink transition"
                 aria-label="Close table menu"
               >
                 <X className="w-3.5 h-3.5" />
@@ -2457,9 +2438,9 @@ export const Table: React.FC<TableProps> = ({
                   setShowMobileMenu(false);
                   setShowScoreboard(true);
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 text-left text-xs font-bold text-amber-200 transition"
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-ink/10 text-left text-xs font-bold text-brass-bright transition"
               >
-                <Trophy className="w-3.5 h-3.5 text-[#f6e09e] shrink-0" />
+                <Trophy className="w-3.5 h-3.5 text-brass-bright shrink-0" />
                 <span>Scoreboard</span>
               </button>
 
@@ -2469,9 +2450,9 @@ export const Table: React.FC<TableProps> = ({
                   setShowMobileMenu(false);
                   setShowRulesModal(true);
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 text-left text-xs font-bold text-slate-100 transition"
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-ink/10 text-left text-xs font-bold text-ink transition"
               >
-                <BookOpen className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <BookOpen className="w-3.5 h-3.5 text-brass-bright shrink-0" />
                 <span>Rules</span>
               </button>
 
@@ -2481,9 +2462,9 @@ export const Table: React.FC<TableProps> = ({
                   setShowMobileMenu(false);
                   setShowSettings(true);
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 text-left text-xs font-bold text-slate-100 transition"
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-ink/10 text-left text-xs font-bold text-ink transition"
               >
-                <Settings className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                <Settings className="w-3.5 h-3.5 text-steel-bright shrink-0" />
                 <span>Settings</span>
               </button>
 
@@ -2494,14 +2475,14 @@ export const Table: React.FC<TableProps> = ({
                     setShowMobileMenu(false);
                     void triggerFullscreenAndLandscape();
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 text-left text-xs font-bold text-emerald-300 transition"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-ink/10 text-left text-xs font-bold text-sage-bright transition"
                 >
                   <RotateCw className="w-3.5 h-3.5 shrink-0" />
                   <span>Rotate &amp; Fullscreen</span>
                 </button>
               )}
 
-              <div className="h-px bg-white/10 my-1" />
+              <div className="h-px bg-ink/10 my-1" />
 
               <button
                 type="button"
@@ -2509,7 +2490,7 @@ export const Table: React.FC<TableProps> = ({
                   setShowMobileMenu(false);
                   onExit();
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-red-950/60 hover:bg-red-900/80 text-left text-xs font-bold text-red-200 transition"
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-red-950/60 hover:bg-red-900/80 text-left text-xs font-bold text-clay-bright transition"
               >
                 <LogOut className="w-3.5 h-3.5 shrink-0" />
                 <span>Leave Table</span>
@@ -2527,30 +2508,30 @@ export const Table: React.FC<TableProps> = ({
       {/* COLLAPSIBLE TABLE CHAT (<= 640px: 55dvh Rounded Bottom Sheet; > 640px: Side Drawer) */}
       {showChatDrawer && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-end justify-center sm:items-stretch sm:justify-end"
+          className="fixed inset-0 z-50 bg-black/50-[2px] flex items-end justify-center sm:items-stretch sm:justify-end"
           onClick={() => setShowChatDrawer(false)}
         >
           <aside
-            className="chat-sheet-enter w-full h-[55dvh] rounded-t-3xl border-t border-white/15 sm:w-full sm:max-w-sm sm:h-full sm:rounded-none sm:border-t-0 sm:border-l glass-panel flex flex-col shadow-2xl overflow-hidden"
+            className="chat-sheet-enter w-full h-[55dvh] rounded-t-3xl border-t border-ink/15 sm:w-full sm:max-w-sm sm:h-full sm:rounded-none sm:border-t-0 sm:border-l hud-panel flex flex-col shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Mobile Bottom-Sheet Grab Handle */}
             <div className="sm:hidden flex justify-center pt-2 pb-0.5 shrink-0">
-              <span className="w-10 h-1 rounded-full bg-white/25" />
+              <span className="w-10 h-1 rounded-full bg-ink/25" />
             </div>
 
-            <div className="flex items-center justify-between px-4 py-2.5 sm:py-3 border-b border-white/10 shrink-0">
+            <div className="flex items-center justify-between px-4 py-2.5 sm:py-3 border-b border-ink/10 shrink-0">
               <div className="flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-[#f6e09e]" />
-                <h3 className="text-sm font-bold text-white">Table Chat</h3>
-                <span className="text-[10px] font-mono text-slate-400">
+                <MessageSquare className="w-4 h-4 text-brass-bright" />
+                <h3 className="text-sm font-bold text-ink">Table Chat</h3>
+                <span className="text-[10px] font-mono text-ink-muted">
                   #{roomCode}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setShowChatDrawer(false)}
-                className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition"
+                className="p-1 rounded-lg hover:bg-ink/10 text-ink-muted hover:text-ink transition"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2558,8 +2539,8 @@ export const Table: React.FC<TableProps> = ({
 
             <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
               {chatMessages.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-center text-slate-400 text-xs px-6 gap-1.5">
-                  <MessageSquare className="w-7 h-7 text-slate-600" />
+                <div className="h-full flex flex-col items-center justify-center text-center text-ink-muted text-xs px-6 gap-1.5">
+                  <MessageSquare className="w-7 h-7 text-ink-muted" />
                   <p>No messages yet. Say hello to the table!</p>
                 </div>
               ) : (
@@ -2572,14 +2553,14 @@ export const Table: React.FC<TableProps> = ({
                         isMine ? "items-end" : "items-start"
                       }`}
                     >
-                      <span className="text-[10px] text-slate-400 mb-0.5 px-1">
+                      <span className="text-[10px] text-ink-muted mb-0.5 px-1">
                         {isMine ? "You" : msg.username}
                       </span>
                       <div
                         className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs break-words ${
                           isMine
-                            ? "bg-gradient-to-r from-[#d4af37]/30 to-[#f6e09e]/20 border border-[#f6e09e]/40 text-amber-50 rounded-br-sm"
-                            : "bg-slate-800/90 border border-white/10 text-slate-100 rounded-bl-sm"
+                            ? "bg-brass/15 border border-brass-bright/40 text-brass-bright rounded-br-sm"
+                            : "bg-surface-2/90 border border-ink/10 text-ink rounded-bl-sm"
                         }`}
                       >
                         {msg.text}
@@ -2593,7 +2574,7 @@ export const Table: React.FC<TableProps> = ({
 
             <form
               onSubmit={handleChatSubmit}
-              className="p-3 border-t border-white/10 flex items-center gap-2"
+              className="p-3 border-t border-ink/10 flex items-center gap-2"
             >
               <input
                 type="text"
@@ -2601,12 +2582,12 @@ export const Table: React.FC<TableProps> = ({
                 onChange={(e) => setChatDraft(e.target.value)}
                 maxLength={300}
                 placeholder="Type a message..."
-                className="flex-1 bg-slate-950/90 border border-white/15 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#f6e09e]"
+                className="flex-1 bg-canvas/90 border border-ink/15 rounded-xl px-3 py-2 text-xs text-ink placeholder-ink-muted focus:outline-none focus:border-brass-bright"
               />
               <button
                 type="submit"
                 disabled={!chatDraft.trim()}
-                className="p-2 rounded-xl bg-gradient-to-r from-[#f6e09e] to-[#d4af37] disabled:opacity-40 text-slate-950 font-bold transition"
+                className="p-2 rounded-xl bg-brass disabled:opacity-40 text-canvas font-bold transition"
                 title="Send message"
               >
                 <Send className="w-4 h-4" />
@@ -2619,21 +2600,21 @@ export const Table: React.FC<TableProps> = ({
       {/* SCOREBOARD MODAL (Round-by-Round + Cumulative Scores) */}
       {showScoreboard && gameState && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
           onClick={() => setShowScoreboard(false)}
         >
           <div
-            className="glass-panel w-full max-w-lg max-h-[85dvh] rounded-3xl border border-amber-400/40 overflow-hidden flex flex-col shadow-2xl"
+            className="hud-panel w-full max-w-lg max-h-[85dvh] rounded-3xl border border-brass/40 overflow-hidden flex flex-col shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-ink/10">
               <div className="flex items-center gap-2">
-                <Trophy className="w-5 h-5 text-[#f6e09e]" />
+                <Trophy className="w-5 h-5 text-brass-bright" />
                 <div>
-                  <h3 className="text-base font-bold text-white leading-tight">
+                  <h3 className="text-base font-bold text-ink leading-tight">
                     Table Scoreboard
                   </h3>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-ink-muted">
                     Pool {targetPoints} • Round {roundNumber} • Lowest points leads
                   </p>
                 </div>
@@ -2641,7 +2622,7 @@ export const Table: React.FC<TableProps> = ({
               <button
                 type="button"
                 onClick={() => setShowScoreboard(false)}
-                className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition"
+                className="p-1.5 rounded-lg hover:bg-ink/10 text-ink-muted hover:text-ink transition"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2654,26 +2635,26 @@ export const Table: React.FC<TableProps> = ({
                     key={r.playerId}
                     className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border ${
                       idx === 0
-                        ? "bg-amber-500/15 border-amber-400/45"
-                        : "bg-slate-900/70 border-white/10"
+                        ? "bg-brass/15 border-brass/45"
+                        : "bg-surface/70 border-ink/10"
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
                       <span
                         className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-black ${
                           idx === 0
-                            ? "bg-gradient-to-r from-[#f6e09e] to-[#d4af37] text-slate-950"
-                            : "bg-slate-800 text-slate-300"
+                            ? "bg-brass text-canvas"
+                            : "bg-surface-2 text-ink"
                         }`}
                       >
                         #{r.rank}
                       </span>
-                      <span className="text-sm font-bold text-white">
+                      <span className="text-sm font-bold text-ink">
                         {r.username}
                         {r.playerId === currentUserId ? " (You)" : ""}
                       </span>
                     </div>
-                    <span className="text-sm font-mono font-black text-[#f6e09e]">
+                    <span className="text-sm font-mono font-black text-brass-bright">
                       {r.totalScore} pts
                     </span>
                   </div>
@@ -2681,14 +2662,14 @@ export const Table: React.FC<TableProps> = ({
               </div>
 
               {gameState.roundHistory && gameState.roundHistory.length > 0 && (
-                <div className="space-y-2 pt-2 border-t border-white/10">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="space-y-2 pt-2 border-t border-ink/10">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
                     Round-by-Round Breakdown
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-xs text-left">
                       <thead>
-                        <tr className="border-b border-white/10 text-slate-400">
+                        <tr className="border-b border-ink/10 text-ink-muted">
                           <th className="py-1.5 pr-3">Player</th>
                           {gameState.roundHistory.map((rh) => (
                             <th
@@ -2698,26 +2679,26 @@ export const Table: React.FC<TableProps> = ({
                               R{rh.roundNumber}
                             </th>
                           ))}
-                          <th className="py-1.5 pl-2 text-right font-mono text-[#f6e09e]">
+                          <th className="py-1.5 pl-2 text-right font-mono text-brass-bright">
                             Total
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-white/5">
+                      <tbody className="divide-y divide-ink/5">
                         {finalRankings.map((r) => (
                           <tr key={r.playerId}>
-                            <td className="py-2 pr-3 font-semibold text-white">
+                            <td className="py-2 pr-3 font-semibold text-ink">
                               {r.username}
                             </td>
                             {gameState.roundHistory!.map((rh) => (
                               <td
                                 key={rh.roundNumber}
-                                className="py-2 px-2 text-right font-mono text-slate-300"
+                                className="py-2 px-2 text-right font-mono text-ink"
                               >
                                 {rh.scores[r.playerId] ?? 0}
                               </td>
                             ))}
-                            <td className="py-2 pl-2 text-right font-mono font-bold text-[#f6e09e]">
+                            <td className="py-2 pl-2 text-right font-mono font-bold text-brass-bright">
                               {r.totalScore}
                             </td>
                           </tr>
@@ -2735,24 +2716,24 @@ export const Table: React.FC<TableProps> = ({
       {/* SETTINGS MODAL (Felt Theme Switcher + Sound Mute + Compact Video) */}
       {showSettings && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
           onClick={() => setShowSettings(false)}
         >
           <div
-            className="glass-panel w-full max-w-md rounded-3xl border border-amber-400/40 overflow-hidden shadow-2xl"
+            className="hud-panel w-full max-w-md rounded-3xl border border-brass/40 overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-ink/10">
               <div className="flex items-center gap-2">
-                <Settings className="w-4 h-4 text-[#f6e09e]" />
-                <h3 className="text-base font-bold text-white">
+                <Settings className="w-4 h-4 text-brass-bright" />
+                <h3 className="text-base font-bold text-ink">
                   RummyGo Settings
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowSettings(false)}
-                className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition"
+                className="p-1.5 rounded-lg hover:bg-ink/10 text-ink-muted hover:text-ink transition"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2761,7 +2742,7 @@ export const Table: React.FC<TableProps> = ({
             <div className="p-5 space-y-5">
               {/* Felt Theme Switcher */}
               <div className="space-y-2">
-                <div className="text-xs font-bold uppercase tracking-wider text-amber-200">
+                <div className="text-xs font-bold uppercase tracking-wider text-brass-bright">
                   Table Felt Theme
                 </div>
                 <div className="grid grid-cols-3 gap-2">
@@ -2774,16 +2755,16 @@ export const Table: React.FC<TableProps> = ({
                         onClick={() => setFeltTheme(theme.id)}
                         className={`flex flex-col items-center gap-1.5 p-2.5 rounded-2xl border text-center transition ${
                           active
-                            ? "bg-amber-500/15 border-[#f6e09e] shadow-lg"
-                            : "bg-slate-900/70 border-white/10 hover:border-white/25"
+                            ? "bg-brass/15 border-brass-bright shadow-lg"
+                            : "bg-surface/70 border-ink/10 hover:border-ink/25"
                         }`}
                       >
                         <span
-                          className={`w-9 h-9 rounded-full bg-gradient-to-br ${theme.swatch} border-2 ${
-                            active ? "border-[#f6e09e]" : "border-white/25"
+                          className={`w-9 h-9 rounded-full ${theme.swatch} border-2 ${
+                            active ? "border-brass-bright" : "border-ink/25"
                           } shadow-inner`}
                         />
-                        <span className="text-[11px] font-bold text-white leading-tight">
+                        <span className="text-[11px] font-bold text-ink leading-tight">
                           {theme.name}
                         </span>
                       </button>
@@ -2793,23 +2774,23 @@ export const Table: React.FC<TableProps> = ({
               </div>
 
               {/* Audio & Video Preferences */}
-              <div className="space-y-2.5 pt-2 border-t border-white/10">
+              <div className="space-y-2.5 pt-2 border-t border-ink/10">
                 <button
                   type="button"
                   onClick={toggleMuted}
-                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/10 transition"
+                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-surface/80 hover:bg-surface-2 border border-ink/10 transition"
                 >
                   <div className="flex items-center gap-2.5 text-left">
                     {isMuted ? (
-                      <VolumeX className="w-4 h-4 text-slate-400" />
+                      <VolumeX className="w-4 h-4 text-ink-muted" />
                     ) : (
-                      <Volume2 className="w-4 h-4 text-[#f6e09e]" />
+                      <Volume2 className="w-4 h-4 text-brass-bright" />
                     )}
                     <div>
-                      <div className="text-xs font-bold text-white">
+                      <div className="text-xs font-bold text-ink">
                         Game Sound Effects
                       </div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-[10px] text-ink-muted">
                         Card draw, discard, turn chime &amp; win fanfare
                       </div>
                     </div>
@@ -2817,8 +2798,8 @@ export const Table: React.FC<TableProps> = ({
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                       isMuted
-                        ? "bg-slate-800 text-slate-400"
-                        : "bg-emerald-500/20 text-emerald-300"
+                        ? "bg-surface-2 text-ink-muted"
+                        : "bg-sage/20 text-sage-bright"
                     }`}
                   >
                     {isMuted ? "Muted" : "On"}
@@ -2828,24 +2809,24 @@ export const Table: React.FC<TableProps> = ({
                 <button
                   type="button"
                   onClick={toggleCompactVideo}
-                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/10 transition"
+                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-surface/80 hover:bg-surface-2 border border-ink/10 transition"
                 >
                   <div className="flex items-center gap-2.5 text-left">
                     {isCompactVideo ? (
-                      <Minimize2 className="w-4 h-4 text-[#f6e09e]" />
+                      <Minimize2 className="w-4 h-4 text-brass-bright" />
                     ) : (
-                      <Maximize2 className="w-4 h-4 text-sky-300" />
+                      <Maximize2 className="w-4 h-4 text-steel-bright" />
                     )}
                     <div>
-                      <div className="text-xs font-bold text-white">
+                      <div className="text-xs font-bold text-ink">
                         Video Tile Size
                       </div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-[10px] text-ink-muted">
                         Compact gives extra felt room on smaller screens
                       </div>
                     </div>
                   </div>
-                  <span className="px-2 py-0.5 rounded-full bg-slate-800 text-amber-200 text-[10px] font-bold">
+                  <span className="px-2 py-0.5 rounded-full bg-surface-2 text-brass-bright text-[10px] font-bold">
                     {isCompactVideo ? "Compact Video" : "Standard Video"}
                   </span>
                 </button>
@@ -2853,19 +2834,19 @@ export const Table: React.FC<TableProps> = ({
                 <button
                   type="button"
                   onClick={togglePokerFaceEnabled}
-                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/10 transition"
+                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-surface/80 hover:bg-surface-2 border border-ink/10 transition"
                 >
                   <div className="flex items-center gap-2.5 text-left">
                     <ScanFace
                       className={`w-4 h-4 ${
-                        pokerFaceEnabled ? "text-[#f6e09e]" : "text-slate-400"
+                        pokerFaceEnabled ? "text-brass-bright" : "text-ink-muted"
                       }`}
                     />
                     <div>
-                      <div className="text-xs font-bold text-white">
+                      <div className="text-xs font-bold text-ink">
                         Poker Face Meter
                       </div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-[10px] text-ink-muted">
                         Live on-device vibe badge when your camera is on
                       </div>
                     </div>
@@ -2873,8 +2854,8 @@ export const Table: React.FC<TableProps> = ({
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                       pokerFaceEnabled
-                        ? "bg-emerald-500/20 text-emerald-300"
-                        : "bg-slate-800 text-slate-400"
+                        ? "bg-sage/20 text-sage-bright"
+                        : "bg-surface-2 text-ink-muted"
                     }`}
                   >
                     {pokerFaceEnabled ? "On" : "Off"}
@@ -2889,46 +2870,46 @@ export const Table: React.FC<TableProps> = ({
       {/* DROP CONFIRMATION MODAL (Pool 101: 20/40 pts | Pool 201: 24/48 pts) */}
       {showDropConfirm && gameState && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
           onClick={() => setShowDropConfirm(false)}
         >
           <div
-            className="glass-panel w-full max-w-sm rounded-3xl border border-red-400/45 overflow-hidden shadow-2xl"
+            className="hud-panel w-full max-w-sm rounded-3xl border border-red-400/45 overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-ink/10">
               <div className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-red-400" />
-                <h3 className="text-base font-bold text-white">
+                <AlertTriangle className="w-4 h-4 text-clay-bright" />
+                <h3 className="text-base font-bold text-ink">
                   Confirm Round Drop
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowDropConfirm(false)}
-                className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition"
+                className="p-1.5 rounded-lg hover:bg-ink/10 text-ink-muted hover:text-ink transition"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="p-5 space-y-4">
-              <p className="text-xs text-slate-300 leading-relaxed">
+              <p className="text-xs text-ink leading-relaxed">
                 Are you sure you want to drop out of Round {roundNumber}? You
                 will sit out until the next round begins.
               </p>
 
               <div className="rounded-2xl bg-red-950/40 border border-red-400/35 p-3.5 text-center space-y-1">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-red-300">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-clay-bright">
                   {isPlayerFirstDrop
                     ? "Initial (First) Drop"
                     : "Middle Drop"}{" "}
                   • Pool {targetPoints} Rummy
                 </div>
-                <div className="text-2xl font-black font-mono text-red-200">
+                <div className="text-2xl font-black font-mono text-clay-bright">
                   +{activeDropPenalty} pts
                 </div>
-                <div className="text-[10px] text-slate-400">
+                <div className="text-[10px] text-ink-muted">
                   Pool {targetPoints} Penalties: First Drop {firstDropPenalty} pts • Middle Drop{" "}
                   {middleDropPenalty} pts
                 </div>
@@ -2938,7 +2919,7 @@ export const Table: React.FC<TableProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowDropConfirm(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-white/10 transition"
+                  className="px-4 py-2 rounded-xl bg-surface-2 hover:bg-surface-3 text-ink text-xs font-bold border border-ink/10 transition"
                 >
                   Cancel
                 </button>
@@ -2948,7 +2929,7 @@ export const Table: React.FC<TableProps> = ({
                     setShowDropConfirm(false);
                     onDrop();
                   }}
-                  className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black shadow-lg shadow-red-600/30 transition"
+                  className="px-4 py-2 rounded-xl bg-clay hover:bg-clay text-ink text-xs font-black shadow-lg shadow-black/30 transition"
                 >
                   Confirm Drop (+{activeDropPenalty} pts)
                 </button>
@@ -2961,41 +2942,41 @@ export const Table: React.FC<TableProps> = ({
       {/* IN-GAME RUMMYGO RULES & DROP PENALTIES MODAL */}
       {showRulesModal && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
           onClick={() => setShowRulesModal(false)}
         >
           <div
-            className="glass-panel w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl border border-amber-400/45 shadow-2xl"
+            className="hud-panel w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl border border-brass/45 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-ink/10">
               <div className="flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-[#f6e09e]" />
-                <h3 className="text-base font-bold text-white">
-                  RummyGo — Pool {targetPoints} Rules
+                <BookOpen className="w-4 h-4 text-brass-bright" />
+                <h3 className="text-base font-bold text-ink">
+                  RummyGo: Pool {targetPoints} Rules
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowRulesModal(false)}
-                className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition"
+                className="p-1.5 rounded-lg hover:bg-ink/10 text-ink-muted hover:text-ink transition"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4 text-xs text-slate-300">
-              <div className="rounded-2xl bg-slate-900/80 border border-white/10 p-3.5 space-y-1.5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#f6e09e]">
+            <div className="p-5 space-y-4 text-xs text-ink">
+              <div className="rounded-2xl bg-surface/80 border border-ink/10 p-3.5 space-y-1.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-brass-bright">
                   Valid 13-Card Declaration
                 </div>
                 <ul className="list-disc pl-4 space-y-1 text-[11px]">
                   <li>
-                    <strong className="text-emerald-300">1st Life (Pure Sequence):</strong>{" "}
+                    <strong className="text-sage-bright">1st Life (Pure Sequence):</strong>{" "}
                     3+ consecutive cards of the same suit with no jokers.
                   </li>
                   <li>
-                    <strong className="text-amber-300">2nd Life (Second Sequence):</strong>{" "}
+                    <strong className="text-brass-bright">2nd Life (Second Sequence):</strong>{" "}
                     Another Pure or Impure Sequence (jokers allowed).
                   </li>
                   <li>
@@ -3004,67 +2985,67 @@ export const Table: React.FC<TableProps> = ({
                 </ul>
               </div>
 
-              <div className="rounded-2xl bg-slate-900/80 border border-white/10 p-3.5 space-y-2">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#f6e09e]">
+              <div className="rounded-2xl bg-surface/80 border border-ink/10 p-3.5 space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-brass-bright">
                   Drop Penalties &amp; Scoring
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div
                     className={`rounded-xl p-2.5 border ${
                       !isPool201
-                        ? "bg-amber-500/15 border-amber-400/55"
-                        : "bg-slate-950/70 border-white/10"
+                        ? "bg-brass/15 border-brass/55"
+                        : "bg-canvas/70 border-ink/10"
                     }`}
                   >
-                    <div className="font-bold text-white text-[11px] mb-1">
+                    <div className="font-bold text-ink text-[11px] mb-1">
                       101 Pool
                     </div>
-                    <div className="text-[11px] text-slate-300">
-                      First Drop: <strong className="text-amber-300">20 pts</strong>
+                    <div className="text-[11px] text-ink">
+                      First Drop: <strong className="text-brass-bright">20 pts</strong>
                     </div>
-                    <div className="text-[11px] text-slate-300">
-                      Middle Drop: <strong className="text-red-300">40 pts</strong>
+                    <div className="text-[11px] text-ink">
+                      Middle Drop: <strong className="text-clay-bright">40 pts</strong>
                     </div>
                   </div>
                   <div
                     className={`rounded-xl p-2.5 border ${
                       isPool201
-                        ? "bg-amber-500/15 border-amber-400/55"
-                        : "bg-slate-950/70 border-white/10"
+                        ? "bg-brass/15 border-brass/55"
+                        : "bg-canvas/70 border-ink/10"
                     }`}
                   >
-                    <div className="font-bold text-white text-[11px] mb-1">
+                    <div className="font-bold text-ink text-[11px] mb-1">
                       201 Pool
                     </div>
-                    <div className="text-[11px] text-slate-300">
-                      First Drop: <strong className="text-amber-300">24 pts</strong>
+                    <div className="text-[11px] text-ink">
+                      First Drop: <strong className="text-brass-bright">24 pts</strong>
                     </div>
-                    <div className="text-[11px] text-slate-300">
-                      Middle Drop: <strong className="text-red-300">48 pts</strong>
+                    <div className="text-[11px] text-ink">
+                      Middle Drop: <strong className="text-clay-bright">48 pts</strong>
                     </div>
                   </div>
                 </div>
-                <div className="text-[11px] text-slate-400">
-                  Max deadwood / Wrong Declaration: <strong className="text-red-300">80 pts</strong>. Players reaching{" "}
-                  <strong className="text-white">{targetPoints}+ pts</strong> are eliminated.
+                <div className="text-[11px] text-ink-muted">
+                  Max deadwood / Wrong Declaration: <strong className="text-clay-bright">80 pts</strong>. Players reaching{" "}
+                  <strong className="text-ink">{targetPoints}+ pts</strong> are eliminated.
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-emerald-950/35 border border-emerald-400/30 p-3.5 space-y-1">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+              <div className="rounded-2xl bg-surface-2/35 border border-sage/30 p-3.5 space-y-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-sage-bright">
                   Closed Joker Rummy Rules
                 </div>
                 <p className="text-[11px] leading-relaxed">
-                  The Wildcard Joker starts face-down (<strong className="text-amber-300">? Closed Joker</strong>). Select 3+ cards forming a Pure Sequence while holding <strong className="text-white">13 cards</strong> (discard first if holding 14) and click <strong className="text-white">Show Pure Life to Unlock Joker</strong>. Until every active player unlocks the Joker, discarded Jokers may be picked from the Open Pile.
+                  The Wildcard Joker starts face-down (<strong className="text-brass-bright">? Closed Joker</strong>). Select 3+ cards forming a Pure Sequence while holding <strong className="text-ink">13 cards</strong> (discard first if holding 14) and click <strong className="text-ink">Show Pure Life to Unlock Joker</strong>. Until every active player unlocks the Joker, discarded Jokers may be picked from the Open Pile.
                 </p>
               </div>
 
-              <div className="rounded-2xl bg-sky-950/35 border border-sky-400/30 p-3.5 space-y-1">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-sky-300">
+              <div className="rounded-2xl bg-surface-2/35 border border-steel/30 p-3.5 space-y-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-steel-bright">
                   Least Count (7-Card Show) Rules
                 </div>
                 <p className="text-[11px] leading-relaxed">
-                  7 cards each; Jokers = <strong className="text-emerald-300">0</strong>, Ace = <strong className="text-white">1</strong>, 2–10 = face value, J/Q/K = <strong className="text-white">10</strong>. Discard 1+ cards of the same rank: match the Open Card rank to skip drawing, or draw from Closed Deck / Previous Open Card. Call <strong className="text-amber-300">SHOW</strong> before discarding when your hand score is <strong className="text-emerald-300">≤ 5 pts</strong> — Valid Show = <strong className="text-emerald-300">0</strong>, Tied = <strong className="text-amber-300">0 vs +1</strong>, False Show = <strong className="text-rose-300">+50 penalty</strong>!
+                  7 cards each; Jokers = <strong className="text-sage-bright">0</strong>, Ace = <strong className="text-ink">1</strong>, 2–10 = face value, J/Q/K = <strong className="text-ink">10</strong>. Discard 1+ cards of the same rank: match the Open Card rank to skip drawing, or draw from Closed Deck / Previous Open Card. Call <strong className="text-brass-bright">SHOW</strong> before discarding when your hand score is <strong className="text-sage-bright">≤ 5 pts</strong>. Valid Show = <strong className="text-sage-bright">0</strong>, Tied = <strong className="text-brass-bright">0 vs +1</strong>, False Show = <strong className="text-clay-bright">+50 penalty</strong>!
                 </p>
               </div>
             </div>
@@ -3074,24 +3055,24 @@ export const Table: React.FC<TableProps> = ({
 
       {/* ROUND END / GAME OVER RESULTS MODAL WITH VISUAL HAND REVEAL */}
       {(isRoundEnd || isGameOver) && gameState && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
-          <div className="glass-panel max-w-3xl w-full max-h-[92dvh] overflow-y-auto border border-amber-400/50 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-4">
+          <div className="hud-panel max-w-3xl w-full max-h-[92dvh] overflow-y-auto border border-brass/50 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-4">
             <div className="text-center space-y-1">
-              <div className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-amber-500/20 border border-amber-400/60 text-[#f6e09e] mb-0.5">
+              <div className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-brass/20 border border-brass/60 text-brass-bright mb-0.5">
                 <Trophy className="w-5 h-5" />
               </div>
-              <h2 className="font-serif-luxury text-xl sm:text-2xl font-bold text-[#f6e09e]">
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-brass-bright">
                 {isGameOver
                   ? "Match Complete!"
                   : isLeastCountMode
-                  ? `Least Count — Round ${roundNumber} Summary`
+                  ? `Least Count: Round ${roundNumber} Summary`
                   : `Round ${roundNumber} Complete!`}
               </h2>
-              <p className="text-slate-300 text-xs sm:text-sm">
+              <p className="text-ink text-xs sm:text-sm">
                 {isGameOver && finalRankings[0] ? (
                   <>
                     Champion:{" "}
-                    <strong className="text-white">
+                    <strong className="text-ink">
                       {finalRankings[0].username}
                     </strong>{" "}
                     ({finalRankings[0].totalScore} / {targetPoints} pts)
@@ -3099,7 +3080,7 @@ export const Table: React.FC<TableProps> = ({
                 ) : (
                   <>
                     Round Winner:{" "}
-                    <strong className="text-white">
+                    <strong className="text-ink">
                       {winnerPlayer?.username || "Winner"}
                     </strong>{" "}
                     (0 pts) • {activeModeSubtitle}
@@ -3113,10 +3094,10 @@ export const Table: React.FC<TableProps> = ({
                   <span
                     className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border ${
                       gameState.leastCountShowResult.outcome === "VALID"
-                        ? "bg-emerald-500/20 border-emerald-400/60 text-emerald-200"
+                        ? "bg-sage/20 border-sage/60 text-sage-bright"
                         : gameState.leastCountShowResult.outcome === "TIED"
-                        ? "bg-amber-500/20 border-amber-400/60 text-amber-200"
-                        : "bg-rose-600/25 border-rose-400/70 text-rose-200"
+                        ? "bg-brass/20 border-brass/60 text-brass-bright"
+                        : "bg-clay/25 border-clay/70 text-clay-bright"
                     }`}
                   >
                     {gameState.leastCountShowResult.outcome === "VALID"
@@ -3131,20 +3112,20 @@ export const Table: React.FC<TableProps> = ({
 
             {/* SHOWDOWN POLAROID PREVIEW & DOWNLOAD / SHARE CARD (100% client-side PNG) */}
             {showdownPolaroid && (
-              <div className="rounded-2xl bg-slate-950/70 border border-amber-400/35 p-3 sm:p-3.5 flex flex-col sm:flex-row items-center gap-3.5 shadow-lg">
+              <div className="rounded-2xl bg-canvas/70 border border-brass/35 p-3 sm:p-3.5 flex flex-col sm:flex-row items-center gap-3.5 shadow-lg">
                 <button
                   type="button"
                   onClick={() => setPolaroidExpanded(true)}
                   title="Click to inspect full-size Showdown Polaroid"
-                  className="group relative shrink-0 w-28 sm:w-32 rounded-xl overflow-hidden bg-[#f7f3ea] p-1 shadow-[0_10px_25px_rgba(0,0,0,0.6)] border border-amber-200/60 hover:scale-[1.03] transition-transform"
+                  className="group relative shrink-0 w-28 sm:w-32 rounded-xl overflow-hidden bg-[#f7f3ea] p-1 shadow-[0_10px_25px_rgba(0,0,0,0.6)] border border-brass/60 transition-colors"
                 >
                   <img
                     src={showdownPolaroid.dataUrl}
-                    alt={`Showdown Polaroid — ${showdownPolaroid.headline}`}
+                    alt={`Showdown Polaroid: ${showdownPolaroid.headline}`}
                     className="w-full h-auto rounded-lg block"
                   />
                   <span className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition flex items-center justify-center">
-                    <span className="opacity-0 group-hover:opacity-100 px-2 py-0.5 rounded-full bg-slate-950/90 text-[#f6e09e] text-[9px] font-bold uppercase tracking-wider transition">
+                    <span className="opacity-0 group-hover:opacity-100 px-2 py-0.5 rounded-full bg-canvas/90 text-brass-bright text-[9px] font-bold uppercase tracking-wider transition">
                       Zoom
                     </span>
                   </span>
@@ -3152,18 +3133,18 @@ export const Table: React.FC<TableProps> = ({
 
                 <div className="flex-1 min-w-0 text-center sm:text-left space-y-2">
                   <div className="space-y-0.5">
-                    <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-amber-300/90">
+                    <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-brass-bright/90">
                       <Camera className="w-3 h-3" />
                       <span>Showdown Polaroid</span>
-                      <span className="text-slate-500">•</span>
-                      <span className="text-slate-300 font-semibold normal-case tracking-normal">
+                      <span className="text-ink-muted">•</span>
+                      <span className="text-ink font-semibold normal-case tracking-normal">
                         {showdownPolaroid.modeRoundLabel}
                       </span>
                     </div>
-                    <div className="text-xs sm:text-sm font-bold text-white truncate">
+                    <div className="text-xs sm:text-sm font-bold text-ink truncate">
                       {showdownPolaroid.headline}
                     </div>
-                    <p className="text-[10px] sm:text-[11px] text-slate-400 leading-snug">
+                    <p className="text-[10px] sm:text-[11px] text-ink-muted leading-snug">
                       Captured live on your device with every player&apos;s reaction &amp; Poker Face badge.
                     </p>
                   </div>
@@ -3172,7 +3153,7 @@ export const Table: React.FC<TableProps> = ({
                     <button
                       type="button"
                       onClick={() => downloadShowdownPolaroid(showdownPolaroid)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#f6e09e] to-[#d4af37] hover:brightness-110 text-slate-950 font-black text-[11px] uppercase tracking-wider shadow transition"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brass hover:opacity-90 text-canvas font-black text-[11px] uppercase tracking-wider shadow transition"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>Download Polaroid (PNG)</span>
@@ -3181,9 +3162,9 @@ export const Table: React.FC<TableProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleSharePolaroid()}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-white font-bold text-[11px] uppercase tracking-wider transition"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-2 hover:bg-surface-3 border border-ink/15 text-ink font-bold text-[11px] uppercase tracking-wider transition"
                     >
-                      <Share2 className="w-3.5 h-3.5 text-[#f6e09e]" />
+                      <Share2 className="w-3.5 h-3.5 text-brass-bright" />
                       <span>{polaroidShareFeedback || "Share"}</span>
                     </button>
                   </div>
@@ -3192,13 +3173,13 @@ export const Table: React.FC<TableProps> = ({
             )}
 
             <div className="space-y-2.5">
-              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-ink-muted">
                 <span>
                   {isGameOver
                     ? "Final Standings & Revealed Hands"
                     : `Round ${roundNumber} Scores & Revealed Hands`}
                 </span>
-                <span className="text-amber-300/90 font-mono">
+                <span className="text-brass-bright/90 font-mono">
                   Elimination: {targetPoints}+ pts
                 </span>
               </div>
@@ -3227,14 +3208,14 @@ export const Table: React.FC<TableProps> = ({
                     key={entry.playerId}
                     className={`flex flex-col gap-2 p-3 rounded-2xl border ${
                       isGameOver && idx === 0
-                        ? "bg-amber-500/15 border-amber-400/55"
+                        ? "bg-brass/15 border-brass/55"
                         : lcOutcome?.badge === "FALSE_SHOW"
-                        ? "bg-rose-950/55 border-rose-400/60"
+                        ? "bg-surface-2/55 border-clay/60"
                         : isRoundWinner || lcOutcome?.badge === "LOWEST_WINNER"
-                        ? "bg-emerald-950/60 border-emerald-500/45"
+                        ? "bg-surface-2/60 border-sage/45"
                         : isEliminated
-                        ? "bg-rose-950/35 border-rose-500/40"
-                        : "bg-slate-900/75 border-white/10"
+                        ? "bg-surface-2/35 border-clay/40"
+                        : "bg-surface/75 border-ink/10"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -3242,15 +3223,15 @@ export const Table: React.FC<TableProps> = ({
                         <span
                           className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${
                             idx === 0
-                              ? "bg-gradient-to-r from-[#f6e09e] to-[#d4af37] text-slate-950"
-                              : "bg-slate-800 text-slate-300"
+                              ? "bg-brass text-canvas"
+                              : "bg-surface-2 text-ink"
                           }`}
                         >
                           #{entry.rank}
                         </span>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-sm font-bold text-white truncate">
+                            <span className="text-sm font-bold text-ink truncate">
                               {entry.username}
                               {entry.playerId === currentUserId ? " (You)" : ""}
                             </span>
@@ -3259,31 +3240,31 @@ export const Table: React.FC<TableProps> = ({
                                 className={`px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase border ${
                                   lcOutcome.badge === "VALID_SHOW" ||
                                   lcOutcome.badge === "LOWEST_WINNER"
-                                    ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-300"
+                                    ? "bg-sage/20 border-sage/50 text-sage-bright"
                                     : lcOutcome.badge === "TIED_SHOW"
-                                    ? "bg-amber-500/20 border-amber-400/50 text-amber-200"
+                                    ? "bg-brass/20 border-brass/50 text-brass-bright"
                                     : lcOutcome.badge === "FALSE_SHOW"
-                                    ? "bg-rose-600/90 border-rose-300/50 text-white"
-                                    : "bg-slate-800 border-white/15 text-slate-300"
+                                    ? "bg-clay/90 border-clay-bright/50 text-ink"
+                                    : "bg-surface-2 border-ink/15 text-ink"
                                 }`}
                               >
                                 {lcOutcome.label}
                               </span>
                             ) : (
                               isRoundWinner && (
-                                <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[9px] font-black uppercase">
+                                <span className="px-1.5 py-0.5 rounded-full bg-sage/20 border border-sage/50 text-sage-bright text-[9px] font-black uppercase">
                                   Winner
                                 </span>
                               )
                             )}
                             {isEliminated && (
-                              <span className="px-1.5 py-0.5 rounded-full bg-rose-600/90 border border-rose-300/40 text-white text-[9px] font-black uppercase tracking-wider">
+                              <span className="px-1.5 py-0.5 rounded-full bg-clay/90 border border-clay-bright/40 text-ink text-[9px] font-black uppercase tracking-wider">
                                 ELIMINATED
                               </span>
                             )}
                           </div>
                           {roundInfo?.reason && (
-                            <div className="text-[11px] text-slate-400">
+                            <div className="text-[11px] text-ink-muted">
                               {roundInfo.reason}
                             </div>
                           )}
@@ -3295,14 +3276,14 @@ export const Table: React.FC<TableProps> = ({
                           <div
                             className={`text-sm font-mono font-bold ${
                               roundInfo.points === 0
-                                ? "text-emerald-400"
-                                : "text-red-400"
+                                ? "text-sage-bright"
+                                : "text-clay-bright"
                             }`}
                           >
                             +{roundInfo.points} pts
                           </div>
                         )}
-                        <div className="text-[11px] font-mono text-[#f6e09e]">
+                        <div className="text-[11px] font-mono text-brass-bright">
                           Total: {entry.totalScore} / {targetPoints}
                         </div>
                       </div>
@@ -3310,14 +3291,14 @@ export const Table: React.FC<TableProps> = ({
 
                     {/* Visual Round-End Hand Reveal */}
                     {revealedGroups.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-white/10">
+                      <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-ink/10">
                         {isLeastCountMode ? (
                           <div className="flex items-center flex-wrap gap-1.5">
                             {revealedGroups.flat().map((c) => (
                               <Card key={c.id} card={c} size="xs" disabled />
                             ))}
                             {lcOutcome && (
-                              <span className="ml-1 px-2 py-0.5 rounded-lg bg-slate-950/80 border border-white/10 text-[10px] font-mono text-slate-300">
+                              <span className="ml-1 px-2 py-0.5 rounded-lg bg-canvas/80 border border-ink/10 text-[10px] font-mono text-ink">
                                 Hand: {lcOutcome.rawScore} pts
                               </span>
                             )}
@@ -3329,7 +3310,7 @@ export const Table: React.FC<TableProps> = ({
                             return (
                               <div
                                 key={gIdx}
-                                className="flex flex-col items-start gap-1 bg-slate-950/75 border border-white/10 rounded-xl px-2 py-1.5"
+                                className="flex flex-col items-start gap-1 bg-canvas/75 border border-ink/10 rounded-xl px-2 py-1.5"
                               >
                                 <span
                                   className={`text-[8px] font-bold px-1.5 py-0.5 rounded-full border leading-none ${badge.className}`}
@@ -3359,7 +3340,7 @@ export const Table: React.FC<TableProps> = ({
                     <button
                       type="button"
                       onClick={onNextRound}
-                      className="flex-1 py-3 rounded-xl bg-gradient-to-r from-[#f6e09e] to-[#d4af37] hover:brightness-110 text-slate-950 font-black text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 shadow-lg"
+                      className="flex-1 py-3 rounded-xl bg-brass hover:opacity-90 text-canvas font-black text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 shadow-lg"
                     >
                       <Play className="w-4 h-4 fill-current" />
                       <span>
@@ -3368,7 +3349,7 @@ export const Table: React.FC<TableProps> = ({
                       </span>
                     </button>
                   ) : (
-                    <div className="flex-1 py-3 px-4 rounded-xl bg-slate-900 border border-white/10 text-center text-xs text-slate-300 font-semibold">
+                    <div className="flex-1 py-3 px-4 rounded-xl bg-surface border border-ink/10 text-center text-xs text-ink font-semibold">
                       {nextRoundSeconds !== null
                         ? `Round ${roundNumber + 1} starting automatically in ${nextRoundSeconds}s...`
                         : `Waiting for host to start Round ${roundNumber + 1}...`}
@@ -3383,13 +3364,13 @@ export const Table: React.FC<TableProps> = ({
                     <button
                       type="button"
                       onClick={onRestartMatch}
-                      className="flex-1 py-3 rounded-xl bg-gradient-to-r from-emerald-400 via-emerald-300 to-[#f6e09e] hover:brightness-110 text-slate-950 font-black text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 shadow-xl shadow-emerald-500/25"
+                      className="flex-1 py-3 rounded-xl bg-sage hover:opacity-90 text-canvas font-black text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 shadow-xl shadow-black/25"
                     >
                       <RefreshCw className="w-4 h-4" />
                       <span>Play Again (Same Room)</span>
                     </button>
                   ) : (
-                    <div className="flex-1 py-3 px-4 rounded-xl bg-slate-900 border border-white/10 text-center text-xs text-slate-300 font-semibold">
+                    <div className="flex-1 py-3 px-4 rounded-xl bg-surface border border-ink/10 text-center text-xs text-ink font-semibold">
                       Waiting for host to start a rematch...
                     </div>
                   )}
@@ -3397,7 +3378,7 @@ export const Table: React.FC<TableProps> = ({
                   <button
                     type="button"
                     onClick={onReturnToLobby}
-                    className="sm:w-auto px-4 py-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5"
+                    className="sm:w-auto px-4 py-3 rounded-xl bg-brass/20 hover:bg-brass/30 border border-brass/40 text-brass-bright font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>Lobby</span>
@@ -3408,7 +3389,7 @@ export const Table: React.FC<TableProps> = ({
               <button
                 type="button"
                 onClick={onExit}
-                className="sm:w-auto px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs uppercase tracking-wider transition"
+                className="sm:w-auto px-5 py-3 rounded-xl bg-surface-2 hover:bg-surface-3 text-ink font-bold text-xs uppercase tracking-wider transition"
               >
                 Leave Table
               </button>
@@ -3420,7 +3401,7 @@ export const Table: React.FC<TableProps> = ({
       {/* FULL-SIZE SHOWDOWN POLAROID LIGHTBOX */}
       {polaroidExpanded && showdownPolaroid && (
         <div
-          className="fixed inset-0 z-[65] bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+          className="fixed inset-0 z-[65] bg-black/85 flex items-center justify-center p-4"
           onClick={() => setPolaroidExpanded(false)}
         >
           <div
@@ -3431,20 +3412,20 @@ export const Table: React.FC<TableProps> = ({
               type="button"
               onClick={() => setPolaroidExpanded(false)}
               aria-label="Close Polaroid preview"
-              className="self-end p-2 rounded-full bg-slate-900/90 border border-white/20 text-slate-200 hover:text-white transition"
+              className="self-end p-2 rounded-full bg-surface/90 border border-ink/20 text-ink hover:text-ink transition"
             >
               <X className="w-4 h-4" />
             </button>
             <img
               src={showdownPolaroid.dataUrl}
-              alt={`Showdown Polaroid — ${showdownPolaroid.headline}`}
-              className="w-full max-h-[76dvh] object-contain rounded-2xl shadow-2xl border border-amber-300/40"
+              alt={`Showdown Polaroid: ${showdownPolaroid.headline}`}
+              className="w-full max-h-[76dvh] object-contain rounded-2xl shadow-2xl border border-brass/40"
             />
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => downloadShowdownPolaroid(showdownPolaroid)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#f6e09e] to-[#d4af37] hover:brightness-110 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg transition"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brass hover:opacity-90 text-canvas font-black text-xs uppercase tracking-wider shadow-lg transition"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Download PNG</span>
@@ -3452,9 +3433,9 @@ export const Table: React.FC<TableProps> = ({
               <button
                 type="button"
                 onClick={() => void handleSharePolaroid()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-white font-bold text-xs uppercase tracking-wider transition"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surface-2 hover:bg-surface-3 border border-ink/15 text-ink font-bold text-xs uppercase tracking-wider transition"
               >
-                <Share2 className="w-3.5 h-3.5 text-[#f6e09e]" />
+                <Share2 className="w-3.5 h-3.5 text-brass-bright" />
                 <span>{polaroidShareFeedback || "Share"}</span>
               </button>
             </div>

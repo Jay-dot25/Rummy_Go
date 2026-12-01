@@ -7,21 +7,43 @@ import {
   LogOut,
   Plus,
   Shield,
-  Sparkles,
   Trophy,
   User as UserIcon,
   Users,
-  Video,
-} from "lucide-react";
+} from "@/components/icons";
 import Image from "next/image";
+import Skeleton from "@/components/Skeleton";
+import BrandMark from "@/components/BrandMark";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { FriendsDrawer } from "../components/friends/FriendsDrawer";
+import { MeldCheckDemo } from "../components/home/MeldCheckDemo";
 import { api } from "../lib/api";
 import { useAuthStore } from "../store/useAuthStore";
 import { useFriendsStore } from "../store/useFriendsStore";
 import { MatchHistoryItem } from "../types";
+
+const GAME_MODES = [
+  {
+    id: "POOL_RUMMY",
+    name: "101 / 201 Pool",
+    detail: "13 cards, classic declaration scoring. First out of points wins the pool.",
+    meta: "2–6 players",
+  },
+  {
+    id: "CLOSED_JOKER",
+    name: "Closed Joker",
+    detail: "A hidden wild joker held server-side, revealed once you complete a pure sequence. Pick it up and turn the table.",
+    meta: "2–6 players",
+  },
+  {
+    id: "LEAST_COUNT",
+    name: "Least Count",
+    detail: "7 cards. Pile up low, knock with a ≤ 5 point show, and beware the +50 false show.",
+    meta: "2–6 players",
+  },
+];
 
 export default function HomePage() {
   const router = useRouter();
@@ -60,6 +82,7 @@ export default function HomePage() {
 
   const handleQuickPlay = async () => {
     setActionLoading(true);
+    setError(null);
     try {
       if (!isAuthenticated) {
         const guestRes = await api.guestLogin({ displayName: "CardPlayer" });
@@ -78,46 +101,41 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950 via-zinc-950 to-black text-white flex flex-col">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col">
       <FriendsDrawer
         open={showFriendsDrawer}
         onClose={() => setShowFriendsDrawer(false)}
       />
 
       {/* Top Header */}
-      <header className="w-full flex items-center justify-between px-6 py-4 bg-zinc-950/80 backdrop-blur-md border-b border-zinc-800">
-        <div className="flex items-center gap-2.5">
-          <div className="flex items-center text-amber-400 font-black text-xl tracking-wide">
-            <span className="text-xl mr-1.5">♠</span>
-            <span className="font-serif-luxury text-[#f6e09e]">RummyGo</span>
-          </div>
-          <span className="hidden sm:inline-block text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-2.5 py-0.5 rounded-full border border-emerald-500/30 uppercase tracking-wider">
-            13-Card Pool Rummy
+      <header className="w-full flex items-center justify-between gap-3 px-4 sm:px-6 py-3 sm:py-4 bg-canvas border-b border-line">
+        <Link href="/" className="flex items-center gap-2 shrink-0" aria-label="RummyGo home">
+          <BrandMark className="h-6 w-8" />
+          <span className="font-display font-semibold text-brass-bright text-xl tracking-wide">
+            RummyGo
           </span>
-        </div>
+        </Link>
 
         {/* User Profile Bar */}
-        <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           {isAuthenticated && user ? (
             <div className="flex items-center gap-2 sm:gap-2.5">
-              {/* Friends Drawer Button with Live Online Count & Pending Request Unread Badge */}
               <button
                 type="button"
                 onClick={() => setShowFriendsDrawer(true)}
-                className="relative flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-amber-300 hover:text-amber-200 border border-amber-500/35 text-xs font-bold transition shadow-sm"
+                className="relative flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface hover:bg-surface-2 text-brass-bright border border-brass-deep/35 text-xs font-bold transition-colors shadow-sm"
                 title="Open Friends & Requests"
               >
                 <Users className="w-3.5 h-3.5" />
                 <span>Friends</span>
                 {onlineFriendsCount > 0 && (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-sage/20 text-sage-bright border border-sage/40 text-[10px] font-bold">
                     {onlineFriendsCount}
                   </span>
                 )}
                 {pendingRequestsCount > 0 && (
                   <span
-                    className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center shadow-lg border border-zinc-950"
+                    className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-clay text-canvas text-[10px] font-black flex items-center justify-center border border-line"
                     title={`${pendingRequestsCount} pending friend request(s)`}
                   >
                     {pendingRequestsCount}
@@ -127,28 +145,19 @@ export default function HomePage() {
 
               <Link
                 href="/leaderboard"
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-[#f6e09e] hover:text-amber-200 border border-amber-500/35 text-xs font-bold transition shadow-sm"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface hover:bg-surface-2 text-brass-bright border border-brass-deep/35 text-xs font-bold transition-colors shadow-sm"
                 title="View Global & Friends Leaderboard"
               >
-                <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                <Trophy className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Leaderboard</span>
               </Link>
 
               <Link
                 href="/profile"
-                className="hidden md:flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 hover:text-white border border-zinc-800 text-xs font-bold transition"
-                title="View Profile & Match History"
-              >
-                <UserIcon className="w-3.5 h-3.5 text-amber-400" />
-                <span>Profile</span>
-              </Link>
-
-              <Link
-                href="/profile"
-                className="flex items-center gap-2 bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-amber-500/40 rounded-xl px-3 py-1.5 transition"
+                className="flex items-center gap-2 bg-surface hover:bg-surface-2 border border-line hover:border-brass-deep/40 rounded-xl px-2 py-1.5 transition-colors"
                 title="Open Profile"
               >
-                <div className="relative w-7 h-7 rounded-full overflow-hidden border border-amber-400">
+                <div className="relative w-7 h-7 rounded-full overflow-hidden border border-brass">
                   <Image
                     src={
                       user.profileImage ||
@@ -161,17 +170,17 @@ export default function HomePage() {
                     className="object-cover"
                   />
                 </div>
-                <div className="text-left">
-                  <div className="text-xs font-bold text-white leading-none">{user.username}</div>
-                  <span className="text-[10px] text-zinc-400 font-medium">
-                    {user.isGuest ? "Guest User" : "Member"}
+                <div className="text-left hidden md:block">
+                  <div className="text-xs font-bold text-ink leading-none">{user.username}</div>
+                  <span className="text-[10px] text-ink-muted font-medium">
+                    {user.isGuest ? "Guest" : "Member"}
                   </span>
                 </div>
               </Link>
 
               <button
                 onClick={logout}
-                className="p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-red-400 border border-zinc-800 transition"
+                className="p-2 rounded-xl bg-surface hover:bg-surface-2 text-ink-muted hover:text-clay-bright border border-line transition-colors"
                 title="Log Out"
                 aria-label="Log Out"
               >
@@ -179,22 +188,22 @@ export default function HomePage() {
               </button>
             </div>
           ) : isLoading ? (
-            <div className="h-9 w-28 rounded-xl bg-zinc-900 border border-zinc-800 animate-pulse" />
+            <Skeleton className="h-9 w-28" />
           ) : (
             <div className="flex items-center gap-2">
               <Link
                 href="/leaderboard"
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-[#f6e09e] hover:text-amber-200 border border-amber-500/35 text-xs font-bold transition shadow-sm"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface hover:bg-surface-2 text-brass-bright border border-brass-deep/35 text-xs font-bold transition-colors shadow-sm"
                 title="View Global Leaderboard"
               >
-                <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                <Trophy className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Leaderboard</span>
               </Link>
               <Link
                 href="/login"
-                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs uppercase tracking-wider transition shadow-md shadow-amber-500/20"
+                className="px-4 py-2 rounded-xl bg-brass hover:bg-brass-bright text-canvas font-bold text-xs uppercase tracking-wider transition-colors shadow-md shadow-black/45"
               >
-                Sign In / Guest
+                Sign In
               </Link>
             </div>
           )}
@@ -202,33 +211,32 @@ export default function HomePage() {
       </header>
 
       {/* Main Dashboard */}
-      <main className="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-8 flex flex-col justify-center">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 flex flex-col gap-6 sm:gap-8">
         {error && (
-          <div className="mb-6 p-4 rounded-2xl bg-red-600/20 border border-red-500/50 text-red-300 text-xs font-semibold text-center">
+          <div className="p-4 rounded-xl bg-clay/20 border border-clay/50 text-clay-bright text-xs font-semibold text-center">
             {error}
           </div>
         )}
 
-        {/* Hero Banner */}
-        <div className="relative rounded-3xl bg-gradient-to-r from-emerald-900/60 via-zinc-900/80 to-emerald-950/60 border border-amber-500/30 p-6 sm:p-10 shadow-2xl mb-8 overflow-hidden">
-          <div className="relative z-10 max-w-xl">
-            <div className="flex items-center gap-2 mb-2">
-              <Sparkles className="w-4 h-4 text-amber-400" />
-              <span className="text-xs font-bold text-amber-400 uppercase tracking-widest">
-                RummyGo • 13-Card Pool Rummy
-              </span>
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight mb-3">
-              Play Private Tables with Friends & Live Video
+        {/* Hero: flat panel, real value proposition, no stock art */}
+        <section className="hud-panel rounded-2xl px-5 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-10 grid grid-cols-1 lg:grid-cols-[1.05fr_1fr] gap-6 lg:gap-10 items-center">
+          <div>
+            <p className="text-[10px] sm:text-[11px] font-black uppercase tracking-[0.22em] text-brass-bright">
+              Private Rummy tables
+            </p>
+            <h1 className="font-display font-semibold text-3xl sm:text-4xl lg:text-[2.9rem] leading-[1.08] tracking-tight text-ink mt-3">
+              Pool Rummy with friends, face to face.
             </h1>
-            <p className="text-sm text-zinc-300 leading-relaxed mb-6">
-              Full WebRTC audio/video calling directly on the table, cryptographic card shuffling, and guaranteed private card security.
+            <p className="text-sm sm:text-[15px] text-ink-muted leading-relaxed mt-4 max-w-lg">
+              Thirteen cards, three game modes, live video, and an automatic scorekeeper.
+              The server deals from a cryptographically random shuffle and scores every
+              declaration, so the table plays honest and you play the cards.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3 mt-6">
               <Link
                 href="/create"
-                className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-300 text-zinc-950 font-extrabold text-xs uppercase tracking-wider transition shadow-xl shadow-amber-500/30 flex items-center gap-2"
+                className="px-6 py-3 rounded-xl bg-brass hover:bg-brass-bright text-canvas font-extrabold text-xs uppercase tracking-wider transition-colors shadow-md shadow-black/45 flex items-center gap-2"
               >
                 <Plus className="w-4 h-4" />
                 <span>Create Private Table</span>
@@ -237,139 +245,151 @@ export default function HomePage() {
               <button
                 onClick={handleQuickPlay}
                 disabled={actionLoading}
-                className="px-6 py-3 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 text-white font-bold text-xs uppercase tracking-wider border border-zinc-700 transition flex items-center gap-2"
+                className="px-6 py-3 rounded-xl bg-surface-2 hover:bg-surface-3 text-ink font-bold text-xs uppercase tracking-wider border border-line-strong transition-colors flex items-center gap-2 disabled:opacity-60"
               >
-                <Users className="w-4 h-4 text-emerald-400" />
-                <span>Quick Play</span>
+                <Users className="w-4 h-4 text-sage-bright" />
+                <span>{actionLoading ? "Seating..." : "Quick Play"}</span>
               </button>
             </div>
+
+            <p className="text-[11px] text-ink-muted mt-4">
+              No account needed to spectate. Guests can play instantly.
+            </p>
           </div>
 
-          {/* Decorative Card Illustration */}
-          <div className="absolute right-4 -bottom-6 opacity-30 sm:opacity-90 hidden sm:flex items-center -space-x-8 rotate-12 pointer-events-none">
-            <div className="w-24 h-36 rounded-xl bg-white shadow-2xl border flex flex-col justify-between p-2 text-red-600 font-bold">
-              <span>A♥</span>
-              <span className="text-3xl self-center">♥</span>
-              <span className="self-end rotate-180">A♥</span>
-            </div>
-            <div className="w-24 h-36 rounded-xl bg-white shadow-2xl border flex flex-col justify-between p-2 text-zinc-900 font-bold -translate-y-4">
-              <span>K♠</span>
-              <span className="text-3xl self-center">♠</span>
-              <span className="self-end rotate-180">K♠</span>
-            </div>
-            <div className="w-24 h-36 rounded-xl bg-white shadow-2xl border flex flex-col justify-between p-2 text-red-600 font-bold -translate-y-8">
-              <span>Q♦</span>
-              <span className="text-3xl self-center">♦</span>
-              <span className="self-end rotate-180">Q♦</span>
-            </div>
+          {/* Real, functional product demo: the declaration evaluator */}
+          <MeldCheckDemo />
+        </section>
+
+        {/* Join by code: single slim strip */}
+        <section className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 rounded-2xl border border-line bg-surface px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-2 shrink-0">
+            <Users className="w-4 h-4 text-brass-bright" />
+            <span className="text-xs font-bold uppercase tracking-wider text-ink">
+              Have a room code?
+            </span>
           </div>
-        </div>
+          <form onSubmit={handleJoinByCode} className="flex flex-1 items-center gap-2">
+            <input
+              type="text"
+              placeholder="e.g. AB12CD"
+              maxLength={6}
+              value={joinCode}
+              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+              aria-label="Room code"
+              className="flex-1 min-w-0 bg-canvas border border-line rounded-xl px-4 py-2 text-center sm:text-left font-mono text-sm font-bold text-brass-bright tracking-[0.3em] placeholder-ink-muted placeholder:tracking-normal focus:outline-none focus:border-brass uppercase"
+            />
+            <button
+              type="submit"
+              disabled={joinCode.length < 4}
+              className={`py-2 px-4 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 ${
+                joinCode.length >= 4
+                  ? "bg-sage hover:bg-sage/85 text-canvas"
+                  : "bg-surface-3 text-ink-muted cursor-not-allowed"
+              }`}
+            >
+              <span>Join</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </form>
+        </section>
 
-        {/* Action Grid: Join Room & Features */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          {/* Join by Code Card */}
-          <div className="p-6 rounded-2xl bg-zinc-900/70 border border-zinc-800 shadow-xl flex flex-col justify-between">
-            <div>
-              <div className="flex items-center gap-2 text-amber-400 font-bold text-sm uppercase tracking-wider mb-2">
-                <Users className="w-4 h-4" />
-                <span>Join with Code</span>
-              </div>
-              <p className="text-xs text-zinc-400 mb-4">
-                Have a 6-character room code from your friends? Enter it below.
-              </p>
-            </div>
-
-            <form onSubmit={handleJoinByCode} className="space-y-3">
-              <input
-                type="text"
-                placeholder="e.g. AB12CD"
-                maxLength={6}
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-center font-mono text-base font-bold text-amber-300 tracking-widest placeholder-zinc-700 focus:outline-none focus:border-amber-400 uppercase"
-              />
-              <button
-                type="submit"
-                disabled={joinCode.length < 4}
-                className={`w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 ${
-                  joinCode.length >= 4
-                    ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/30"
-                    : "bg-zinc-800 text-zinc-600 cursor-not-allowed"
-                }`}
-              >
-                <span>Enter Room</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </form>
-          </div>
-
-          {/* Live Video Calling Info */}
-          <div className="p-6 rounded-2xl bg-zinc-900/70 border border-zinc-800 shadow-xl flex flex-col justify-between">
-            <div>
-              <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm uppercase tracking-wider mb-2">
-                <Video className="w-4 h-4" />
-                <span>Video & Audio Chat</span>
-              </div>
-              <p className="text-xs text-zinc-400 mb-4">
-                See and speak with your friends around the table in real-time while playing, with mute and camera controls.
-              </p>
-            </div>
-            <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 text-center">
-              <span className="text-[11px] text-zinc-400 font-medium">
-                LiveKit WebRTC • Low Latency • Adaptive Bitrate
-              </span>
-            </div>
-          </div>
-
-          {/* Rules & Privacy Card */}
-          <div className="p-6 rounded-2xl bg-zinc-900/70 border border-zinc-800 shadow-xl flex flex-col justify-between">
-            <div>
-              <div className="flex items-center gap-2 text-blue-400 font-bold text-sm uppercase tracking-wider mb-2">
-                <Shield className="w-4 h-4" />
-                <span>Private Card Security</span>
-              </div>
-              <p className="text-xs text-zinc-400 mb-4">
-                Your 13 cards are protected on the server. Opponents can only see their own cards.
-              </p>
-            </div>
+        {/* Game modes: typographic rows, not cards in a row */}
+        <section className="rounded-2xl border border-line bg-surface overflow-hidden">
+          <div className="px-5 sm:px-6 py-4 border-b border-line flex items-center justify-between gap-3">
+            <h2 className="font-display font-semibold text-lg text-ink">
+              Three ways to play
+            </h2>
             <Link
               href="/rules"
-              className="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold uppercase tracking-wider border border-zinc-700 transition flex items-center justify-center gap-2"
+              className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-brass-bright hover:text-brass transition-colors"
             >
-              <BookOpen className="w-4 h-4 text-amber-400" />
-              <span>Read Game Rules</span>
+              <BookOpen className="w-3.5 h-3.5" />
+              Full rules
             </Link>
           </div>
-        </div>
+          <ul className="divide-y divide-line">
+            {GAME_MODES.map((mode) => (
+              <li
+                key={mode.id}
+                className="px-5 sm:px-6 py-4 grid grid-cols-1 sm:grid-cols-[190px_1fr_auto] sm:items-center gap-1.5 sm:gap-6 hover:bg-surface-2/60 transition-colors"
+              >
+                <span className="font-bold text-sm text-brass-bright">
+                  {mode.name}
+                </span>
+                <span className="text-xs sm:text-[13px] text-ink-muted leading-snug">
+                  {mode.detail}
+                </span>
+                <span className="text-[10px] font-mono text-ink-muted uppercase tracking-wider whitespace-nowrap">
+                  {mode.meta}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* Honest product facts: no invented numbers */}
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+          {[
+            {
+              icon: Shield,
+              title: "Server-authoritative dealing",
+              body: "Shuffling, dealing, and scoring run on the server. Your hand is visible only to you; rivals see card counts, not cards.",
+            },
+            {
+              icon: Users,
+              title: "Face-to-face tables",
+              body: "Live audio and video on the table itself, with mic and camera controls and per-seat mute.",
+            },
+            {
+              icon: Trophy,
+              title: "Pools, stakes, standings",
+              body: "101/201 Pool, Closed Joker, and Least Count side by side, with a global and a friends leaderboard.",
+            },
+          ].map(({ icon: FactIcon, title, body }) => (
+            <div
+              key={title}
+              className="rounded-2xl border border-line bg-surface px-4 py-4 flex gap-3"
+            >
+              <FactIcon className="w-5 h-5 text-brass-bright shrink-0 mt-0.5" />
+              <div>
+                <h3 className="text-xs font-black uppercase tracking-wider text-ink">
+                  {title}
+                </h3>
+                <p className="text-[11px] leading-snug text-ink-muted mt-1">{body}</p>
+              </div>
+            </div>
+          ))}
+        </section>
 
         {/* Recent Matches Section (if available) */}
         {history.length > 0 && (
-          <div className="p-6 rounded-2xl bg-zinc-900/60 border border-zinc-800 shadow-xl mb-8">
-            <div className="flex items-center gap-2 text-xs font-bold text-amber-400 uppercase tracking-wider mb-3">
+          <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+            <div className="flex items-center gap-2 text-[11px] font-bold text-brass-bright uppercase tracking-wider mb-3">
               <History className="w-4 h-4" />
               <span>Recent Match History</span>
             </div>
             <div className="space-y-2">
-              {history.map((h) => (
+              {history.slice(0, 5).map((h) => (
                 <div
                   key={h.id}
-                  className="flex items-center justify-between p-3 rounded-xl bg-zinc-950 border border-zinc-800 text-xs"
+                  className="flex items-center justify-between gap-3 p-3 rounded-xl bg-canvas border border-line text-xs"
                 >
-                  <span className="text-white font-medium">
+                  <span className="text-ink font-medium truncate">
                     {h.game?.room?.roomName || "Rummy Table"}
                   </span>
-                  <div className="flex items-center gap-3">
-                    <span className={h.isWinner ? "text-emerald-400 font-bold" : "text-red-400"}>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className={h.isWinner ? "text-sage-bright font-bold" : "text-clay-bright"}>
                       {h.isWinner ? "Winner (0 pts)" : `+${h.points} pts`}
                     </span>
-                    <span className="text-zinc-500 text-[10px]">
+                    <span className="text-ink-muted text-[10px]">
                       {new Date(h.createdAt).toLocaleDateString()}
                     </span>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
+          </section>
         )}
       </main>
     </div>

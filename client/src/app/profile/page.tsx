@@ -11,9 +11,10 @@ import {
   Trophy,
   UserPlus,
   Users,
-  X,
-} from "lucide-react";
+  X
+} from "@/components/icons";
 import Image from "next/image";
+import Skeleton from "@/components/Skeleton";
 import Link from "next/link";
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../../lib/api";
@@ -46,20 +47,20 @@ const MODE_BREAKDOWN_CONFIG: Array<{
   {
     mode: "POOL_RUMMY",
     label: "13-Card Rummy",
-    accent: "text-emerald-300",
-    badgeClass: "bg-emerald-500/15 border-emerald-400/35 text-emerald-200",
+    accent: "text-sage-bright",
+    badgeClass: "bg-sage/15 border-sage/35 text-sage-bright",
   },
   {
     mode: "CLOSED_JOKER",
     label: "Closed Joker",
-    accent: "text-amber-300",
-    badgeClass: "bg-amber-500/15 border-amber-400/35 text-amber-200",
+    accent: "text-brass-bright",
+    badgeClass: "bg-brass/15 border-brass/35 text-brass-bright",
   },
   {
     mode: "LEAST_COUNT",
     label: "Least Count",
-    accent: "text-sky-300",
-    badgeClass: "bg-sky-500/15 border-sky-400/35 text-sky-200",
+    accent: "text-steel-bright",
+    badgeClass: "bg-steel/15 border-steel/35 text-steel-bright",
   },
 ];
 
@@ -83,37 +84,37 @@ function formatPlacementBadge(placement: number, isWinner: boolean): {
 } {
   if (isWinner || placement === 1) {
     return {
-      label: "🏆 1st",
+      label: "1st",
       className:
-        "bg-gradient-to-r from-[#f6e09e]/25 to-[#d4af37]/25 border-[#d4af37]/60 text-[#f6e09e]",
+        "bg-brass/15 border-brass-deep/60 text-brass-bright",
     };
   }
   if (placement === 2) {
     return {
-      label: "🥈 #2",
-      className: "bg-slate-400/15 border-slate-300/40 text-slate-200",
+      label: "#2",
+      className: "bg-ink/10 border-ink/25 text-ink",
     };
   }
   if (placement === 3) {
     return {
-      label: "🥉 #3",
-      className: "bg-amber-700/20 border-amber-500/40 text-amber-300",
+      label: "#3",
+      className: "bg-brass-deep/30 border-brass-deep/40 text-brass-bright",
     };
   }
   return {
     label: `#${placement}`,
-    className: "bg-zinc-900 border-zinc-700 text-zinc-400",
+    className: "bg-surface border-line-strong text-ink-muted",
   };
 }
 
 function getModePillClass(mode: GameMode): string {
   if (mode === "CLOSED_JOKER") {
-    return "bg-amber-500/15 border-amber-400/35 text-amber-200";
+    return "bg-brass/15 border-brass/35 text-brass-bright";
   }
   if (mode === "LEAST_COUNT") {
-    return "bg-sky-500/15 border-sky-400/35 text-sky-200";
+    return "bg-steel/15 border-steel/35 text-steel-bright";
   }
-  return "bg-emerald-500/15 border-emerald-400/35 text-emerald-200";
+  return "bg-sage/15 border-sage/35 text-sage-bright";
 }
 
 export default function ProfilePage() {
@@ -255,21 +256,34 @@ export default function ProfilePage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-zinc-950 text-amber-400 font-bold">
-        Loading RummyGo Profile...
+      <div className="min-h-screen bg-canvas text-ink">
+        <div className="max-w-3xl mx-auto p-5 sm:p-8 space-y-5" role="status" aria-label="Loading profile">
+          <div className="flex items-center gap-4">
+            <Skeleton className="h-16 w-16 rounded-full" />
+            <div className="space-y-2 flex-1">
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="h-3.5 w-56" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20" />)}
+          </div>
+          <Skeleton className="h-44" />
+          <Skeleton className="h-32" />
+        </div>
       </div>
     );
   }
 
   if (!isAuthenticated || !user) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-zinc-950 text-white p-4">
-        <p className="text-sm text-zinc-400 mb-4">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-canvas text-ink p-4">
+        <p className="text-sm text-ink-muted mb-4">
           Please log in to view your profile, analytics, and friends.
         </p>
         <Link
           href="/login"
-          className="px-6 py-2.5 rounded-xl bg-amber-500 text-zinc-950 font-bold text-xs uppercase"
+          className="px-6 py-2.5 rounded-xl bg-brass text-canvas font-bold text-xs uppercase"
         >
           Go to Login
         </Link>
@@ -295,12 +309,12 @@ export default function ProfilePage() {
   );
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950 via-zinc-950 to-black text-white p-4 sm:p-8">
+    <div className="min-h-screen bg-canvas text-ink p-4 sm:p-8">
       <div className="max-w-5xl mx-auto">
         <div className="flex items-center justify-between gap-3 mb-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 transition"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-brass-bright hover:text-brass-bright transition"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Dashboard</span>
@@ -308,17 +322,17 @@ export default function ProfilePage() {
 
           <Link
             href="/leaderboard"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-[#f6e09e] text-xs font-bold transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brass/15 hover:bg-brass/25 border border-brass/40 text-brass-bright text-xs font-bold transition"
           >
-            <Trophy className="w-3.5 h-3.5 text-amber-300" />
+            <Trophy className="w-3.5 h-3.5 text-brass-bright" />
             <span>View Leaderboard</span>
           </Link>
         </div>
 
         {/* Profile Card */}
-        <div className="p-6 rounded-3xl bg-zinc-900/80 border border-amber-500/30 shadow-2xl mb-6">
+        <div className="p-6 rounded-3xl bg-surface/80 border border-brass-deep/30 shadow-2xl mb-6">
           <div className="flex flex-col sm:flex-row items-center gap-6">
-            <div className="relative w-20 h-20 rounded-full overflow-hidden border-2 border-amber-400 shadow-xl shrink-0">
+            <div className="relative w-20 h-20 rounded-full overflow-hidden border-2 border-brass shadow-xl shrink-0">
               <Image
                 src={
                   user.profileImage ||
@@ -334,21 +348,21 @@ export default function ProfilePage() {
 
             <div className="flex-1 text-center sm:text-left">
               <div className="flex items-center justify-center sm:justify-start gap-2 mb-1 flex-wrap">
-                <h1 className="text-2xl font-black text-white">
+                <h1 className="text-2xl font-black text-ink">
                   {user.username}
                 </h1>
-                <span className="text-[10px] bg-amber-500/20 text-amber-400 font-bold px-2 py-0.5 rounded-full border border-amber-500/30">
+                <span className="text-[10px] bg-brass/20 text-brass-bright font-bold px-2 py-0.5 rounded-full border border-brass-deep/30">
                   {user.isGuest ? "Guest Player" : "Registered User"}
                 </span>
               </div>
-              <p className="text-xs text-zinc-400 mb-3">
+              <p className="text-xs text-ink-muted mb-3">
                 {user.email || "No email linked (guest account)"}
               </p>
               {!isEditingProfile && (
                 <button
                   type="button"
                   onClick={startEditingProfile}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-amber-300 border border-amber-500/30 transition"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-2 hover:bg-surface-3 text-xs font-bold text-brass-bright border border-brass-deep/30 transition"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
                   <span>Edit Profile &amp; Avatar</span>
@@ -361,10 +375,10 @@ export default function ProfilePage() {
           {isEditingProfile && (
             <form
               onSubmit={handleSaveProfile}
-              className="mt-6 pt-5 border-t border-zinc-800 space-y-4"
+              className="mt-6 pt-5 border-t border-line space-y-4"
             >
               <div className="flex flex-col sm:flex-row items-center gap-4">
-                <div className="relative w-16 h-16 rounded-full overflow-hidden border-2 border-emerald-400 shrink-0 bg-zinc-950">
+                <div className="relative w-16 h-16 rounded-full overflow-hidden border-2 border-sage shrink-0 bg-canvas">
                   <Image
                     src={previewAvatarUrl}
                     alt="Avatar Preview"
@@ -374,7 +388,7 @@ export default function ProfilePage() {
                 </div>
                 <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-1">
+                    <label className="block text-[11px] font-bold text-ink-muted uppercase tracking-wider mb-1">
                       Display Name
                     </label>
                     <input
@@ -384,11 +398,11 @@ export default function ProfilePage() {
                       minLength={3}
                       maxLength={20}
                       required
-                      className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                      className="w-full bg-canvas border border-line-strong rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:border-brass"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-1">
+                    <label className="block text-[11px] font-bold text-ink-muted uppercase tracking-wider mb-1">
                       Avatar Seed
                     </label>
                     <input
@@ -397,14 +411,14 @@ export default function ProfilePage() {
                       onChange={(e) => setEditAvatarSeed(e.target.value)}
                       maxLength={40}
                       placeholder="Any word or seed"
-                      className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+                      className="w-full bg-canvas border border-line-strong rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:border-brass"
                     />
                   </div>
                 </div>
               </div>
 
               <div>
-                <span className="block text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1.5">
+                <span className="block text-[10px] font-bold text-ink-muted uppercase tracking-wider mb-1.5">
                   Quick Avatar Presets
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -415,8 +429,8 @@ export default function ProfilePage() {
                       onClick={() => setEditAvatarSeed(seed)}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
                         editAvatarSeed === seed
-                          ? "bg-amber-500 text-zinc-950 border-amber-400 font-bold"
-                          : "bg-zinc-950 text-zinc-300 border-zinc-800 hover:border-zinc-600"
+                          ? "bg-brass text-canvas border-brass font-bold"
+                          : "bg-canvas text-ink border-line hover:border-line-strong"
                       }`}
                     >
                       {seed}
@@ -429,14 +443,14 @@ export default function ProfilePage() {
                 <button
                   type="button"
                   onClick={() => setIsEditingProfile(false)}
-                  className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold transition"
+                  className="px-4 py-2 rounded-xl bg-surface-2 hover:bg-surface-3 text-ink text-xs font-semibold transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingProfile}
-                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition"
+                  className="px-4 py-2 rounded-xl bg-brass hover:bg-brass text-canvas text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>{savingProfile ? "Saving..." : "Save Profile"}</span>
@@ -447,9 +461,9 @@ export default function ProfilePage() {
         </div>
 
         {/* Player Analytics Summary Grid + Per-Mode Breakdown */}
-        <div className="p-6 rounded-3xl bg-zinc-900/75 border border-amber-500/25 shadow-2xl mb-6 space-y-5">
+        <div className="p-6 rounded-3xl bg-surface/75 border border-brass-deep/25 shadow-2xl mb-6 space-y-5">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2 text-xs font-bold text-amber-400 uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-xs font-bold text-brass-bright uppercase tracking-wider">
               <BarChart3 className="w-4 h-4" />
               <span>Player Analytics</span>
             </div>
@@ -457,7 +471,7 @@ export default function ProfilePage() {
               type="button"
               onClick={loadStatsAndHistory}
               disabled={statsLoading}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-semibold text-zinc-400 hover:text-white transition"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-canvas hover:bg-surface-2 border border-line text-[10px] font-semibold text-ink-muted hover:text-ink transition"
             >
               <RefreshCw
                 className={`w-3 h-3 ${statsLoading ? "animate-spin" : ""}`}
@@ -468,50 +482,50 @@ export default function ProfilePage() {
 
           {/* 4-Card Summary Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-4 rounded-2xl bg-zinc-950/90 border border-amber-400/25">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1">
+            <div className="p-4 rounded-2xl bg-canvas/90 border border-brass/25">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
                 Win Rate
               </div>
-              <div className="text-2xl font-black font-mono text-[#f6e09e]">
+              <div className="text-2xl font-black font-mono text-brass-bright">
                 {winRate}%
               </div>
-              <div className="text-[10px] text-zinc-500 mt-0.5">
+              <div className="text-[10px] text-ink-muted mt-0.5">
                 Across all modes
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-zinc-950/90 border border-zinc-800">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1">
+            <div className="p-4 rounded-2xl bg-canvas/90 border border-line">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
                 Total Matches
               </div>
-              <div className="text-2xl font-black font-mono text-white">
+              <div className="text-2xl font-black font-mono text-ink">
                 {totalMatches}
               </div>
-              <div className="text-[10px] text-zinc-500 mt-0.5">
+              <div className="text-[10px] text-ink-muted mt-0.5">
                 Completed games
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-zinc-950/90 border border-emerald-500/25">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1">
+            <div className="p-4 rounded-2xl bg-canvas/90 border border-sage/25">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
                 Wins
               </div>
-              <div className="text-2xl font-black font-mono text-emerald-400">
+              <div className="text-2xl font-black font-mono text-sage-bright">
                 {wins}
               </div>
-              <div className="text-[10px] text-zinc-500 mt-0.5">
+              <div className="text-[10px] text-ink-muted mt-0.5">
                 1st place finishes
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-zinc-950/90 border border-zinc-800">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1">
+            <div className="p-4 rounded-2xl bg-canvas/90 border border-line">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
                 Avg Score
               </div>
-              <div className="text-2xl font-black font-mono text-sky-300">
+              <div className="text-2xl font-black font-mono text-steel-bright">
                 {avgScore}
               </div>
-              <div className="text-[10px] text-zinc-500 mt-0.5">
+              <div className="text-[10px] text-ink-muted mt-0.5">
                 Lower is better
               </div>
             </div>
@@ -520,21 +534,21 @@ export default function ProfilePage() {
           {/* Extra Analytics Pills (Best Least Count, Drops, False Shows) */}
           {stats && (
             <div className="flex flex-wrap items-center gap-2 text-[11px]">
-              <span className="px-2.5 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-300 font-mono">
+              <span className="px-2.5 py-1 rounded-full bg-canvas border border-line text-ink font-mono">
                 Best Least Count:{" "}
-                <strong className="text-emerald-300">
+                <strong className="text-sage-bright">
                   {stats.bestLeastCountScore !== null
                     ? `${stats.bestLeastCountScore} pts`
-                    : "—"}
+                    : "N/A"}
                 </strong>
               </span>
-              <span className="px-2.5 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-300 font-mono">
+              <span className="px-2.5 py-1 rounded-full bg-canvas border border-line text-ink font-mono">
                 Drops:{" "}
-                <strong className="text-amber-300">{stats.totalDrops}</strong>
+                <strong className="text-brass-bright">{stats.totalDrops}</strong>
               </span>
-              <span className="px-2.5 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-300 font-mono">
+              <span className="px-2.5 py-1 rounded-full bg-canvas border border-line text-ink font-mono">
                 False Shows:{" "}
-                <strong className="text-rose-300">
+                <strong className="text-clay-bright">
                   {stats.totalFalseShows}
                 </strong>
               </span>
@@ -543,7 +557,7 @@ export default function ProfilePage() {
 
           {/* Mode Breakdown Pills */}
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-2">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-2">
               Mode Breakdown
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -558,7 +572,7 @@ export default function ProfilePage() {
                 return (
                   <div
                     key={mode}
-                    className="p-3.5 rounded-2xl bg-zinc-950/85 border border-zinc-800 flex flex-col gap-2"
+                    className="p-3.5 rounded-2xl bg-canvas/85 border border-line flex flex-col gap-2"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span
@@ -570,14 +584,14 @@ export default function ProfilePage() {
                         {m.winRate}% WR
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-[11px] text-zinc-400 font-mono">
+                    <div className="flex items-center justify-between text-[11px] text-ink-muted font-mono">
                       <span>
-                        <strong className="text-white">{m.matchesPlayed}</strong>{" "}
+                        <strong className="text-ink">{m.matchesPlayed}</strong>{" "}
                         played •{" "}
-                        <strong className="text-emerald-400">{m.wins}</strong> W
+                        <strong className="text-sage-bright">{m.wins}</strong> W
                       </span>
                       <span>
-                        Avg <strong className="text-zinc-200">{m.avgScore}</strong>
+                        Avg <strong className="text-ink">{m.avgScore}</strong>
                       </span>
                     </div>
                   </div>
@@ -592,8 +606,8 @@ export default function ProfilePage() {
           <div
             className={`mb-6 p-3 rounded-xl text-xs font-semibold text-center border ${
               message.tone === "err"
-                ? "bg-red-500/20 border-red-500/40 text-red-200"
-                : "bg-amber-500/20 border-amber-500/40 text-amber-300"
+                ? "bg-clay/20 border-clay/40 text-clay-bright"
+                : "bg-brass/20 border-brass-deep/40 text-brass-bright"
             }`}
           >
             {message.text}
@@ -601,13 +615,13 @@ export default function ProfilePage() {
         )}
 
         {/* Recent Matches Table (Full Width) */}
-        <div className="p-6 rounded-3xl bg-zinc-900/75 border border-zinc-800 shadow-xl mb-6">
+        <div className="p-6 rounded-3xl bg-surface/75 border border-line shadow-xl mb-6">
           <div className="flex items-center justify-between gap-2 mb-4">
-            <div className="flex items-center gap-2 text-xs font-bold text-amber-400 uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-xs font-bold text-brass-bright uppercase tracking-wider">
               <History className="w-4 h-4" />
               <span>Recent Matches</span>
             </div>
-            <span className="text-[11px] text-zinc-500 font-mono">
+            <span className="text-[11px] text-ink-muted font-mono">
               Last {recentMatches.length} of 20
             </span>
           </div>
@@ -616,7 +630,7 @@ export default function ProfilePage() {
             <div className="overflow-x-auto -mx-2 px-2">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-zinc-800 text-[10px] uppercase tracking-wider text-zinc-400">
+                  <tr className="border-b border-line text-[10px] uppercase tracking-wider text-ink-muted">
                     <th className="py-2.5 pr-3 font-bold">Date</th>
                     <th className="py-2.5 px-3 font-bold">Game Mode</th>
                     <th className="py-2.5 px-3 font-bold">Pool</th>
@@ -627,7 +641,7 @@ export default function ProfilePage() {
                     <th className="py-2.5 pl-3 font-bold">Players</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-800/70">
+                <tbody className="divide-y divide-line/70">
                   {recentMatches.map((m) => {
                     const place = formatPlacementBadge(m.placement, m.isWinner);
                     const dateLabel = m.createdAt
@@ -646,9 +660,9 @@ export default function ProfilePage() {
                     return (
                       <tr
                         key={m.matchId}
-                        className="hover:bg-zinc-950/60 transition"
+                        className="hover:bg-canvas/60 transition"
                       >
-                        <td className="py-3 pr-3 whitespace-nowrap text-zinc-300 font-mono text-[11px]">
+                        <td className="py-3 pr-3 whitespace-nowrap text-ink font-mono text-[11px]">
                           {dateLabel}
                         </td>
                         <td className="py-3 px-3 whitespace-nowrap">
@@ -660,7 +674,7 @@ export default function ProfilePage() {
                             {formatModeShortLabel(m.gameMode)}
                           </span>
                         </td>
-                        <td className="py-3 px-3 whitespace-nowrap font-mono text-amber-200 font-semibold">
+                        <td className="py-3 px-3 whitespace-nowrap font-mono text-brass-bright font-semibold">
                           Pool {m.targetPoints}
                         </td>
                         <td className="py-3 px-3 whitespace-nowrap">
@@ -673,13 +687,13 @@ export default function ProfilePage() {
                         <td className="py-3 px-3 whitespace-nowrap text-right font-mono font-bold">
                           <span
                             className={
-                              m.isWinner ? "text-emerald-400" : "text-zinc-200"
+                              m.isWinner ? "text-sage-bright" : "text-ink"
                             }
                           >
                             {m.finalScore} pts
                           </span>
                         </td>
-                        <td className="py-3 pl-3 text-zinc-300 max-w-[240px] truncate">
+                        <td className="py-3 pl-3 text-ink max-w-[240px] truncate">
                           {playerNames}
                         </td>
                       </tr>
@@ -698,23 +712,23 @@ export default function ProfilePage() {
                 return (
                   <div
                     key={item.id}
-                    className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-between text-xs"
+                    className="p-3 rounded-xl bg-canvas border border-line flex items-center justify-between text-xs"
                   >
                     <div>
-                      <div className="text-white font-bold">{roomTitle}</div>
-                      <span className="text-[10px] text-zinc-400">
+                      <div className="text-ink font-bold">{roomTitle}</div>
+                      <span className="text-[10px] text-ink-muted">
                         {dateLabel}
                       </span>
                     </div>
                     <div className="text-right font-mono">
                       <div
                         className={`font-bold ${
-                          item.isWinner ? "text-emerald-400" : "text-red-400"
+                          item.isWinner ? "text-sage-bright" : "text-clay-bright"
                         }`}
                       >
                         {item.isWinner ? "0 pts (Win)" : `+${item.points} pts`}
                       </div>
-                      <span className="text-[10px] text-zinc-500">
+                      <span className="text-[10px] text-ink-muted">
                         {item.hasDropped ? "Dropped" : "Finished"}
                       </span>
                     </div>
@@ -723,7 +737,7 @@ export default function ProfilePage() {
               })}
             </div>
           ) : (
-            <p className="text-xs text-zinc-500 py-8 text-center">
+            <p className="text-xs text-ink-muted py-8 text-center">
               No completed matches yet. Finish a game to see your analytics &amp;
               match history here!
             </p>
@@ -731,9 +745,9 @@ export default function ProfilePage() {
         </div>
 
         {/* Friends & Connections Section */}
-        <div className="p-6 rounded-3xl bg-zinc-900/75 border border-zinc-800 shadow-xl">
+        <div className="p-6 rounded-3xl bg-surface/75 border border-line shadow-xl">
           <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2 text-xs font-bold text-amber-400 uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-xs font-bold text-brass-bright uppercase tracking-wider">
               <Users className="w-4 h-4" />
               <span>Friends &amp; Connections</span>
             </div>
@@ -741,7 +755,7 @@ export default function ProfilePage() {
               type="button"
               onClick={loadFriends}
               disabled={refreshingFriends}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-semibold text-zinc-400 hover:text-white transition"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-canvas hover:bg-surface-2 border border-line text-[10px] font-semibold text-ink-muted hover:text-ink transition"
               title="Refresh online status"
             >
               <RefreshCw
@@ -758,11 +772,11 @@ export default function ProfilePage() {
               placeholder="Enter exact username"
               value={searchUsername}
               onChange={(e) => setSearchUsername(e.target.value)}
-              className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
+              className="flex-1 bg-canvas border border-line rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:border-brass"
             />
             <button
               type="submit"
-              className="px-3 py-2 rounded-xl bg-amber-500 text-zinc-950 font-bold text-xs flex items-center gap-1 hover:bg-amber-400 transition"
+              className="px-3 py-2 rounded-xl bg-brass text-canvas font-bold text-xs flex items-center gap-1 hover:bg-brass transition"
             >
               <UserPlus className="w-3.5 h-3.5" />
               <span>Add</span>
@@ -772,7 +786,7 @@ export default function ProfilePage() {
           {/* Pending Requests */}
           {pendingRequests.length > 0 && (
             <div className="mb-4">
-              <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-2 block">
+              <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider mb-2 block">
                 Pending Friend Requests ({pendingRequests.length})
               </span>
               <div className="space-y-2">
@@ -781,16 +795,16 @@ export default function ProfilePage() {
                   return (
                     <div
                       key={req.id}
-                      className="flex items-center justify-between p-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs"
+                      className="flex items-center justify-between p-2.5 rounded-xl bg-canvas border border-line text-xs"
                     >
-                      <span className="text-white font-medium">
+                      <span className="text-ink font-medium">
                         {senderName}
                       </span>
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => handleRespond(req.id, "ACCEPT")}
-                          className="p-1.5 rounded-lg bg-emerald-600/30 text-emerald-300 hover:bg-emerald-600/50"
+                          className="p-1.5 rounded-lg bg-sage/30 text-sage-bright hover:bg-sage/50"
                           aria-label={`Accept ${senderName}`}
                         >
                           <Check className="w-3.5 h-3.5" />
@@ -798,7 +812,7 @@ export default function ProfilePage() {
                         <button
                           type="button"
                           onClick={() => handleRespond(req.id, "REJECT")}
-                          className="p-1.5 rounded-lg bg-red-600/30 text-red-300 hover:bg-red-600/50"
+                          className="p-1.5 rounded-lg bg-clay/30 text-clay-bright hover:bg-clay/50"
                           aria-label={`Reject ${senderName}`}
                         >
                           <X className="w-3.5 h-3.5" />
@@ -813,11 +827,11 @@ export default function ProfilePage() {
 
           {/* Friends List */}
           <div>
-            <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-2 block">
+            <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider mb-2 block">
               Friends List ({sortedFriends.length})
             </span>
             {sortedFriends.length === 0 ? (
-              <p className="text-xs text-zinc-500 py-4 text-center">
+              <p className="text-xs text-ink-muted py-4 text-center">
                 No friends added yet.
               </p>
             ) : (
@@ -828,25 +842,25 @@ export default function ProfilePage() {
                   return (
                     <div
                       key={f.id}
-                      className="flex items-center justify-between p-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs"
+                      className="flex items-center justify-between p-2.5 rounded-xl bg-canvas border border-line text-xs"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span
                           className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                             online
-                              ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"
-                              : "bg-zinc-600"
+                              ? "bg-sage shadow-[0_0_8px_rgba(0,0,0,0.45)]"
+                              : "bg-surface-3"
                           }`}
                         />
-                        <span className="text-white font-medium truncate">
+                        <span className="text-ink font-medium truncate">
                           {friendName}
                         </span>
                       </div>
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                           online
-                            ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
-                            : "bg-zinc-900 text-zinc-500 border-zinc-800"
+                            ? "bg-sage/15 text-sage-bright border-sage/30"
+                            : "bg-surface text-ink-muted border-line"
                         }`}
                       >
                         {online ? "Online" : "Offline"}

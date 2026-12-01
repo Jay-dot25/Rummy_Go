@@ -21,7 +21,7 @@ const SUIT_SYMBOLS: Record<Suit, string> = {
   DIAMONDS: "♦",
   CLUBS: "♣",
   SPADES: "♠",
-  JOKER: "★",
+  JOKER: "",
 };
 
 const SUIT_COLORS: Record<Suit, string> = {
@@ -29,8 +29,14 @@ const SUIT_COLORS: Record<Suit, string> = {
   DIAMONDS: "text-[#B91C1C]",
   CLUBS: "text-[#111827]",
   SPADES: "text-[#111827]",
-  JOKER: "text-amber-700",
+  JOKER: "text-brass-bright",
 };
+
+const StarGlyph: React.FC<{ className?: string }> = ({ className = "w-3 h-3" }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.58 1.1 6.47L12 17.9l-5.8 3.1 1.1-6.47-4.7-4.58 6.5-.95L12 2.6z" />
+  </svg>
+);
 
 const RoyalCrownSvg: React.FC<{ className?: string }> = ({ className = "w-4 h-4" }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
@@ -74,31 +80,31 @@ export const Card: React.FC<CardProps> = ({
         {/* Subtle Gold Corner Filigree Diamonds */}
         {!isMini && (
           <>
-            <span className="pointer-events-none absolute top-1 left-1 text-[6px] text-[#f6e09e]/75 leading-none">
+            <span className="pointer-events-none absolute top-1 left-1 text-[6px] text-brass-bright/75 leading-none">
               ◆
             </span>
-            <span className="pointer-events-none absolute top-1 right-1 text-[6px] text-[#f6e09e]/75 leading-none">
+            <span className="pointer-events-none absolute top-1 right-1 text-[6px] text-brass-bright/75 leading-none">
               ◆
             </span>
-            <span className="pointer-events-none absolute bottom-1 left-1 text-[6px] text-[#f6e09e]/75 leading-none">
+            <span className="pointer-events-none absolute bottom-1 left-1 text-[6px] text-brass-bright/75 leading-none">
               ◆
             </span>
-            <span className="pointer-events-none absolute bottom-1 right-1 text-[6px] text-[#f6e09e]/75 leading-none">
+            <span className="pointer-events-none absolute bottom-1 right-1 text-[6px] text-brass-bright/75 leading-none">
               ◆
             </span>
           </>
         )}
 
-        <div className="flex flex-col items-center justify-center gap-0.5 text-center pointer-events-none px-1 py-1 rounded-md border border-[#d4af37]/35 bg-[#0b132a]/65">
+        <div className="flex flex-col items-center justify-center gap-0.5 text-center pointer-events-none px-1 py-1 rounded-md border border-brass-deep/35 bg-[#0b132a]/65">
           <RoyalCrownSvg
             className={
               isMini
-                ? "w-2.5 h-2.5 text-[#f6e09e]"
-                : "w-3.5 h-3.5 sm:w-4 sm:h-4 mobile-landscape:w-3 mobile-landscape:h-3 text-[#f6e09e] drop-shadow-[0_1px_4px_rgba(212,175,55,0.6)]"
+                ? "w-2.5 h-2.5 text-brass-bright"
+                : "w-3.5 h-3.5 sm:w-4 sm:h-4 mobile-landscape:w-3 mobile-landscape:h-3 text-brass-bright "
             }
           />
           {!isMini && (
-            <span className="font-serif-luxury text-[#f6e09e]/95 font-bold text-[6px] sm:text-[7px] tracking-[0.12em] leading-none">
+            <span className="font-display text-brass-bright/95 font-bold text-[6px] sm:text-[7px] tracking-[0.12em] leading-none">
               RummyGo
             </span>
           )}
@@ -147,12 +153,12 @@ export const Card: React.FC<CardProps> = ({
         border transition-shadow duration-200
         ${
           isSelected
-            ? "border-[#f6e09e] ring-2 sm:ring-[3px] ring-[#f6e09e]/85 z-20 shadow-[0_12px_24px_rgba(212,175,55,0.45)]"
+            ? "border-brass-bright ring-2 sm:ring-[3px] ring-brass/25 z-20 shadow-[0_10px_22px_rgba(0,0,0,0.45)]"
             : card.isPrintedJoker || card.isWildJoker
-            ? "border-[#d4af37]/80 hover:shadow-xl"
+            ? "border-brass-deep/80 hover:shadow-xl"
             : "border-[#d9ccb2] hover:shadow-xl"
         }
-        ${isDragging ? "ring-2 ring-emerald-400 border-emerald-400" : ""}
+        ${isDragging ? "ring-2 ring-sage border-sage" : ""}
         ${disabled ? "cursor-default" : ""}
         overflow-hidden flex flex-col justify-between
       `}
@@ -162,7 +168,7 @@ export const Card: React.FC<CardProps> = ({
         <div
           className={`pointer-events-none absolute inset-[2px] rounded-[6px] border ${
             card.isPrintedJoker || card.isWildJoker
-              ? "border-[#d4af37]/55"
+              ? "border-brass-deep/55"
               : "border-[#c7a85d]/22"
           }`}
         />
@@ -190,9 +196,7 @@ export const Card: React.FC<CardProps> = ({
         ) : (
           !isMini &&
           !isCompact && (
-            <span className="text-[8px] sm:text-[9px] leading-none mt-[1px]">
-              {suitSymbol}
-            </span>
+            <StarGlyph className="w-2.5 h-2.5 sm:w-3 sm:h-3 leading-none mt-[1px]" />
           )
         )}
       </div>
@@ -202,7 +206,7 @@ export const Card: React.FC<CardProps> = ({
         {card.isPrintedJoker ? (
           <div className="flex flex-col items-center justify-center">
             <div
-              className={`rounded-full bg-gradient-to-br from-[#132145] via-[#1b2c5a] to-[#0d162e] border border-[#d4af37] shadow-md flex items-center justify-center ${
+              className={`rounded-full bg-[#1A2438] border border-brass-deep shadow-md flex items-center justify-center ${
                 isMini
                   ? "w-4 h-4"
                   : isCompact
@@ -217,11 +221,11 @@ export const Card: React.FC<CardProps> = ({
                     : isCompact
                     ? "w-3 h-3 sm:w-3.5 sm:h-3.5 xl:w-4 xl:h-4"
                     : "w-4 h-4 sm:w-5 sm:h-5"
-                } text-[#f6e09e]`}
+                } text-brass-bright`}
               />
             </div>
             {!isMini && (
-              <div className="mt-0.5 text-[5px] sm:text-[6.5px] font-black text-amber-800 tracking-[0.14em] uppercase leading-none">
+              <div className="mt-0.5 text-[5px] sm:text-[6.5px] font-black text-brass-bright tracking-[0.14em] uppercase leading-none">
                 JOKER
               </div>
             )}
@@ -244,7 +248,7 @@ export const Card: React.FC<CardProps> = ({
       {/* Wild Joker Ornate Gold Crown Ribbon */}
       {card.isWildJoker && !card.isPrintedJoker && (
         <div
-          className={`absolute top-0 right-0 z-10 bg-gradient-to-br from-[#f9e7a9] via-[#e2bd55] to-[#b8891f] text-[#111827] font-black rounded-bl-md shadow flex items-center gap-0.5 leading-none ${
+          className={`absolute top-0 right-0 z-10 bg-brass text-[#111827] font-black rounded-bl-md shadow flex items-center gap-0.5 leading-none ${
             isMini
               ? "px-0.5 py-[1px] text-[6px]"
               : "px-1 py-0.5 text-[7px] sm:text-[8px] mobile-landscape:text-[7px]"
@@ -278,9 +282,7 @@ export const Card: React.FC<CardProps> = ({
             </span>
           ) : (
             !isCompact && (
-              <span className="text-[8px] sm:text-[9px] leading-none mt-[1px]">
-                {suitSymbol}
-              </span>
+              <StarGlyph className="w-2.5 h-2.5 sm:w-3 sm:h-3 leading-none mt-[1px]" />
             )
           )}
         </div>

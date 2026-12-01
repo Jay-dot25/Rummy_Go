@@ -53,7 +53,7 @@ export async function requestFullscreenAndLandscape(): Promise<{
         fullscreenOk = true;
       }
     } catch {
-      // Fullscreen may be unavailable or rejected (e.g. iOS Safari) — continue gracefully
+      // Fullscreen may be unavailable or rejected (e.g. iOS Safari). Continue gracefully
     }
   }
 
@@ -67,7 +67,7 @@ export async function requestFullscreenAndLandscape(): Promise<{
         orientationOk = true;
       }
     } catch {
-      // Screen orientation lock is unsupported or blocked — continue gracefully
+      // Screen orientation lock is unsupported or blocked. Continue gracefully
     }
   }
 

@@ -86,29 +86,29 @@ export function buildShowdownHeadline(gameState: PublicGameState): string {
   if (gameState.gameMode === "LEAST_COUNT" && gameState.leastCountShowResult) {
     const res = gameState.leastCountShowResult;
     if (res.outcome === "FALSE") {
-      return `💥 ${res.callerUsername} Caught on a +50 False Show!`;
+      return `${res.callerUsername} Caught on a +50 False Show`;
     }
     if (res.outcome === "TIED") {
-      return `🤝 ${res.callerUsername} Tied the Show (${res.callerRawScore} pts)!`;
+      return `${res.callerUsername} Tied the Show (${res.callerRawScore} pts)`;
     }
-    return `🏆 ${res.callerUsername} Called a Winning Show!`;
+    return `${res.callerUsername} Called a Winning Show`;
   }
 
   // Match Complete (GAME_OVER)
   if (gameState.status === "GAME_OVER" && gameState.rankings?.[0]) {
     const champ = gameState.rankings[0].username;
     if (gameState.lastAction?.type === "DECLARE") {
-      return `👑 ${champ} Declared & Won the Match!`;
+      return `${champ} Declared and Won the Match`;
     }
-    return `👑 ${champ} Wins the Match!`;
+    return `${champ} Wins the Match`;
   }
 
   // Rummy / Closed Joker Declare or Drop win
   if (gameState.lastAction?.type === "DROP") {
-    return `🏆 ${winnerName} Takes the Round!`;
+    return `${winnerName} Takes the Round`;
   }
 
-  return `🏆 ${winnerName} Declared!`;
+  return `${winnerName} Declared`;
 }
 
 export function buildPlayerPointsStamp(
@@ -131,7 +131,7 @@ export function buildPlayerPointsStamp(
 
   if (lcOutcome?.badge === "VALID_SHOW" || lcOutcome?.badge === "LOWEST_WINNER") {
     return {
-      text: `🏆 0 pts`,
+      text: `0 pts`,
       bg: "rgba(6, 95, 70, 0.92)",
       border: "rgba(110, 231, 183, 0.8)",
       color: "#ecfdf5",
@@ -143,8 +143,8 @@ export function buildPlayerPointsStamp(
     return {
       text:
         lcOutcome.pointsAwarded === 0
-          ? "🤝 0 pts (TIED)"
-          : `🤝 +${lcOutcome.pointsAwarded} TIED`,
+          ? "0 pts (TIED)"
+          : `+${lcOutcome.pointsAwarded} TIED`,
       bg: "rgba(146, 64, 14, 0.92)",
       border: "rgba(252, 211, 77, 0.8)",
       color: "#fef3c7",
@@ -154,7 +154,7 @@ export function buildPlayerPointsStamp(
 
   if (isWinner) {
     return {
-      text: "🏆 0 pts",
+      text: "0 pts",
       bg: "rgba(6, 95, 70, 0.92)",
       border: "rgba(110, 231, 183, 0.85)",
       color: "#ecfdf5",
@@ -300,7 +300,7 @@ function drawAvatarFallback(
   ctx.font = `700 ${Math.round(Math.min(rect.w, rect.h) * 0.34)}px Georgia, serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("♠ ♥", cx, cy);
+  ctx.fillText("RG", cx, cy);
   ctx.restore();
 
   const avatarRadius = Math.max(38, Math.min(rect.w, rect.h) * 0.21);
@@ -587,7 +587,7 @@ export function captureShowdownPolaroid({
       if (pokerFace?.vibe) {
         const meta = POKER_FACE_META[pokerFace.vibe];
         if (meta) {
-          drawPill(ctx, meta.displayText, rect.x + rect.w - 12, rect.y + 12, {
+          drawPill(ctx, meta.label.toUpperCase(), rect.x + rect.w - 12, rect.y + 12, {
             bg: meta.canvasBg,
             border: meta.canvasBorder,
             color: meta.canvasText,
@@ -656,7 +656,7 @@ export function captureShowdownPolaroid({
     ctx.font = `700 34px Georgia, "Times New Roman", serif`;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText("♠♥♦♣ RummyGo", wellPadX, footerTop + 18);
+    ctx.fillText("RummyGo", wellPadX, footerTop + 18);
 
     drawPill(ctx, modeRoundLabel, CANVAS_W - wellPadX, footerTop, {
       bg: "#111827",
@@ -801,7 +801,7 @@ export async function shareShowdownPolaroid(
     try {
       const file = new File([blob], polaroid.filename, { type: "image/png" });
       const sharePayload: ShareData = {
-        title: `RummyGo — ${polaroid.modeRoundLabel}`,
+        title: `RummyGo: ${polaroid.modeRoundLabel}`,
         text: `${polaroid.headline} (${polaroid.modeRoundLabel})`,
         files: [file],
       };

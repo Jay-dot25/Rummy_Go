@@ -8,9 +8,8 @@ import {
   Layers,
   Plus,
   RefreshCw,
-  Scissors,
-  Sparkles,
-} from "lucide-react";
+  Scissors
+} from "@/components/icons";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Card } from "@/components/game/Card";
 import {
@@ -208,9 +207,9 @@ export const CardHand: React.FC<CardHandProps> = ({
             (gameState?.wildRank && rank === gameState.wildRank)
         );
       const label = isPrintedJokerCluster
-        ? "★ JKR"
+        ? "JKR"
         : isWildCluster
-        ? `${rank} ★`
+        ? `${rank} JOKER`
         : rank;
       return {
         rank,
@@ -262,7 +261,7 @@ export const CardHand: React.FC<CardHandProps> = ({
 
   // RULE B: multi-card discard is ONLY allowed when the selected rank matches the
   // top Open Card. Otherwise the Discard button is disabled and drag-to-discard of
-  // multiple cards is blocked — the player must discard exactly 1 card and draw.
+  // multiple cards is blocked. The player must discard exactly 1 card and draw.
   const leastCountMultiNonMatch = useMemo(
     () =>
       isLeastCount &&
@@ -494,17 +493,17 @@ export const CardHand: React.FC<CardHandProps> = ({
     <div className="w-full min-w-0 flex flex-col items-center gap-1.5 mobile-landscape:gap-0.5">
       {/* Compact Action Toolbar */}
       {isLeastCount ? (
-        <div className="glass-panel flex flex-wrap mobile-landscape:flex-nowrap items-center justify-center gap-1 sm:gap-1.5 mobile-landscape:gap-1 px-2 py-1 mobile-landscape:px-1.5 mobile-landscape:py-0.5 rounded-xl mobile-landscape:rounded-lg max-w-full overflow-x-auto">
+        <div className="hud-panel flex flex-wrap mobile-landscape:flex-nowrap items-center justify-center gap-1 sm:gap-1.5 mobile-landscape:gap-1 px-2 py-1 mobile-landscape:px-1.5 mobile-landscape:py-0.5 rounded-xl mobile-landscape:rounded-lg max-w-full overflow-x-auto">
           <button
             type="button"
             onClick={() => onSort("RANK")}
-            className="flex items-center gap-1 px-2 py-1 mobile-landscape:px-1.5 mobile-landscape:py-0.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-semibold text-slate-200 border border-white/10 transition whitespace-nowrap"
+            className="flex items-center gap-1 px-2 py-1 mobile-landscape:px-1.5 mobile-landscape:py-0.5 rounded-lg bg-surface-2/80 hover:bg-surface-3 text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-semibold text-ink border border-ink/10 transition whitespace-nowrap"
           >
-            <RefreshCw className="w-3 h-3 text-sky-300 shrink-0" />
+            <RefreshCw className="w-3 h-3 text-steel-bright shrink-0" />
             <span>Sort Rank</span>
           </button>
 
-          <div className="h-4 w-px bg-white/15 hidden sm:block mobile-landscape:block" />
+          <div className="h-4 w-px bg-ink/15 hidden sm:block mobile-landscape:block" />
 
           <button
             type="button"
@@ -520,15 +519,15 @@ export const CardHand: React.FC<CardHandProps> = ({
                 : selectedCardIds.length > 1 && !leastCountSelectionValid
                 ? "Select cards of the exact same rank only"
                 : leastCountMatchesOpenRank
-                ? "Matches top Open Card — discard without drawing!"
+                ? "Matches top Open Card. Discard without drawing!"
                 : "Discard selected card(s) or drag directly to Open Pile"
             }
             className={`px-2.5 py-1 mobile-landscape:px-2 mobile-landscape:py-0.5 rounded-lg text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-bold transition whitespace-nowrap ${
               isDiscardPhase && leastCountSelectionValid && !leastCountMultiNonMatch
                 ? leastCountMatchesOpenRank
-                  ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-md shadow-emerald-500/30 animate-pulse"
-                  : "bg-red-600 hover:bg-red-500 text-white shadow-md shadow-red-600/30"
-                : "bg-slate-800/50 text-slate-500 border border-white/5 cursor-not-allowed"
+                  ? "bg-sage hover:bg-sage text-canvas shadow-md shadow-black/30 animate-pulse"
+                  : "bg-clay hover:bg-clay text-ink shadow-md shadow-black/30"
+                : "bg-surface-2/50 text-ink-muted border border-ink/5 cursor-not-allowed"
             }`}
           >
             {leastCountMultiNonMatch
@@ -536,7 +535,7 @@ export const CardHand: React.FC<CardHandProps> = ({
               : selectedCardIds.length > 1 && !leastCountSelectionValid
               ? "Same Rank Only"
               : leastCountMatchesOpenRank
-              ? `Discard Match (${selectedCardIds.length}) ✓`
+              ? `Discard Match (${selectedCardIds.length})`
               : `Discard Selected (${selectedCardIds.length})`}
           </button>
 
@@ -549,32 +548,31 @@ export const CardHand: React.FC<CardHandProps> = ({
                 ? "Score must be ≤ 5 pts to Show"
                 : !isDiscardPhase
                 ? "You can call Show on your turn before discarding"
-                : "Your score is ≤ 5 pts — reveal all hands and compare lowest score!"
+                : "Your score is ≤ 5 pts. Reveal all hands and compare lowest score!"
             }
             className={`flex items-center gap-1 px-3 py-1 mobile-landscape:px-2 mobile-landscape:py-0.5 rounded-lg text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-black uppercase tracking-wider transition whitespace-nowrap ${
               canCallLeastCountShow
-                ? "bg-gradient-to-r from-emerald-300 via-[#f6e09e] to-[#d4af37] hover:brightness-110 text-slate-950 shadow-lg shadow-amber-400/40 ring-2 ring-emerald-300/70 animate-pulse"
+                ? "bg-brass hover:opacity-90 text-canvas shadow-lg shadow-black/45 ring-sage/60 animate-pulse"
                 : isLeastCountShowEligible
-                ? "bg-amber-500/20 text-amber-200/80 border border-amber-400/40 cursor-not-allowed"
-                : "bg-slate-800/50 text-slate-500 border border-white/5 cursor-not-allowed"
+                ? "bg-brass/20 text-brass-bright/80 border border-brass/40 cursor-not-allowed"
+                : "bg-surface-2/50 text-ink-muted border border-ink/5 cursor-not-allowed"
             }`}
           >
-            <Sparkles className="w-3 h-3 shrink-0" />
             <span>SHOW</span>
           </button>
 
-          <div className="h-4 w-px bg-white/15 hidden sm:block mobile-landscape:block" />
+          <div className="h-4 w-px bg-ink/15 hidden sm:block mobile-landscape:block" />
 
           {/* Live Least Count Hand Score + ≤ 5 pts Show Eligibility Hint */}
           <div
             className={`flex items-center gap-1.5 px-2.5 py-1 mobile-landscape:px-2 mobile-landscape:py-0.5 rounded-lg border text-[10px] sm:text-[11px] mobile-landscape:text-[9px] font-mono font-bold whitespace-nowrap ${
               isLeastCountShowEligible
-                ? "bg-emerald-500/20 border-emerald-400/70 text-emerald-200"
-                : "bg-slate-900/80 border-amber-400/35 text-amber-200"
+                ? "bg-sage/20 border-sage/70 text-sage-bright"
+                : "bg-surface/80 border-brass/35 text-brass-bright"
             }`}
             title={
               isLeastCountShowEligible
-                ? "Score is ≤ 5 pts — SHOW is unlocked on your turn!"
+                ? "Score is ≤ 5 pts. SHOW is unlocked on your turn!"
                 : "Score must be ≤ 5 pts to Show (Jokers=0, Ace=1, 2–10=Face, J/Q/K=10)"
             }
           >
@@ -582,37 +580,37 @@ export const CardHand: React.FC<CardHandProps> = ({
             <span
               className={`font-sans text-[9px] mobile-landscape:text-[8px] font-bold px-1.5 py-0.5 rounded-full leading-none ${
                 isLeastCountShowEligible
-                  ? "bg-emerald-400/25 text-emerald-200"
-                  : "bg-white/5 text-slate-400"
+                  ? "bg-sage/25 text-sage-bright"
+                  : "bg-ink/5 text-ink-muted"
               }`}
             >
-              {isLeastCountShowEligible ? "Show Ready ✓" : "≤ 5 pts to Show"}
+              {isLeastCountShowEligible ? "Show Ready" : "≤ 5 pts to Show"}
             </span>
           </div>
 
           {isMustDrawPhase && (
-            <div className="px-2.5 py-1 rounded-lg bg-emerald-500/25 border border-emerald-300/70 text-emerald-200 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider animate-pulse whitespace-nowrap">
+            <div className="px-2.5 py-1 rounded-lg bg-sage/25 border border-sage/60 text-sage-bright text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider animate-pulse whitespace-nowrap">
               Must Draw: Closed or Prev Open
             </div>
           )}
         </div>
       ) : (
-        <div className="glass-panel flex flex-wrap mobile-landscape:flex-nowrap items-center justify-center gap-1 sm:gap-1.5 mobile-landscape:gap-1 px-2 py-1 mobile-landscape:px-1.5 mobile-landscape:py-0.5 rounded-xl mobile-landscape:rounded-lg max-w-full overflow-x-auto">
+        <div className="hud-panel flex flex-wrap mobile-landscape:flex-nowrap items-center justify-center gap-1 sm:gap-1.5 mobile-landscape:gap-1 px-2 py-1 mobile-landscape:px-1.5 mobile-landscape:py-0.5 rounded-xl mobile-landscape:rounded-lg max-w-full overflow-x-auto">
           <button
             type="button"
             onClick={() => onSort("SUIT")}
-            className="flex items-center gap-1 px-2 py-1 mobile-landscape:px-1.5 mobile-landscape:py-0.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-semibold text-slate-200 border border-white/10 transition whitespace-nowrap"
+            className="flex items-center gap-1 px-2 py-1 mobile-landscape:px-1.5 mobile-landscape:py-0.5 rounded-lg bg-surface-2/80 hover:bg-surface-3 text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-semibold text-ink border border-ink/10 transition whitespace-nowrap"
           >
-            <RefreshCw className="w-3 h-3 text-amber-300 shrink-0" />
+            <RefreshCw className="w-3 h-3 text-brass-bright shrink-0" />
             <span>Sort Suit</span>
           </button>
 
           <button
             type="button"
             onClick={() => onSort("RANK")}
-            className="flex items-center gap-1 px-2 py-1 mobile-landscape:px-1.5 mobile-landscape:py-0.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-semibold text-slate-200 border border-white/10 transition whitespace-nowrap"
+            className="flex items-center gap-1 px-2 py-1 mobile-landscape:px-1.5 mobile-landscape:py-0.5 rounded-lg bg-surface-2/80 hover:bg-surface-3 text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-semibold text-ink border border-ink/10 transition whitespace-nowrap"
           >
-            <RefreshCw className="w-3 h-3 text-sky-300 shrink-0" />
+            <RefreshCw className="w-3 h-3 text-steel-bright shrink-0" />
             <span>Sort Rank</span>
           </button>
 
@@ -622,8 +620,8 @@ export const CardHand: React.FC<CardHandProps> = ({
             disabled={selectedCardIds.length < 2}
             className={`flex items-center gap-1 px-2 py-1 mobile-landscape:px-1.5 mobile-landscape:py-0.5 rounded-lg text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-bold transition whitespace-nowrap ${
               selectedCardIds.length >= 2
-                ? "bg-gradient-to-r from-[#f6e09e] to-[#d4af37] text-slate-950 shadow-md"
-                : "bg-slate-800/50 text-slate-500 border border-white/5 cursor-not-allowed"
+                ? "bg-brass text-canvas shadow-md"
+                : "bg-surface-2/50 text-ink-muted border border-ink/5 cursor-not-allowed"
             }`}
           >
             <Layers className="w-3 h-3 shrink-0" />
@@ -637,15 +635,15 @@ export const CardHand: React.FC<CardHandProps> = ({
             title="Move selected card(s) into a new group"
             className={`flex items-center gap-1 px-2 py-1 mobile-landscape:px-1.5 mobile-landscape:py-0.5 rounded-lg text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-bold transition whitespace-nowrap ${
               canSplitSelection
-                ? "bg-sky-500/25 hover:bg-sky-500/35 text-sky-200 border border-sky-400/55 shadow-sm"
-                : "bg-slate-800/50 text-slate-500 border border-white/5 cursor-not-allowed"
+                ? "bg-steel/25 hover:bg-steel/35 text-steel-bright border border-steel/55 shadow-sm"
+                : "bg-surface-2/50 text-ink-muted border border-ink/5 cursor-not-allowed"
             }`}
           >
             <Scissors className="w-3 h-3 shrink-0" />
             <span>+ Split</span>
           </button>
 
-          <div className="h-4 w-px bg-white/15 hidden sm:block mobile-landscape:block" />
+          <div className="h-4 w-px bg-ink/15 hidden sm:block mobile-landscape:block" />
 
           <button
             type="button"
@@ -653,8 +651,8 @@ export const CardHand: React.FC<CardHandProps> = ({
             disabled={!isDiscardPhase || selectedCardIds.length !== 1}
             className={`px-2.5 py-1 mobile-landscape:px-2 mobile-landscape:py-0.5 rounded-lg text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-bold transition whitespace-nowrap ${
               isDiscardPhase && selectedCardIds.length === 1
-                ? "bg-red-600 hover:bg-red-500 text-white shadow-md shadow-red-600/30 animate-pulse"
-                : "bg-slate-800/50 text-slate-500 border border-white/5 cursor-not-allowed"
+                ? "bg-clay hover:bg-clay text-ink shadow-md shadow-black/30 animate-pulse"
+                : "bg-surface-2/50 text-ink-muted border border-ink/5 cursor-not-allowed"
             }`}
           >
             Discard
@@ -666,8 +664,8 @@ export const CardHand: React.FC<CardHandProps> = ({
             disabled={!isDiscardPhase}
             className={`flex items-center gap-1 px-2.5 py-1 mobile-landscape:px-2 mobile-landscape:py-0.5 rounded-lg text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-bold transition whitespace-nowrap ${
               isDiscardPhase
-                ? "bg-gradient-to-r from-[#f6e09e] to-[#d4af37] hover:brightness-110 text-slate-950 shadow-md shadow-amber-500/25"
-                : "bg-slate-800/50 text-slate-500 border border-white/5 cursor-not-allowed"
+                ? "bg-brass hover:opacity-90 text-canvas shadow-md shadow-black/45"
+                : "bg-surface-2/50 text-ink-muted border border-ink/5 cursor-not-allowed"
             }`}
           >
             <Award className="w-3 h-3 shrink-0" />
@@ -680,8 +678,8 @@ export const CardHand: React.FC<CardHandProps> = ({
             disabled={!isDrawPhase}
             className={`flex items-center gap-1 px-2 py-1 mobile-landscape:px-1.5 mobile-landscape:py-0.5 rounded-lg text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-semibold transition whitespace-nowrap ${
               isDrawPhase
-                ? "bg-slate-800/90 hover:bg-red-950/90 text-red-400 border border-red-500/35"
-                : "bg-slate-800/40 text-slate-600 border border-white/5 cursor-not-allowed"
+                ? "bg-surface-2/90 hover:bg-red-950/90 text-clay-bright border border-clay/35"
+                : "bg-surface-2/40 text-ink-muted border border-ink/5 cursor-not-allowed"
             }`}
           >
             <EyeOff className="w-3 h-3 shrink-0" />
@@ -691,14 +689,14 @@ export const CardHand: React.FC<CardHandProps> = ({
           {/* Closed Joker Mode: Show Pure Life to Unlock Joker button (ONLY enabled at 13 cards) */}
           {isClosedJoker && (
             <>
-              <div className="h-4 w-px bg-white/15 hidden sm:block mobile-landscape:block" />
+              <div className="h-4 w-px bg-ink/15 hidden sm:block mobile-landscape:block" />
               {hasUnlockedJoker ? (
-                <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/55 text-emerald-200 text-[10px] sm:text-[11px] font-bold whitespace-nowrap">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-300 shrink-0" />
+                <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-sage/20 border border-sage/55 text-sage-bright text-[10px] sm:text-[11px] font-bold whitespace-nowrap">
+                  <CheckCircle2 className="w-3 h-3 text-sage-bright shrink-0" />
                   <span>Joker Unlocked</span>
                 </div>
               ) : jokerUnlockPending ? (
-                <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/60 text-amber-200 text-[10px] sm:text-[11px] font-bold animate-pulse whitespace-nowrap">
+                <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brass/20 border border-brass/60 text-brass-bright text-[10px] sm:text-[11px] font-bold animate-pulse whitespace-nowrap">
                   <KeyRound className="w-3 h-3 shrink-0" />
                   <span>
                     Verifying ({jokerUnlockPending.verifierUsername})...
@@ -727,8 +725,8 @@ export const CardHand: React.FC<CardHandProps> = ({
                       !myPlayer?.hasDropped &&
                       !isHoldingFourteenCards &&
                       selectedCardIds.length >= 3
-                        ? "bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-slate-950 shadow-md shadow-amber-500/35 animate-pulse"
-                        : "bg-amber-500/10 text-amber-200/60 border border-amber-400/25 cursor-not-allowed"
+                        ? "bg-brass text-canvas shadow-md shadow-black/45 animate-pulse"
+                        : "bg-brass/10 text-brass-bright/60 border border-brass/25 cursor-not-allowed"
                     }`}
                   >
                     <KeyRound className="w-3 h-3 shrink-0" />
@@ -738,7 +736,7 @@ export const CardHand: React.FC<CardHandProps> = ({
                     !myPlayer?.hasDropped &&
                     totalHandCardCount === 14 && (
                       <span
-                        className="hidden sm:inline-block mobile-landscape:hidden px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/35 text-amber-200 text-[9px] font-bold whitespace-nowrap"
+                        className="hidden sm:inline-block mobile-landscape:hidden px-1.5 py-0.5 rounded-md bg-brass/15 border border-brass/35 text-brass-bright text-[9px] font-bold whitespace-nowrap"
                         title="Discard down to 13 cards first to unlock the Joker"
                       >
                         Discard to 13 cards first
@@ -749,37 +747,37 @@ export const CardHand: React.FC<CardHandProps> = ({
             </>
           )}
 
-          <div className="h-4 w-px bg-white/15 hidden sm:block mobile-landscape:block" />
+          <div className="h-4 w-px bg-ink/15 hidden sm:block mobile-landscape:block" />
 
           {/* Live 1st Life (Pure Seq) & 2nd Life (2nd Seq) Chips */}
           <div
             className={`px-2 py-1 mobile-landscape:px-1.5 mobile-landscape:py-0.5 rounded-lg border text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-bold whitespace-nowrap transition ${
               hasFirstLife
-                ? "bg-emerald-500/20 border-emerald-400/60 text-emerald-200"
-                : "bg-slate-900/75 border-white/15 text-slate-400"
+                ? "bg-sage/20 border-sage/60 text-sage-bright"
+                : "bg-surface/75 border-ink/15 text-ink-muted"
             }`}
             title="1st Life: At least one valid Pure Sequence (no jokers)"
           >
-            1st Life {hasFirstLife ? "✓" : "✗"}
+            1st Life {hasFirstLife ? "OK" : "MISSING"}
           </div>
 
           <div
             className={`px-2 py-1 mobile-landscape:px-1.5 mobile-landscape:py-0.5 rounded-lg border text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-bold whitespace-nowrap transition ${
               hasSecondLife
-                ? "bg-emerald-500/20 border-emerald-400/60 text-emerald-200"
-                : "bg-slate-900/75 border-white/15 text-slate-400"
+                ? "bg-sage/20 border-sage/60 text-sage-bright"
+                : "bg-surface/75 border-ink/15 text-ink-muted"
             }`}
             title="2nd Life: Second valid Sequence (Pure or Impure)"
           >
-            2nd Life {hasSecondLife ? "✓" : "✗"}
+            2nd Life {hasSecondLife ? "OK" : "MISSING"}
           </div>
 
           {/* Live Deadwood Points Badge */}
           <div
             className={`px-2 py-1 mobile-landscape:px-1.5 mobile-landscape:py-0.5 rounded-lg border text-[10px] sm:text-[11px] mobile-landscape:text-[9px] font-mono font-bold whitespace-nowrap ${
               liveDeadwoodPoints === 0
-                ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-200"
-                : "bg-slate-900/80 border-amber-400/30 text-amber-200"
+                ? "bg-sage/20 border-sage/50 text-sage-bright"
+                : "bg-surface/80 border-brass/30 text-brass-bright"
             }`}
             title="Current deadwood score from your arranged groups"
           >
@@ -794,17 +792,17 @@ export const CardHand: React.FC<CardHandProps> = ({
         data-drop-zone="hand-tray"
         onDragOver={handleTrayDragOver}
         onDrop={handleTrayDrop}
-        className={`relative glass-panel w-full rounded-2xl mobile-landscape:rounded-xl px-2 py-1.5 mobile-landscape:px-1.5 mobile-landscape:py-1 overflow-x-auto overflow-y-visible transition-all ${
+        className={`relative hud-panel w-full rounded-2xl mobile-landscape:rounded-xl px-2 py-1.5 mobile-landscape:px-1.5 mobile-landscape:py-1 overflow-x-auto overflow-y-visible transition-all ${
           isTrayDropTargeted
-            ? "ring-2 ring-emerald-400 border-emerald-300 bg-emerald-950/55 shadow-[0_0_24px_rgba(52,211,153,0.35)]"
+            ? "ring-2 ring-sage border-sage-bright/70 bg-surface-2/55 shadow-[0_0_24px_rgba(0,0,0,0.45)]"
             : isDrawDrag
-            ? "ring-1 ring-[#f6e09e]/70 border-[#f6e09e]/50"
+            ? "ring-1 ring-brass/25 border-brass-bright/50"
             : ""
         }`}
       >
         {/* Drag-to-Draw Hint Banner */}
         {isDrawDrag && (
-          <div className="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 z-30 px-2.5 py-0.5 rounded-full bg-emerald-500/95 text-slate-950 text-[10px] font-black uppercase tracking-wider shadow-lg whitespace-nowrap">
+          <div className="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 z-30 px-2.5 py-0.5 rounded-full bg-sage/95 text-canvas text-[10px] font-black uppercase tracking-wider shadow-lg whitespace-nowrap">
             {isLeastCount
               ? "Drop Here to Draw"
               : "Drop Here or on a Group to Draw"}
@@ -813,7 +811,7 @@ export const CardHand: React.FC<CardHandProps> = ({
 
         {isLeastCount ? (
           leastCountClusters.length === 0 ? (
-            <div className="h-20 sm:h-24 mobile-landscape:h-16 flex items-center justify-center text-xs text-slate-400">
+            <div className="h-20 sm:h-24 mobile-landscape:h-16 flex items-center justify-center text-xs text-ink-muted">
               Waiting for 7-card Least Count deal...
             </div>
           ) : (
@@ -865,12 +863,12 @@ export const CardHand: React.FC<CardHandProps> = ({
                     }}
                     className={`flex flex-col items-center px-1.5 py-1 mobile-landscape:px-1 mobile-landscape:py-0.5 rounded-xl mobile-landscape:rounded-lg border transition-all shrink-0 ${
                       isClusterHovered
-                        ? "bg-emerald-900/50 border-[#f6e09e] ring-2 ring-[#f6e09e]/60"
+                        ? "bg-surface-3/50 border-brass-bright ring-2 ring-brass/25"
                         : cluster.matchesOpen && isDiscardPhase
-                        ? "bg-emerald-950/55 border-emerald-400/55 shadow-[0_0_14px_rgba(52,211,153,0.2)]"
+                        ? "bg-surface-2/55 border-sage/55 shadow-[0_0_14px_rgba(0,0,0,0.45)]"
                         : cluster.cards.length > 1
-                        ? "bg-slate-900/65 border-amber-400/30"
-                        : "bg-slate-950/45 border-white/10"
+                        ? "bg-surface/65 border-brass/30"
+                        : "bg-canvas/45 border-ink/10"
                     }`}
                   >
                     {/* Clickable Rank & Count Pill */}
@@ -882,19 +880,19 @@ export const CardHand: React.FC<CardHandProps> = ({
                       title={
                         cluster.cards.length > 1
                           ? `Click to select all ${cluster.cards.length}× ${cluster.label} (${cluster.pointsEach} pts each) for multi-discard`
-                          : `${cluster.label} — ${cluster.pointsEach} pts (click to select)`
+                          : `${cluster.label}, ${cluster.pointsEach} pts. Click to select.`
                       }
                       className={`mb-0.5 flex items-center gap-1 px-2 py-0.5 mobile-landscape:px-1.5 rounded-full border text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-extrabold leading-none transition whitespace-nowrap ${
                         isClusterAllSelected
-                          ? "bg-gradient-to-r from-[#f6e09e] to-[#d4af37] text-slate-950 border-amber-200 shadow"
+                          ? "bg-brass text-canvas border-brass shadow"
                           : cluster.matchesOpen && isDiscardPhase
-                          ? "bg-emerald-500/25 border-emerald-300/75 text-emerald-200 hover:bg-emerald-500/35"
+                          ? "bg-sage/25 border-sage/65 text-sage-bright hover:bg-sage/35"
                           : cluster.isPrintedJokerCluster ||
                             cluster.isWildCluster
-                          ? "bg-amber-500/20 border-amber-400/55 text-amber-200 hover:bg-amber-500/30"
+                          ? "bg-brass/20 border-brass/55 text-brass-bright hover:bg-brass/30"
                           : cluster.cards.length > 1
-                          ? "bg-sky-500/20 border-sky-400/50 text-sky-200 hover:bg-sky-500/30"
-                          : "bg-slate-800/80 border-white/15 text-slate-300 hover:text-white"
+                          ? "bg-steel/20 border-steel/50 text-steel-bright hover:bg-steel/30"
+                          : "bg-surface-2/80 border-ink/15 text-ink hover:text-ink"
                       }`}
                     >
                       <span>{cluster.label}</span>
@@ -904,7 +902,7 @@ export const CardHand: React.FC<CardHandProps> = ({
                         </span>
                       )}
                       {cluster.matchesOpen && isDiscardPhase && (
-                        <span className="text-[8px] uppercase">Match ✓</span>
+                        <span className="text-[8px] uppercase">Match</span>
                       )}
                     </button>
 
@@ -986,7 +984,7 @@ export const CardHand: React.FC<CardHandProps> = ({
                                 : ""
                             } ${
                               isCardDropTarget
-                                ? "pl-2 border-l-2 border-[#f6e09e]"
+                                ? "rounded-xl ring-2 ring-brass-bright bg-brass/10"
                                 : ""
                             }`}
                           >
@@ -1007,7 +1005,7 @@ export const CardHand: React.FC<CardHandProps> = ({
             </div>
           )
         ) : handGroups.length === 0 ? (
-          <div className="h-20 sm:h-24 mobile-landscape:h-16 flex items-center justify-center text-xs text-slate-400">
+          <div className="h-20 sm:h-24 mobile-landscape:h-16 flex items-center justify-center text-xs text-ink-muted">
             Waiting for cards to be dealt...
           </div>
         ) : (
@@ -1075,10 +1073,10 @@ export const CardHand: React.FC<CardHandProps> = ({
                 title="Tap with selected cards or drop a card here to create a new group"
                 className={`min-w-[74px] max-w-[88px] h-[calc(var(--ch,78px)+22px)] rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1 px-1.5 text-center font-bold transition shrink-0 ${
                   isNewGroupTargeted
-                    ? "border-[#f6e09e] bg-amber-500/25 text-[#f6e09e] scale-105 shadow-[0_0_16px_rgba(246,224,158,0.4)]"
+                    ? "border-brass-bright bg-brass/25 text-brass-bright scale-105 shadow-[0_0_16px_rgba(246,224,158,0.4)]"
                     : canSplitSelection
-                    ? "border-[#f6e09e]/75 bg-amber-500/15 hover:bg-amber-500/25 text-[#f6e09e] cursor-pointer active:scale-95"
-                    : "border-emerald-400/50 bg-emerald-950/40 text-emerald-300/80"
+                    ? "border-brass-bright/75 bg-brass/15 hover:bg-brass/25 text-brass-bright cursor-pointer active:scale-95"
+                    : "border-sage/50 bg-surface-2/40 text-sage-bright/80"
                 }`}
               >
                 <Plus className="w-3.5 h-3.5 shrink-0" />

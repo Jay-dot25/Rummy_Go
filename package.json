@@ -21,6 +21,8 @@
     "prisma:push": "prisma db push"
   },
   "dependencies": {
+    "@fontsource/fraunces": "^5.3.0",
+    "@fontsource/public-sans": "^5.3.0",
     "@livekit/components-react": "^2.6.8",
     "@mediapipe/tasks-vision": "^1.2.3",
     "@neon/config": "^1.14.8",
@@ -38,7 +40,6 @@
     "jsonwebtoken": "^9.0.2",
     "livekit-client": "^2.7.4",
     "livekit-server-sdk": "^2.9.4",
-    "lucide-react": "^0.468.0",
     "next": "^16.4.6",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",

@@ -6,9 +6,11 @@ import {
   RefreshCw,
   Trophy,
   User as UserIcon,
-  Users,
-} from "lucide-react";
+  Users
+} from "@/components/icons";
 import Image from "next/image";
+import BrandMark from "@/components/BrandMark";
+import { SkeletonRows } from "@/components/Skeleton";
 import Link from "next/link";
 import React, { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
@@ -29,26 +31,26 @@ const MODE_FILTERS: Array<{ id: LeaderboardModeFilter; label: string }> = [
 function getRankBadge(rank: number): { label: string; className: string } {
   if (rank === 1) {
     return {
-      label: "🥇",
+      label: "1st",
       className:
-        "bg-gradient-to-br from-[#f6e09e]/30 to-[#d4af37]/30 border-[#d4af37]/70 text-[#f6e09e]",
+        "bg-brass/15 border-brass-deep/70 text-brass-bright",
     };
   }
   if (rank === 2) {
     return {
-      label: "🥈",
-      className: "bg-slate-300/15 border-slate-300/50 text-slate-200",
+      label: "2nd",
+      className: "bg-ink/10 border-ink/25 text-ink",
     };
   }
   if (rank === 3) {
     return {
-      label: "🥉",
-      className: "bg-amber-700/25 border-amber-500/50 text-amber-300",
+      label: "3rd",
+      className: "bg-brass-deep/35 border-brass-deep/50 text-brass-bright",
     };
   }
   return {
     label: `#${rank}`,
-    className: "bg-zinc-900 border-zinc-800 text-zinc-400",
+    className: "bg-surface border-line text-ink-muted",
   };
 }
 
@@ -101,13 +103,13 @@ export default function LeaderboardPage() {
   }, [fetchLeaderboard]);
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950 via-zinc-950 to-black text-white p-4 sm:p-8">
+    <div className="min-h-screen bg-canvas text-ink p-4 sm:p-8">
       <div className="max-w-5xl mx-auto">
         {/* Top Navigation Row */}
         <div className="flex items-center justify-between gap-3 mb-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 transition"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-brass-bright hover:text-brass-bright transition"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Dashboard</span>
@@ -117,9 +119,9 @@ export default function LeaderboardPage() {
             {isAuthenticated && (
               <Link
                 href="/profile"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 hover:text-white text-xs font-bold transition"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface hover:bg-surface-2 border border-line text-ink hover:text-ink text-xs font-bold transition"
               >
-                <UserIcon className="w-3.5 h-3.5 text-amber-400" />
+                <UserIcon className="w-3.5 h-3.5 text-brass-bright" />
                 <span>My Profile</span>
               </Link>
             )}
@@ -127,7 +129,7 @@ export default function LeaderboardPage() {
               type="button"
               onClick={() => void fetchLeaderboard()}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white text-xs font-bold transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface hover:bg-surface-2 border border-line text-ink hover:text-ink text-xs font-bold transition"
               title="Refresh Leaderboard"
             >
               <RefreshCw
@@ -139,31 +141,31 @@ export default function LeaderboardPage() {
         </div>
 
         {/* Header Banner */}
-        <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-emerald-950/75 via-zinc-900/90 to-amber-950/35 border border-amber-500/35 shadow-2xl mb-6">
+        <div className="p-6 sm:p-8 rounded-3xl bg-brass border border-brass-deep/35 shadow-2xl mb-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#f6e09e] to-[#d4af37] text-zinc-950 flex items-center justify-center shadow-lg shadow-amber-500/25 shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-brass text-canvas flex items-center justify-center shadow-lg shadow-black/45 shrink-0">
                 <Trophy className="w-6 h-6" />
               </div>
               <div>
-                <h1 className="font-serif-luxury text-2xl sm:text-3xl font-bold text-[#f6e09e] tracking-wide">
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-brass-bright tracking-wide">
                   RummyGo Leaderboard
                 </h1>
-                <p className="text-xs sm:text-sm text-zinc-300 mt-0.5">
+                <p className="text-xs sm:text-sm text-ink mt-0.5">
                   Top 50 players ranked by Wins, Win Rate, and Lowest Average Score
                 </p>
               </div>
             </div>
 
             {/* Scope Tabs: Global | Friends Only */}
-            <div className="inline-flex items-center p-1 rounded-2xl bg-zinc-950/90 border border-amber-500/25 self-start sm:self-auto">
+            <div className="inline-flex items-center p-1 rounded-2xl bg-canvas/90 border border-brass-deep/25 self-start sm:self-auto">
               <button
                 type="button"
                 onClick={() => setScope("global")}
                 className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition ${
                   scope === "global"
-                    ? "bg-gradient-to-r from-[#f6e09e] to-[#d4af37] text-zinc-950 shadow"
-                    : "text-zinc-400 hover:text-white"
+                    ? "bg-brass text-canvas shadow"
+                    : "text-ink-muted hover:text-ink"
                 }`}
               >
                 <Globe className="w-3.5 h-3.5" />
@@ -174,8 +176,8 @@ export default function LeaderboardPage() {
                 onClick={() => setScope("friends")}
                 className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition ${
                   scope === "friends"
-                    ? "bg-gradient-to-r from-[#f6e09e] to-[#d4af37] text-zinc-950 shadow"
-                    : "text-zinc-400 hover:text-white"
+                    ? "bg-brass text-canvas shadow"
+                    : "text-ink-muted hover:text-ink"
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />
@@ -185,7 +187,7 @@ export default function LeaderboardPage() {
           </div>
 
           {/* Mode Filter Pills */}
-          <div className="mt-5 pt-4 border-t border-white/10 flex flex-wrap items-center gap-2">
+          <div className="mt-5 pt-4 border-t border-ink/10 flex flex-wrap items-center gap-2">
             {MODE_FILTERS.map((opt) => {
               const active = mode === opt.id;
               return (
@@ -195,8 +197,8 @@ export default function LeaderboardPage() {
                   onClick={() => setMode(opt.id)}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition ${
                     active
-                      ? "bg-amber-500/20 border-[#f6e09e] text-[#f6e09e] shadow-sm"
-                      : "bg-zinc-950/75 border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-600"
+                      ? "bg-brass/20 border-brass-bright text-brass-bright shadow-sm"
+                      : "bg-canvas/75 border-line text-ink-muted hover:text-ink hover:border-line-strong"
                   }`}
                 >
                   {opt.label}
@@ -207,43 +209,40 @@ export default function LeaderboardPage() {
         </div>
 
         {/* Leaderboard Table Container */}
-        <div className="p-4 sm:p-6 rounded-3xl bg-zinc-900/80 border border-zinc-800 shadow-2xl">
+        <div className="p-4 sm:p-6 rounded-3xl bg-surface/80 border border-line shadow-2xl">
           {needsAuthForFriends ? (
             <div className="py-12 text-center space-y-4">
-              <div className="w-12 h-12 mx-auto rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 flex items-center justify-center">
+              <div className="w-12 h-12 mx-auto rounded-full bg-brass/15 border border-brass/40 text-brass-bright flex items-center justify-center">
                 <Users className="w-6 h-6" />
               </div>
               <div className="space-y-1">
-                <h2 className="text-base font-bold text-white">
+                <h2 className="text-base font-bold text-ink">
                   Sign in to view Friends Leaderboard
                 </h2>
-                <p className="text-xs text-zinc-400 max-w-sm mx-auto">
+                <p className="text-xs text-ink-muted max-w-sm mx-auto">
                   Compare your win rate, wins, and average score directly against your RummyGo friends.
                 </p>
               </div>
               <Link
                 href="/login"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#f6e09e] to-[#d4af37] text-zinc-950 font-black text-xs uppercase tracking-wider shadow"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brass text-canvas font-black text-xs uppercase tracking-wider shadow"
               >
                 Sign In / Continue as Guest
               </Link>
             </div>
           ) : error ? (
-            <div className="py-10 text-center text-xs text-rose-300 bg-rose-950/30 border border-rose-500/30 rounded-2xl">
+            <div className="py-10 text-center text-xs text-clay-bright bg-surface-2/30 border border-clay/30 rounded-2xl">
               {error}
             </div>
           ) : loading ? (
-            <div className="py-14 flex flex-col items-center justify-center gap-3 text-amber-300 text-xs font-bold">
-              <div className="w-7 h-7 rounded-full border-2 border-amber-400/30 border-t-amber-400 animate-spin" />
-              <span>Loading rankings...</span>
-            </div>
+            <SkeletonRows rows={8} className="py-4" />
           ) : entries.length === 0 ? (
             <div className="py-14 text-center space-y-2">
-              <div className="text-3xl">♠♥♦♣</div>
-              <h2 className="text-sm font-bold text-white">
+              <BrandMark className="h-8 w-11 mx-auto opacity-80" />
+              <h2 className="text-sm font-bold text-ink">
                 No ranked matches yet
               </h2>
-              <p className="text-xs text-zinc-400 max-w-md mx-auto">
+              <p className="text-xs text-ink-muted max-w-md mx-auto">
                 {scope === "friends"
                   ? "Play a completed match with your friends to appear on the Friends Leaderboard!"
                   : "Complete a match in this mode to claim the #1 spot on the RummyGo Leaderboard!"}
@@ -253,7 +252,7 @@ export default function LeaderboardPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs sm:text-sm">
                 <thead>
-                  <tr className="border-b border-zinc-800 text-[10px] sm:text-[11px] uppercase tracking-wider text-zinc-400">
+                  <tr className="border-b border-line text-[10px] sm:text-[11px] uppercase tracking-wider text-ink-muted">
                     <th className="py-3 pr-3 font-bold w-16">Rank</th>
                     <th className="py-3 px-3 font-bold">Player</th>
                     <th className="py-3 px-3 font-bold text-right">Wins</th>
@@ -262,7 +261,7 @@ export default function LeaderboardPage() {
                     <th className="py-3 pl-3 font-bold text-right">Matches</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-800/70">
+                <tbody className="divide-y divide-line/70">
                   {entries.map((row) => {
                     const isCurrentUser = Boolean(
                       user?.id && row.userId === user.id
@@ -279,10 +278,10 @@ export default function LeaderboardPage() {
                         key={row.userId}
                         className={`transition ${
                           isCurrentUser
-                            ? "bg-amber-500/15 ring-1 ring-inset ring-[#d4af37]/60"
+                            ? "bg-brass/15 ring-1 ring-inset ring-brass/25"
                             : row.rank <= 3
-                            ? "bg-zinc-950/65 hover:bg-zinc-950"
-                            : "hover:bg-zinc-950/60"
+                            ? "bg-canvas/65 hover:bg-canvas"
+                            : "hover:bg-canvas/60"
                         }`}
                       >
                         <td className="py-3 pr-3 whitespace-nowrap">
@@ -295,10 +294,10 @@ export default function LeaderboardPage() {
                         <td className="py-3 px-3">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <div
-                              className={`relative w-8 h-8 rounded-full overflow-hidden border shrink-0 bg-zinc-950 ${
+                              className={`relative w-8 h-8 rounded-full overflow-hidden border shrink-0 bg-canvas ${
                                 isCurrentUser || row.rank === 1
-                                  ? "border-[#f6e09e]"
-                                  : "border-zinc-700"
+                                  ? "border-brass-bright"
+                                  : "border-line-strong"
                               }`}
                             >
                               <Image
@@ -312,30 +311,30 @@ export default function LeaderboardPage() {
                               <span
                                 className={`font-bold truncate ${
                                   isCurrentUser
-                                    ? "text-[#f6e09e]"
-                                    : "text-white"
+                                    ? "text-brass-bright"
+                                    : "text-ink"
                                 }`}
                               >
                                 {row.username}
                               </span>
                               {isCurrentUser && (
-                                <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-[#d4af37]/25 border border-[#f6e09e]/50 text-[#f6e09e] text-[9px] font-black uppercase tracking-wider">
+                                <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-brass/25 border border-brass-bright/50 text-brass-bright text-[9px] font-black uppercase tracking-wider">
                                   You
                                 </span>
                               )}
                             </div>
                           </div>
                         </td>
-                        <td className="py-3 px-3 whitespace-nowrap text-right font-mono font-black text-emerald-400">
+                        <td className="py-3 px-3 whitespace-nowrap text-right font-mono font-black text-sage-bright">
                           {row.wins}
                         </td>
-                        <td className="py-3 px-3 whitespace-nowrap text-right font-mono font-bold text-[#f6e09e]">
+                        <td className="py-3 px-3 whitespace-nowrap text-right font-mono font-bold text-brass-bright">
                           {row.winRate}%
                         </td>
-                        <td className="py-3 px-3 whitespace-nowrap text-right font-mono text-sky-300 font-semibold">
+                        <td className="py-3 px-3 whitespace-nowrap text-right font-mono text-steel-bright font-semibold">
                           {row.avgScore}
                         </td>
-                        <td className="py-3 pl-3 whitespace-nowrap text-right font-mono text-zinc-400">
+                        <td className="py-3 pl-3 whitespace-nowrap text-right font-mono text-ink-muted">
                           {row.matchesPlayed}
                         </td>
                       </tr>

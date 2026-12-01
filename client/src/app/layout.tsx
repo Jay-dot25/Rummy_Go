@@ -1,5 +1,14 @@
 import type { Metadata, Viewport } from "next";
+import "@fontsource/public-sans/400.css";
+import "@fontsource/public-sans/500.css";
+import "@fontsource/public-sans/600.css";
+import "@fontsource/public-sans/700.css";
+import "@fontsource/fraunces/500.css";
+import "@fontsource/fraunces/600.css";
+import "@fontsource/fraunces/700.css";
+import "@fontsource/fraunces/900.css";
 import { GlobalSocialShell } from "../components/friends/GlobalSocialShell";
+import { SiteFooter } from "../components/SiteFooter";
 import "./globals.css";
 
 export const viewport: Viewport = {
@@ -7,7 +16,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
-  themeColor: "#052619",
+  themeColor: "#101512",
 };
 
 export const metadata: Metadata = {
@@ -32,9 +41,10 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="dark">
-      <body className="bg-zinc-950 text-white min-h-[100dvh] antialiased">
+      <body className="bg-canvas text-ink min-h-[100dvh] antialiased">
         <GlobalSocialShell />
         {children}
+        <SiteFooter />
       </body>
     </html>
   );

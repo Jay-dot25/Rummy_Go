@@ -25,7 +25,7 @@ export const GAME_MODE_OPTIONS: Array<{
     id: "LEAST_COUNT",
     label: "Least Count",
     shortLabel: "Least Count",
-    subtitle: "7-card fast show — match open rank or call lowest score",
+    subtitle: "7-card fast show. Match open rank or call lowest score.",
     handSize: 7,
   },
 ];

@@ -428,7 +428,7 @@ export const VideoOverlay: React.FC<VideoOverlayProps> = ({
     );
   }
 
-  // Fallback: ZERO LiveKit hooks — children still render the full table & avatars cleanly
+  // Fallback: ZERO LiveKit hooks. Children still render the full table & avatars cleanly
   return (
     <LiveKitMediaContext.Provider value={fallbackContext}>
       <div className="w-full h-full flex flex-col flex-1 min-h-0">{children}</div>

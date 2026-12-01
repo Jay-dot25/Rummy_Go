@@ -10,8 +10,8 @@ import {
   UserCheck,
   UserPlus,
   Users,
-  X,
-} from "lucide-react";
+  X
+} from "@/components/icons";
 import React, { useEffect, useState } from "react";
 import { getPlayerInitials } from "@/components/video/VideoTile";
 import { useFriendsStore } from "../../store/useFriendsStore";
@@ -130,7 +130,7 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/65 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/65"
           />
 
           {/* Slide-over RummyGo Drawer */}
@@ -139,19 +139,19 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", stiffness: 360, damping: 34 }}
-            className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-[#d4af37]/35 bg-gradient-to-b from-[#071915] via-[#07111a] to-[#050910] text-white shadow-2xl"
+            className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-brass-deep/35 bg-surface-2 text-ink shadow-2xl"
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+            <div className="flex items-center justify-between border-b border-ink/10 px-5 py-4">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400/15 border border-amber-400/35 text-[#f6e09e]">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brass/15 border border-brass/35 text-brass-bright">
                   <Users className="h-4 w-4" />
                 </div>
                 <div>
-                  <h2 className="text-base font-black tracking-wide text-white">
+                  <h2 className="text-base font-black tracking-wide text-ink">
                     Friends
                   </h2>
-                  <p className="text-[11px] text-emerald-300/90 font-semibold">
+                  <p className="text-[11px] text-sage-bright/90 font-semibold">
                     {onlineFriends.length} online • {friends.length} total
                   </p>
                 </div>
@@ -163,7 +163,7 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
                   onClick={() => void fetchFriends()}
                   disabled={loading}
                   title="Refresh friends list"
-                  className="rounded-xl border border-white/10 bg-white/5 p-2 text-slate-300 hover:bg-white/10 hover:text-white transition"
+                  className="rounded-xl border border-ink/10 bg-ink/5 p-2 text-ink hover:bg-ink/10 hover:text-ink transition"
                 >
                   <RefreshCw
                     className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
@@ -173,7 +173,7 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
                   type="button"
                   onClick={onClose}
                   aria-label="Close friends drawer"
-                  className="rounded-xl border border-white/10 bg-white/5 p-2 text-slate-300 hover:bg-white/10 hover:text-white transition"
+                  className="rounded-xl border border-ink/10 bg-ink/5 p-2 text-ink hover:bg-ink/10 hover:text-ink transition"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -181,25 +181,25 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
             </div>
 
             {/* Add Friend by Username */}
-            <div className="border-b border-white/10 px-5 py-3.5 bg-black/20">
-              <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-amber-300/90">
+            <div className="border-b border-ink/10 px-5 py-3.5 bg-black/20">
+              <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-brass-bright/90">
                 Add Friend by Username
               </label>
               <form onSubmit={handleAddFriend} className="flex gap-2">
                 <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
                   <input
                     type="text"
                     value={usernameInput}
                     onChange={(e) => setUsernameInput(e.target.value)}
                     placeholder="Enter exact username..."
-                    className="w-full rounded-xl border border-white/15 bg-slate-950/80 pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:border-[#d4af37] focus:outline-none"
+                    className="w-full rounded-xl border border-ink/15 bg-canvas/80 pl-9 pr-3 py-2 text-xs text-ink placeholder-ink-muted focus:border-brass-deep focus:outline-none"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={submitting || !usernameInput.trim()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#f6e09e] to-[#d4af37] px-3.5 py-2 text-xs font-black text-slate-950 shadow hover:brightness-110 disabled:opacity-50 transition"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brass px-3.5 py-2 text-xs font-black text-canvas shadow hover:opacity-90 disabled:opacity-50 transition"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
                   <span>{submitting ? "..." : "Add"}</span>
@@ -210,8 +210,8 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
                 <div
                   className={`mt-2.5 rounded-xl px-3 py-2 text-[11px] font-semibold border ${
                     feedback.tone === "ok"
-                      ? "bg-emerald-500/15 border-emerald-400/40 text-emerald-200"
-                      : "bg-rose-500/15 border-rose-400/40 text-rose-200"
+                      ? "bg-sage/15 border-sage/40 text-sage-bright"
+                      : "bg-clay/15 border-clay/40 text-clay-bright"
                   }`}
                 >
                   {feedback.text}
@@ -225,10 +225,10 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
               {pendingRequests.length > 0 && (
                 <section>
                   <div className="mb-2 flex items-center justify-between">
-                    <h3 className="text-[11px] font-black uppercase tracking-widest text-amber-300 flex items-center gap-1.5">
+                    <h3 className="text-[11px] font-black uppercase tracking-widest text-brass-bright flex items-center gap-1.5">
                       <UserCheck className="h-3.5 w-3.5" />
                       <span>Pending Requests</span>
-                      <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950 leading-none">
+                      <span className="rounded-full bg-brass px-1.5 py-0.5 text-[10px] font-black text-canvas leading-none">
                         {pendingRequests.length}
                       </span>
                     </h3>
@@ -243,17 +243,17 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
                       return (
                         <div
                           key={req.id}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-amber-500/10 p-3"
+                          className="flex items-center justify-between gap-2 rounded-xl border border-brass/35 bg-brass/10 p-3"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#d4af37]/70 bg-slate-900 text-[11px] font-bold text-[#f6e09e]">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brass-deep/70 bg-surface text-[11px] font-bold text-brass-bright">
                               {getPlayerInitials(senderName)}
                             </div>
                             <div className="min-w-0">
-                              <div className="truncate text-xs font-bold text-white">
+                              <div className="truncate text-xs font-bold text-ink">
                                 {senderName}
                               </div>
-                              <div className="text-[10px] text-amber-200/80">
+                              <div className="text-[10px] text-brass-bright/80">
                                 Wants to be your friend
                               </div>
                             </div>
@@ -264,7 +264,7 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleRespond(req.id, "ACCEPT")}
-                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 px-2.5 py-1.5 text-[11px] font-extrabold text-slate-950 transition disabled:opacity-50"
+                              className="inline-flex items-center gap-1 rounded-lg bg-sage hover:bg-sage px-2.5 py-1.5 text-[11px] font-extrabold text-canvas transition disabled:opacity-50"
                             >
                               <Check className="h-3 w-3 stroke-[3]" />
                               <span>Accept</span>
@@ -273,7 +273,7 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleRespond(req.id, "DECLINE")}
-                              className="rounded-lg border border-white/15 bg-white/5 hover:bg-rose-500/20 hover:border-rose-400/40 hover:text-rose-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-300 transition disabled:opacity-50"
+                              className="rounded-lg border border-ink/15 bg-ink/5 hover:bg-clay/20 hover:border-clay/40 hover:text-clay-bright px-2.5 py-1.5 text-[11px] font-semibold text-ink transition disabled:opacity-50"
                             >
                               Decline
                             </button>
@@ -288,7 +288,7 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
               {/* Outgoing Sent Requests */}
               {outgoingRequests.length > 0 && (
                 <section>
-                  <h3 className="mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
+                  <h3 className="mb-2 text-[10px] font-bold uppercase tracking-widest text-ink-muted flex items-center gap-1.5">
                     <Clock className="h-3 w-3" />
                     <span>Sent Requests ({outgoingRequests.length})</span>
                   </h3>
@@ -299,12 +299,12 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
                       return (
                         <div
                           key={req.id}
-                          className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2"
+                          className="flex items-center justify-between rounded-xl border border-ink/10 bg-ink/[0.03] px-3 py-2"
                         >
-                          <span className="truncate text-xs font-semibold text-slate-200">
+                          <span className="truncate text-xs font-semibold text-ink">
                             {targetName}
                           </span>
-                          <span className="rounded-full bg-amber-500/15 border border-amber-400/30 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                          <span className="rounded-full bg-brass/15 border border-brass/30 px-2 py-0.5 text-[10px] font-bold text-brass-bright">
                             Pending
                           </span>
                         </div>
@@ -316,16 +316,16 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
 
               {/* Online Friends */}
               <section>
-                <h3 className="mb-2 text-[11px] font-black uppercase tracking-widest text-emerald-300 flex items-center gap-1.5">
+                <h3 className="mb-2 text-[11px] font-black uppercase tracking-widest text-sage-bright flex items-center gap-1.5">
                   <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                    
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-sage" />
                   </span>
                   <span>Online Friends ({onlineFriends.length})</span>
                 </h3>
 
                 {onlineFriends.length === 0 ? (
-                  <p className="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-3 text-center text-xs text-slate-500">
+                  <p className="rounded-xl border border-ink/5 bg-ink/[0.02] px-3 py-3 text-center text-xs text-ink-muted">
                     No friends online right now.
                   </p>
                 ) : (
@@ -336,18 +336,18 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
                       return (
                         <div
                           key={f.id}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-950/30 px-3 py-2.5"
+                          className="flex items-center justify-between gap-2 rounded-xl border border-sage/25 bg-surface-2/30 px-3 py-2.5"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-emerald-400/60 bg-slate-900 text-[11px] font-bold text-[#f6e09e]">
+                            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-sage/60 bg-surface text-[11px] font-bold text-brass-bright">
                               {getPlayerInitials(name)}
-                              <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-slate-950 bg-emerald-400" />
+                              <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-line bg-sage" />
                             </div>
                             <div className="min-w-0">
-                              <div className="truncate text-xs font-bold text-white">
+                              <div className="truncate text-xs font-bold text-ink">
                                 {name}
                               </div>
-                              <div className="text-[10px] font-semibold text-emerald-300">
+                              <div className="text-[10px] font-semibold text-sage-bright">
                                 {f.inRoomCode
                                   ? `In Table #${f.inRoomCode}`
                                   : "Online"}
@@ -361,7 +361,7 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
                             onClick={() => handleRemove(f.id, name)}
                             title={`Remove ${name}`}
                             aria-label={`Remove ${name}`}
-                            className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/15 hover:text-rose-300 transition"
+                            className="rounded-lg p-1.5 text-ink-muted hover:bg-clay/15 hover:text-clay-bright transition"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -374,17 +374,17 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
 
               {/* Offline Friends */}
               <section>
-                <h3 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-slate-500" />
+                <h3 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-ink-muted flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-surface-3" />
                   <span>Offline Friends ({offlineFriends.length})</span>
                 </h3>
 
                 {offlineFriends.length === 0 && onlineFriends.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-white/10 px-3 py-5 text-center text-xs text-slate-500">
-                    Add friends by username above or tap <strong className="text-amber-300">+</strong> on players in any waiting room!
+                  <p className="rounded-xl border border-dashed border-ink/10 px-3 py-5 text-center text-xs text-ink-muted">
+                    Add friends by username above or tap <strong className="text-brass-bright">+</strong> on players in any waiting room!
                   </p>
                 ) : offlineFriends.length === 0 ? (
-                  <p className="text-xs text-slate-500 px-1">
+                  <p className="text-xs text-ink-muted px-1">
                     All your friends are currently online!
                   </p>
                 ) : (
@@ -394,18 +394,18 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
                       return (
                         <div
                           key={f.id}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2"
+                          className="flex items-center justify-between gap-2 rounded-xl border border-ink/5 bg-ink/[0.02] px-3 py-2"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-slate-900/90 text-[11px] font-bold text-slate-400">
+                            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-ink/15 bg-surface/90 text-[11px] font-bold text-ink-muted">
                               {getPlayerInitials(name)}
-                              <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-slate-950 bg-slate-500" />
+                              <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-line bg-surface-3" />
                             </div>
                             <div className="min-w-0">
-                              <div className="truncate text-xs font-semibold text-slate-300">
+                              <div className="truncate text-xs font-semibold text-ink">
                                 {name}
                               </div>
-                              <div className="text-[10px] text-slate-500">
+                              <div className="text-[10px] text-ink-muted">
                                 Offline
                               </div>
                             </div>
@@ -417,7 +417,7 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
                             onClick={() => handleRemove(f.id, name)}
                             title={`Remove ${name}`}
                             aria-label={`Remove ${name}`}
-                            className="rounded-lg p-1.5 text-slate-600 hover:bg-rose-500/15 hover:text-rose-300 transition"
+                            className="rounded-lg p-1.5 text-ink-muted hover:bg-clay/15 hover:text-clay-bright transition"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

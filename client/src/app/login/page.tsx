@@ -1,7 +1,12 @@
 "use client";
 
-import { ArrowRight, Sparkles, User as UserIcon } from "lucide-react";
+import {
+  ArrowRight,
+  User as UserIcon
+} from "@/components/icons";
 import Link from "next/link";
+import BrandMark from "@/components/BrandMark";
+import Skeleton from "@/components/Skeleton";
 import { useRouter, useSearchParams } from "next/navigation";
 import React, { Suspense, useState } from "react";
 import { api } from "@/lib/api";
@@ -68,29 +73,24 @@ function LoginForm() {
   };
 
   return (
-    <div className="w-full max-w-md rounded-3xl bg-zinc-900/80 backdrop-blur-xl border border-amber-500/30 shadow-2xl p-6 sm:p-8">
+    <div className="w-full max-w-md rounded-3xl bg-surface/80 border border-brass-deep/30 shadow-2xl p-6 sm:p-8">
       {/* Brand Header */}
       <div className="flex flex-col items-center text-center mb-6">
-        <div className="flex items-center gap-2 mb-2">
-          <span className="text-2xl">♠</span>
-          <span className="text-2xl text-red-500">♥</span>
-          <span className="text-2xl text-red-500">♦</span>
-          <span className="text-2xl">♣</span>
-        </div>
-        <h1 className="font-serif-luxury text-3xl font-black text-[#f6e09e] tracking-wide">RummyGo</h1>
-        <p className="text-xs text-zinc-400 mt-1">
+        <BrandMark className="h-9 w-13 mb-2" />
+        <h1 className="font-display text-3xl font-semibold text-brass-bright tracking-wide">RummyGo</h1>
+        <p className="text-xs text-ink-muted mt-1">
           13-Card Pool Rummy with private cards &amp; live video calling
         </p>
       </div>
 
       {/* Tab Switcher */}
-      <div className="grid grid-cols-3 gap-1 bg-zinc-950 p-1 rounded-xl mb-6 border border-zinc-800">
+      <div className="grid grid-cols-3 gap-1 bg-canvas p-1 rounded-xl mb-6 border border-line">
         <button
           onClick={() => { setTab("guest"); setError(null); }}
           className={`py-2 rounded-lg text-xs font-bold transition ${
             tab === "guest"
-              ? "bg-amber-500 text-zinc-950 shadow"
-              : "text-zinc-400 hover:text-white"
+              ? "bg-brass text-canvas shadow"
+              : "text-ink-muted hover:text-ink"
           }`}
         >
           Guest (Quick)
@@ -99,8 +99,8 @@ function LoginForm() {
           onClick={() => { setTab("login"); setError(null); }}
           className={`py-2 rounded-lg text-xs font-bold transition ${
             tab === "login"
-              ? "bg-amber-500 text-zinc-950 shadow"
-              : "text-zinc-400 hover:text-white"
+              ? "bg-brass text-canvas shadow"
+              : "text-ink-muted hover:text-ink"
           }`}
         >
           Log In
@@ -109,8 +109,8 @@ function LoginForm() {
           onClick={() => { setTab("register"); setError(null); }}
           className={`py-2 rounded-lg text-xs font-bold transition ${
             tab === "register"
-              ? "bg-amber-500 text-zinc-950 shadow"
-              : "text-zinc-400 hover:text-white"
+              ? "bg-brass text-canvas shadow"
+              : "text-ink-muted hover:text-ink"
           }`}
         >
           Sign Up
@@ -119,7 +119,7 @@ function LoginForm() {
 
       {/* Error Alert */}
       {error && (
-        <div className="mb-4 p-3 rounded-xl bg-red-600/20 border border-red-500/50 text-red-300 text-xs font-semibold text-center">
+        <div className="mb-4 p-3 rounded-xl bg-clay/20 border border-clay/50 text-clay-bright text-xs font-semibold text-center">
           {error}
         </div>
       )}
@@ -128,7 +128,7 @@ function LoginForm() {
       {tab === "guest" && (
         <form onSubmit={handleGuestSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-bold text-ink uppercase tracking-wider mb-1.5">
               Display Name (Optional)
             </label>
             <div className="relative">
@@ -138,11 +138,11 @@ function LoginForm() {
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 maxLength={15}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-amber-400"
+                className="w-full bg-canvas border border-line rounded-xl px-4 py-2.5 text-sm text-ink placeholder-ink-muted focus:outline-none focus:border-brass"
               />
-              <UserIcon className="w-4 h-4 text-zinc-500 absolute right-3.5 top-3" />
+              <UserIcon className="w-4 h-4 text-ink-muted absolute right-3.5 top-3" />
             </div>
-            <p className="text-[11px] text-zinc-500 mt-1">
+            <p className="text-[11px] text-ink-muted mt-1">
               Enter as guest to play immediately without an email or password.
             </p>
           </div>
@@ -150,9 +150,8 @@ function LoginForm() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-300 text-zinc-950 font-black text-xs uppercase tracking-wider transition shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2"
+            className="w-full py-3 rounded-xl bg-brass hover:bg-brass-bright text-canvas font-black text-xs uppercase tracking-wider transition shadow-lg shadow-black/45 flex items-center justify-center gap-2"
           >
-            <Sparkles className="w-4 h-4" />
             <span>{loading ? "Joining..." : "Play Now as Guest"}</span>
           </button>
         </form>
@@ -162,7 +161,7 @@ function LoginForm() {
       {tab === "login" && (
         <form onSubmit={handleLoginSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-bold text-ink uppercase tracking-wider mb-1.5">
               Username or Email
             </label>
             <input
@@ -170,12 +169,12 @@ function LoginForm() {
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-amber-400"
+              className="w-full bg-canvas border border-line rounded-xl px-4 py-2.5 text-sm text-ink placeholder-ink-muted focus:outline-none focus:border-brass"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-bold text-ink uppercase tracking-wider mb-1.5">
               Password
             </label>
             <input
@@ -183,14 +182,14 @@ function LoginForm() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-amber-400"
+              className="w-full bg-canvas border border-line rounded-xl px-4 py-2.5 text-sm text-ink placeholder-ink-muted focus:outline-none focus:border-brass"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-xs uppercase tracking-wider transition shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2"
+            className="w-full py-3 rounded-xl bg-brass hover:bg-brass text-canvas font-black text-xs uppercase tracking-wider transition shadow-lg shadow-black/45 flex items-center justify-center gap-2"
           >
             <span>{loading ? "Logging In..." : "Log In"}</span>
             <ArrowRight className="w-4 h-4" />
@@ -202,7 +201,7 @@ function LoginForm() {
       {tab === "register" && (
         <form onSubmit={handleRegisterSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-bold text-ink uppercase tracking-wider mb-1.5">
               Username
             </label>
             <input
@@ -212,12 +211,12 @@ function LoginForm() {
               maxLength={20}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-amber-400"
+              className="w-full bg-canvas border border-line rounded-xl px-4 py-2.5 text-sm text-ink placeholder-ink-muted focus:outline-none focus:border-brass"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-bold text-ink uppercase tracking-wider mb-1.5">
               Email Address
             </label>
             <input
@@ -225,12 +224,12 @@ function LoginForm() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-amber-400"
+              className="w-full bg-canvas border border-line rounded-xl px-4 py-2.5 text-sm text-ink placeholder-ink-muted focus:outline-none focus:border-brass"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-bold text-ink uppercase tracking-wider mb-1.5">
               Password (min 6 characters)
             </label>
             <input
@@ -239,14 +238,14 @@ function LoginForm() {
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-amber-400"
+              className="w-full bg-canvas border border-line rounded-xl px-4 py-2.5 text-sm text-ink placeholder-ink-muted focus:outline-none focus:border-brass"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-xs uppercase tracking-wider transition shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2"
+            className="w-full py-3 rounded-xl bg-brass hover:bg-brass text-canvas font-black text-xs uppercase tracking-wider transition shadow-lg shadow-black/45 flex items-center justify-center gap-2"
           >
             <span>{loading ? "Creating Account..." : "Create Account"}</span>
             <ArrowRight className="w-4 h-4" />
@@ -255,7 +254,7 @@ function LoginForm() {
       )}
 
       <div className="mt-6 text-center">
-        <Link href="/rules" className="text-xs text-amber-400/80 hover:text-amber-300 underline">
+        <Link href="/rules" className="text-xs text-brass-bright/80 hover:text-brass-bright underline">
           Learn RummyGo 13-Card Pool Rules &amp; Scoring
         </Link>
       </div>
@@ -265,8 +264,8 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-950 via-zinc-950 to-black">
-      <Suspense fallback={<div className="text-amber-400 font-bold">Loading...</div>}>
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-canvas">
+      <Suspense fallback={<Skeleton className="h-96 w-full max-w-md" />}>
         <LoginForm />
       </Suspense>
     </div>
