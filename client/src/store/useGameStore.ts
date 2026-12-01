@@ -8,6 +8,7 @@ import {
   LobbyPlayer,
   PokerFaceState,
   PokerFaceVibe,
+  PriorityTossResult,
   PublicGameState,
   RoomInvite,
   TableChatMessage,
@@ -75,7 +76,11 @@ interface GameStoreState {
   pendingDrawTargetGroupIndex: number | null;
   leastCountOrderRoundKey: string | null;
 
+  priorityToss: PriorityTossResult | null;
+  deckReshuffleNotice: { id: number; message: string } | null;
   setGameState: (state: PublicGameState | null) => void;
+  setPriorityToss: (payload: PriorityTossResult | null) => void;
+  setDeckReshuffleNotice: (message: string | null) => void;
   setPrivateHand: (cards: Card[], options?: SetPrivateHandOptions) => void;
   setPendingDrawTargetGroup: (groupIndex: number | null) => void;
   setLobbyPlayers: (players: LobbyPlayer[]) => void;
@@ -133,6 +138,8 @@ interface GameStoreState {
 
 export const useGameStore = create<GameStoreState>((set, get) => ({
   gameState: null,
+  priorityToss: null,
+  deckReshuffleNotice: null,
   privateHand: [],
   selectedCardIds: [],
   handGroups: [],
@@ -184,8 +191,19 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         gameState: state,
         isLobbySynced: true,
         pokerFaces: nextPokerFaces,
+        // Clear the Priority Toss payload once Round 1 begins so the overlay unmounts
+        priorityToss: state.status === "TOSS" ? prev.priorityToss : null,
       };
     }),
+
+  setPriorityToss: (payload) => set({ priorityToss: payload }),
+
+  setDeckReshuffleNotice: (message) =>
+    set(
+      message
+        ? { deckReshuffleNotice: { id: Date.now(), message } }
+        : { deckReshuffleNotice: null }
+    ),
 
   setPendingDrawTargetGroup: (groupIndex) =>
     set({ pendingDrawTargetGroupIndex: groupIndex }),
@@ -627,6 +645,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   returnToLobby: () =>
     set({
       gameState: null,
+      priorityToss: null,
+      deckReshuffleNotice: null,
       privateHand: [],
       selectedCardIds: [],
       handGroups: [],
@@ -640,6 +660,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   resetGame: () =>
     set({
       gameState: null,
+      priorityToss: null,
+      deckReshuffleNotice: null,
       privateHand: [],
       selectedCardIds: [],
       handGroups: [],

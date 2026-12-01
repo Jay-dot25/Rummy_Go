@@ -39,6 +39,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Card } from "@/components/game/Card";
 import { CardHand } from "@/components/game/CardHand";
 import { DeckPiles } from "@/components/game/DeckPiles";
+import { PriorityTossOverlay } from "@/components/game/PriorityTossOverlay";
 import { DeclareModal } from "@/components/game/DeclareModal";
 import {
   isSameDropZone,
@@ -56,7 +57,11 @@ import {
 import { useMobileFullscreenLandscape } from "@/hooks/useMobileFullscreenLandscape";
 import { usePokerFaceMeter } from "@/hooks/usePokerFaceMeter";
 import { ClientEvaluator } from "@/lib/clientEvaluator";
-import { formatTableModeSubtitle } from "@/lib/gameModes";
+import {
+  formatDeckCountLabel,
+  formatTableModeSubtitle,
+  getDeckCountForPlayerCount,
+} from "@/lib/gameModes";
 import { POKER_FACE_META } from "@/lib/pokerFace";
 import {
   captureShowdownPolaroid,
@@ -89,6 +94,7 @@ interface TableProps {
   onRespondJokerUnlock?: (requestId: string, decision: "ACCEPT" | "REJECT") => void;
   onDeclare: (melds: CardType[][], declareCardId: string) => void;
   onSubmitMelds: (melds: CardType[][]) => void;
+  onSyncMelds?: (melds: CardType[][]) => void;
   onNextRound: () => void;
   onRestartMatch: () => void;
   onReturnToLobby: () => void;
@@ -522,6 +528,16 @@ const TableStage: React.FC<TableStageProps> = ({
                 item.cardIds && item.cardIds.length > 0
                   ? item.cardIds
                   : [item.cardId];
+              // Rule B: a multi-card drag-to-discard is ONLY allowed when the
+              // dragged rank matches the top Open Card — otherwise block it.
+              const topOpenRank = gameState?.topDiscardCard?.rank;
+              const dragMatchesOpen = Boolean(
+                topOpenRank && item.card?.rank === topOpenRank
+              );
+              if (idsToDiscard.length > 1 && !dragMatchesOpen) {
+                showTransientHint("Match Open Card to discard multiple");
+                return;
+              }
               if (onDiscardCardsWithSound) {
                 onDiscardCardsWithSound(idsToDiscard);
               } else {
@@ -1013,6 +1029,8 @@ const TableStage: React.FC<TableStageProps> = ({
                       ) : null}
                     </div>
                   </div>
+                ) : gameState?.status === "TOSS" ? (
+                  <PriorityTossOverlay />
                 ) : (
                   <DeckPiles
                     isShuffling={isShuffling}
@@ -1331,6 +1349,7 @@ export const Table: React.FC<TableProps> = ({
   onRespondJokerUnlock,
   onDeclare,
   onSubmitMelds,
+  onSyncMelds,
   onNextRound,
   onRestartMatch,
   onReturnToLobby,
@@ -1352,6 +1371,8 @@ export const Table: React.FC<TableProps> = ({
     error,
     pendingJokerVerifyRequest,
     jokerUnlockNotice,
+    deckReshuffleNotice,
+    setDeckReshuffleNotice,
     isMuted,
     toggleMuted,
     feltTheme,
@@ -1484,7 +1505,7 @@ export const Table: React.FC<TableProps> = ({
         true
       );
     } else if (isDiscardReshuffled) {
-      triggerRiffleShuffle("Reshuffling discard pile...", false);
+      triggerRiffleShuffle("Closed deck reshuffled from open pile", false);
     }
 
     prevStatusRef.current = currStatus;
@@ -1646,6 +1667,33 @@ export const Table: React.FC<TableProps> = ({
     if (!canSubmitOpponentMelds || handGroups.length === 0) return null;
     return ClientEvaluator.calculatePlayerScore(handGroups).points;
   }, [canSubmitOpponentMelds, handGroups]);
+
+  // Closed Deck reshuffled toast auto-dismiss
+  useEffect(() => {
+    if (!deckReshuffleNotice) return;
+    const t = window.setTimeout(() => setDeckReshuffleNotice(null), 4200);
+    return () => window.clearTimeout(t);
+  }, [deckReshuffleNotice, setDeckReshuffleNotice]);
+
+  // STRICT DECLARE-WINDOW SYNC: whenever the opponent SHOW window is open, send the
+  // player's current local group arrangement to the server (on window open and on every
+  // re-arrangement) so that if the Show timer expires / the player disconnects before
+  // submitting, the server scores their ACTUAL synced deadwood — never a flat 80.
+  const isShowOpponentForSync = Boolean(
+    isShowPhase && currentPlayerInfo && currentUserId !== gameState?.winnerId
+  );
+  useEffect(() => {
+    if (!onSyncMelds || !isShowOpponentForSync) return;
+    if (handGroups.length === 0) return;
+    onSyncMelds(handGroups);
+  }, [onSyncMelds, isShowOpponentForSync, handGroups]);
+
+  const deckCountLabel = formatDeckCountLabel(
+    gameState?.deckCount ??
+      (gameState?.players?.length
+        ? getDeckCountForPlayerCount(gameState.players.length)
+        : 2)
+  );
 
   const roundNumber = gameState?.roundNumber ?? 1;
   const targetPoints = gameState?.targetPoints ?? 101;
@@ -2064,6 +2112,19 @@ export const Table: React.FC<TableProps> = ({
         </div>
       )}
 
+      {/* Closed Deck Reshuffled from Open Pile Toast */}
+      {deckReshuffleNotice && (
+        <div
+          key={deckReshuffleNotice.id}
+          className={`fixed ${
+            isMobileGameplay ? "top-2" : "top-14 mobile-landscape:top-2"
+          } left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl text-xs font-extrabold shadow-2xl border flex items-center gap-2 bg-sky-700/95 border-sky-300 text-white`}
+        >
+          <RefreshCw className="w-4 h-4 shrink-0 animate-spin" />
+          <span>{deckReshuffleNotice.message}</span>
+        </div>
+      )}
+
       {/* CLOSED JOKER: PURE LIFE VERIFICATION POPUP FOR NEXT ACTIVE PLAYER */}
       {pendingJokerVerifyRequest && (
         <div className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
@@ -2163,7 +2224,7 @@ export const Table: React.FC<TableProps> = ({
                 RummyGo
               </span>
               <span className="text-[9px] uppercase tracking-[0.14em] text-slate-300">
-                {activeModeSubtitle}
+                {activeModeSubtitle} • {deckCountLabel}
               </span>
             </div>
           </div>

@@ -648,7 +648,7 @@ test("PHASE 3: 3-player DROP round end populates winnerId, per-player first drop
 
   const latestState = (thirdP.session.events["GAME_STATE_UPDATE"] || []).slice(-1)[0];
   check("Pool 101 3-player drop ends Round 1 in ROUND_END (scores < 101)", latestState?.status === "ROUND_END", `status=${latestState?.status}`);
-  check("3-player round uses 1 deck (deckCount === 1)", latestState?.deckCount === 1, `deckCount=${latestState?.deckCount}`);
+  check("3-player round uses 2 decks (deckCount === 2)", latestState?.deckCount === 2, `deckCount=${latestState?.deckCount}`);
   check("roundRevealedHands populated on ROUND_END", Boolean(latestState?.roundRevealedHands && latestState.roundRevealedHands[thirdP.token.userId]));
   check("winnerId populated as remaining player", latestState?.winnerId === thirdP.token.userId, `winnerId=${latestState?.winnerId}`);
   check("All 3 players appear in roundScores", latestState?.roundScores && Object.keys(latestState.roundScores).length === 3, `keys=${Object.keys(latestState?.roundScores || {})}`);

@@ -384,8 +384,24 @@ test("CLOSED_JOKER: preserves Pool 201 drop penalties (24 / 48) and reveals wild
 // PART 3: LEAST_COUNT ENGINE UNIT TESTS
 // ============================================================================
 
-test("LEAST_COUNT: deals 7 cards, scales decks (1 for <=3, 2 for 4-6), forbids drop, and matches client/server point values", () => {
-  // 3 players -> 1 deck
+test("LEAST_COUNT: deals 7 cards, scales decks (1 for 2P, 2 for 3-4P, 3 for 5-6P), forbids drop, and matches client/server point values", () => {
+  // 2 players -> 1 deck (53 cards)
+  const g2 = new LeastCountGame("g_lc_2", "r_lc_2", "LC2P", {
+    targetPoints: 101,
+    tossDurationMs: 0,
+  });
+  addTestPlayers(g2, 2);
+  g2.startRound();
+  const st2 = g2.getPublicState();
+  assert.strictEqual(st2.deckCount, 1);
+  assert.strictEqual(
+    st2.closedDeckCount,
+    53 - 2 * 7 - 2,
+    "2-player Least Count (1 deck = 53 cards) must start with 37 cards in closedDeck"
+  );
+  g2.stopTimer();
+
+  // 3 players -> 2 decks (106 cards)
   const g3 = new LeastCountGame("g_lc_3", "r_lc_3", "LC3P", {
     targetPoints: 101,
     tossDurationMs: 0,
@@ -395,14 +411,14 @@ test("LEAST_COUNT: deals 7 cards, scales decks (1 for <=3, 2 for 4-6), forbids d
 
   const st3 = g3.getPublicState();
   assert.strictEqual(st3.gameMode, "LEAST_COUNT");
-  assert.strictEqual(st3.deckCount, 1);
+  assert.strictEqual(st3.deckCount, 2);
   assert.strictEqual(st3.turnPhase, "DISCARD");
   assert.ok(st3.wildJoker !== null);
   assert.ok(st3.topDiscardCard !== null);
   assert.strictEqual(
     st3.closedDeckCount,
-    53 - 3 * 7 - 2,
-    "3-player Least Count (1 deck = 53 cards) must start with 30 cards in closedDeck"
+    106 - 3 * 7 - 2,
+    "3-player Least Count (2 decks = 106 cards) must start with 83 cards in closedDeck"
   );
   const g3ClosedIds = new Set(g3.deck.getRemainingCards().map((c) => c.id));
   assert.strictEqual(g3ClosedIds.has(st3.wildJoker.id), false, "Wildcard Joker removed from closedDeck");
@@ -431,6 +447,38 @@ test("LEAST_COUNT: deals 7 cards, scales decks (1 for <=3, 2 for 4-6), forbids d
   assert.strictEqual(g4ClosedIds.has(st4.wildJoker.id), false, "Wildcard Joker removed from closedDeck");
   assert.strictEqual(g4ClosedIds.has(st4.topDiscardCard.id), false, "Open Card removed from closedDeck");
   g4.stopTimer();
+
+  // 5 players -> 3 decks (159 cards)
+  const g5 = new LeastCountGame("g_lc_5", "r_lc_5", "LC5P", {
+    targetPoints: 101,
+    tossDurationMs: 0,
+  });
+  addTestPlayers(g5, 5);
+  g5.startRound();
+  const st5 = g5.getPublicState();
+  assert.strictEqual(st5.deckCount, 3);
+  assert.strictEqual(
+    st5.closedDeckCount,
+    159 - 5 * 7 - 2,
+    "5-player Least Count (3 decks = 159 cards) must start with 122 cards in closedDeck"
+  );
+  g5.stopTimer();
+
+  // 6 players -> 3 decks (159 cards)
+  const g6 = new LeastCountGame("g_lc_6", "r_lc_6", "LC6P", {
+    targetPoints: 101,
+    tossDurationMs: 0,
+  });
+  addTestPlayers(g6, 6);
+  g6.startRound();
+  const st6 = g6.getPublicState();
+  assert.strictEqual(st6.deckCount, 3);
+  assert.strictEqual(
+    st6.closedDeckCount,
+    159 - 6 * 7 - 2,
+    "6-player Least Count (3 decks = 159 cards) must start with 115 cards in closedDeck"
+  );
+  g6.stopTimer();
 
   // Exact card scoring + Client/Server parity
   const wildRank = "7";
@@ -546,8 +594,9 @@ test("LEAST_COUNT: Rule B (non-matching discard -> MUST_DRAW from previousOpenCa
     mkCard("SPADES", "6", { id: "P2_6S" }),
   ];
 
-  // p1 discards two 10s (does NOT match Printed Joker) -> Rule B: MUST_DRAW
-  const dRes = game.discardCards(p1Id, ["P1_10S", "P1_10H"]);
+  // p1 discards a single 10 (does NOT match Printed Joker) -> Rule B: MUST_DRAW
+  // NOTE: multi-card discard only applies to Open-Card rank matches, so this uses exactly 1 card.
+  const dRes = game.discardCards(p1Id, ["P1_10S"]);
   assert.strictEqual(dRes.matchedOpenCard, false);
   assert.strictEqual(dRes.publicState.turnPhase, "MUST_DRAW");
   assert.strictEqual(dRes.publicState.previousOpenCard.id, "OPEN_PJ");

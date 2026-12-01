@@ -1113,6 +1113,17 @@ export class RoomManager {
               });
             }
           },
+          onPriorityTossResult: (tossPayload: import("../engine/types").PriorityTossResult) => {
+            this.io
+              .to(`room_${roomCode}`)
+              .emit("PRIORITY_TOSS_RESULT", tossPayload);
+          },
+          onDeckReshuffled: () => {
+            this.io.to(`room_${roomCode}`).emit("DECK_RESHUFFLED", {
+              message: "Closed deck reshuffled from open pile",
+              timestamp: Date.now(),
+            });
+          },
         };
 
         const game: ActiveGameInstance =
@@ -1488,6 +1499,30 @@ export class RoomManager {
           socket.emit("ERROR", {
             message: getErrorMessage(err, "Declaration failed"),
           });
+        }
+      }
+    );
+
+    // Event: SYNC_MELDS (Client arrangement snapshot during SHOW — NOT a submission).
+    // Keeps the server informed of the player's pre-arranged melds so that if the Show
+    // timer expires (or the player disconnects) before they click Submit, their actual
+    // deadwood is scored instead of a flat 80 points. Silently ignored when ineligible.
+    socket.on(
+      "SYNC_MELDS",
+      (payload: { melds?: unknown }) => {
+        const session = this.socketSessions.get(socket.id);
+        if (!session) return;
+        const game = this.activeGames.get(session.roomCode);
+        if (!game) return;
+        if (!(game instanceof Game)) return;
+
+        try {
+          const melds = Array.isArray(payload?.melds)
+            ? (payload.melds as Card[][])
+            : [];
+          game.syncMelds(session.userId, melds);
+        } catch {
+          // Never surface sync errors to the client — arrangement sync is best-effort
         }
       }
     );

@@ -7,7 +7,7 @@
 ## Feature Highlights
 
 - **Three Server-Authoritative Game Modes**
-  - **13-Card Pool Rummy (101 / 201):** Dynamic 53-card single deck (2–3 players) or 106-card double deck (4–6 players), Toss turn order, Pure/Impure Sequence & Set evaluator, Show-phase opponent meld submission (deadwood capped at 80), First/Middle Drop penalties, and automatic multi-round elimination.
+  - **13-Card Pool Rummy (101 / 201):** Dynamic deck scaling — 53-card single deck (2 players), 106-card double deck (3–4 players), 159-card triple deck (5–6 players) — crypto-shuffle with automatic discard-pile reshuffle when the closed deck runs dry, priority-toss seating, Pure/Impure Sequence & Set evaluator, Show-phase opponent meld submission (unsubmitted hands are auto-scored on their synced arrangement, capped at 80 only for real 80+ deadwood), First/Middle Drop penalties, and automatic multi-round elimination.
   - **Closed Joker Rummy:** Face-down Wild Joker hidden per player until their Pure Life is verified via live table unlock approval (`REQUEST_JOKER_UNLOCK` / `RESPOND_JOKER_UNLOCK`).
   - **Least Count:** 7-card fast mode with auto-grouped rank clusters, multi-card same-rank drag-to-discard, `SHOW <= 5 pts` rule, and Wrong/False Show scoring.
 - **Zero-Leak Card Privacy:** Cryptographic Fisher-Yates shuffling (`crypto.randomInt`), private hands sent strictly per-socket via `PRIVATE_HAND_UPDATE`, and sanitized public state broadcasts.

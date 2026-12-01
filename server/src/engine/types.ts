@@ -111,6 +111,37 @@ export interface TossResult {
   seatIndex: number;
 }
 
+/** FCFS (join order) seat entry used by the Priority Toss animation */
+export interface PriorityTossPlayer {
+  userId: string;
+  username: string;
+  seatNumber: number;
+  profileImage?: string;
+}
+
+/** A single toss draw in FCFS (dealing) order */
+export interface PriorityTossDraw {
+  userId: string;
+  username: string;
+  card: Card;
+  /** Rank priority value (A=14 … K=13 … J=11 … 2=2). Ties are broken by suit ♠>♥>♦>♣ */
+  rankValue: number;
+}
+
+/**
+ * Server-authoritative Priority Toss result emitted as PRIORITY_TOSS_RESULT
+ * before Round 1 (~3.5s before dealing) so all clients can play the
+ * FCFS -> card draw -> priority rearrange animation in sync.
+ */
+export interface PriorityTossResult {
+  /** Players in FCFS (join) order, seat numbers 1..N before the toss rearrange */
+  fcfsOrder: PriorityTossPlayer[];
+  /** One face-up toss card per player, in FCFS dealing order */
+  tossDraws: PriorityTossDraw[];
+  /** Players re-sorted into priority turn order (highest toss card = Seat 1 / first to play) */
+  priorityOrder: PriorityTossPlayer[];
+}
+
 export interface RoundHistoryEntry {
   roundNumber: number;
   scores: Record<string, number>;

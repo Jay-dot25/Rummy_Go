@@ -30,6 +30,23 @@ export const GAME_MODE_OPTIONS: Array<{
   },
 ];
 
+/**
+ * Deck scaling for all RummyGo modes (server-authoritative):
+ * - 2 players -> 1 deck (53 cards)
+ * - 3-4 players -> 2 decks (106 cards)
+ * - 5-6 players -> 3 decks (159 cards)
+ */
+export function getDeckCountForPlayerCount(playerCount: number): number {
+  if (playerCount <= 2) return 1;
+  if (playerCount <= 4) return 2;
+  return 3;
+}
+
+export function formatDeckCountLabel(deckCount?: number): string {
+  const count = deckCount === 1 ? 1 : deckCount === 3 ? 3 : 2;
+  return `${count} Deck${count === 1 ? "" : "s"}`;
+}
+
 export function formatModeLabel(mode?: GameMode): string {
   switch (mode) {
     case "CLOSED_JOKER":

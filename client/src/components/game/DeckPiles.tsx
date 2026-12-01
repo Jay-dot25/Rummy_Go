@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Award, Crown, HelpCircle, Lock, Sparkles } from "lucide-react";
+import { Award, HelpCircle, Lock, Sparkles } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import { Card } from "@/components/game/Card";
 import {
@@ -170,7 +170,6 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
   const isClosedJoker = gameMode === "CLOSED_JOKER";
   const isLeastCount = gameMode === "LEAST_COUNT";
 
-  const isTossPhase = gameState.status === "TOSS";
   const isPlaying = gameState.status === "PLAYING";
   const isMyTurn = isPlaying && gameState.currentTurnPlayerId === user?.id;
   const isDrawPhase = isMyTurn && gameState.turnPhase === "DRAW";
@@ -263,68 +262,6 @@ export const DeckPiles: React.FC<DeckPilesProps> = ({
   // Dim piles subtly when not drawable (never dim Open Pile while discarding!)
   const closedDimmed = !canDrawFromClosed;
   const openDimmed = !canDrawFromOpen && !isDiscardPhase && !isDiscardZoneActive;
-
-  // TOSS CARD-REVEAL OVERLAY ON CENTER FELT
-  if (
-    isTossPhase &&
-    gameState.tossResults &&
-    gameState.tossResults.length > 0
-  ) {
-    const tossWinner = gameState.tossResults[0];
-    return (
-      <div className="flex flex-col items-center justify-center gap-2 sm:gap-3 mobile-landscape:gap-1.5 z-20 px-2 max-w-full">
-        <div className="glass-pill px-3 py-1 rounded-full flex items-center gap-2 text-[10px] sm:text-xs font-semibold text-amber-200 border border-amber-400/35">
-          <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-          <span>Toss — Determining Turn Order</span>
-          <span className="text-emerald-300/90 animate-pulse">
-            • Reshuffling &amp; dealing...
-          </span>
-        </div>
-
-        <div className="glass-panel rounded-2xl px-3 py-2.5 sm:px-5 sm:py-3.5 mobile-landscape:px-2.5 mobile-landscape:py-1.5 border border-amber-400/35 max-w-full overflow-x-auto">
-          <div className="flex items-end justify-center gap-2.5 sm:gap-4 mobile-landscape:gap-2">
-            {gameState.tossResults.map((res, idx) => {
-              const isWinner = idx === 0;
-              return (
-                <motion.div
-                  key={res.playerId}
-                  initial={{ opacity: 0, y: 14, scale: 0.9 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ delay: idx * 0.08 }}
-                  className={`flex flex-col items-center gap-1 px-2 py-1.5 mobile-landscape:px-1.5 mobile-landscape:py-1 rounded-xl border ${
-                    isWinner
-                      ? "bg-amber-500/15 border-amber-300/70 shadow-[0_0_20px_rgba(212,175,55,0.3)]"
-                      : "bg-slate-900/50 border-white/10"
-                  }`}
-                >
-                  <span
-                    className={`text-[9px] mobile-landscape:text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full leading-none ${
-                      isWinner
-                        ? "bg-gradient-to-r from-[#f6e09e] to-[#d4af37] text-slate-950"
-                        : "bg-slate-800 text-slate-300"
-                    }`}
-                  >
-                    {isWinner ? "#1 Priority" : `#${res.seatIndex + 1}`}
-                  </span>
-
-                  <Card card={res.card} size="sm" disabled />
-
-                  <span className="text-[10px] sm:text-xs mobile-landscape:text-[9px] font-bold text-white max-w-[72px] truncate">
-                    {res.username}
-                  </span>
-                </motion.div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="glass-pill px-3 py-1 rounded-full text-[10px] sm:text-xs text-slate-200">
-          <strong className="text-amber-300">{tossWinner.username}</strong> won
-          the toss &amp; plays first!
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="relative flex flex-col items-center justify-center gap-1.5 sm:gap-2.5 mobile-landscape:gap-1 z-20 max-w-full w-full h-full">

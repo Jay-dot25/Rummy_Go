@@ -15,6 +15,7 @@ import {
   LobbyPlayer,
   PlayerPokerFacePayload,
   PokerFaceVibe,
+  PriorityTossResult,
   PublicGameState,
   RoomInvite,
   TableChatMessage,
@@ -58,6 +59,8 @@ export function useSocket(roomCode?: string, options?: UseSocketOptions) {
     addReaction,
     removeReaction,
     setPlayerPokerFace,
+    setPriorityToss,
+    setDeckReshuffleNotice,
     returnToLobby: resetToLobbyStore,
   } = useGameStore();
 
@@ -89,6 +92,20 @@ export function useSocket(roomCode?: string, options?: UseSocketOptions) {
     socket.on("GAME_STATE_UPDATE", (state: PublicGameState) => {
       setGameState(state);
     });
+
+    socket.on("PRIORITY_TOSS_RESULT", (payload: PriorityTossResult) => {
+      if (!payload || !Array.isArray(payload.tossDraws)) return;
+      setPriorityToss(payload);
+    });
+
+    socket.on(
+      "DECK_RESHUFFLED",
+      (payload?: { message?: string }) => {
+        setDeckReshuffleNotice(
+          payload?.message || "Closed deck reshuffled from open pile"
+        );
+      }
+    );
 
     socket.on(
       "PRIVATE_HAND_UPDATE",
@@ -264,6 +281,8 @@ export function useSocket(roomCode?: string, options?: UseSocketOptions) {
     addReaction,
     removeReaction,
     setPlayerPokerFace,
+    setPriorityToss,
+    setDeckReshuffleNotice,
     resetToLobbyStore,
   ]);
 
@@ -376,6 +395,10 @@ export function useSocket(roomCode?: string, options?: UseSocketOptions) {
     socketRef.current?.emit("SUBMIT_MELDS", { melds });
   }, []);
 
+  const syncMelds = useCallback((melds: Card[][]) => {
+    socketRef.current?.emit("SYNC_MELDS", { melds });
+  }, []);
+
   const dropGame = useCallback(() => {
     socketRef.current?.emit("DROP");
   }, []);
@@ -447,6 +470,7 @@ export function useSocket(roomCode?: string, options?: UseSocketOptions) {
     updateRoomSettings,
     declareGame,
     submitMelds,
+    syncMelds,
     dropGame,
     sortHand,
     inviteFriend,

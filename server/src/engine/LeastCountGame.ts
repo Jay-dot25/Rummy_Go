@@ -9,6 +9,7 @@ import {
   LeastCountShowResult,
   PlayerPublicInfo,
   PlayerRanking,
+  PriorityTossResult,
   PublicGameState,
   Rank,
   RoundHistoryEntry,
@@ -107,6 +108,8 @@ export class LeastCountGame {
   private onPrivateUpdate?: (playerId: string, cards: Card[]) => void;
   private onTurnTimeout?: (playerId: string) => void;
   private onRemoveOfflinePlayer?: (playerId: string) => void;
+  private onPriorityTossResult?: (result: PriorityTossResult) => void;
+  private onDeckReshuffled?: () => void;
 
   constructor(
     id: string,
@@ -133,6 +136,8 @@ export class LeastCountGame {
     this.onPrivateUpdate = options.onPrivateUpdate;
     this.onTurnTimeout = options.onTurnTimeout;
     this.onRemoveOfflinePlayer = options.onRemoveOfflinePlayer;
+    this.onPriorityTossResult = options.onPriorityTossResult;
+    this.onDeckReshuffled = options.onDeckReshuffled;
   }
 
   /**
@@ -287,16 +292,40 @@ export class LeastCountGame {
       tossDeck[j] = tmp;
     }
 
+    // FCFS (join order) snapshot captured BEFORE the priority rearrange
     const seatedPlayers = Array.from(this.players.values()).sort(
       (a, b) => a.seatNumber - b.seatNumber
     );
+    const fcfsOrder = seatedPlayers.map((player) => ({
+      userId: player.id,
+      username: player.username,
+      seatNumber: player.seatNumber,
+      profileImage: player.profileImage,
+    }));
+
     const drawnPairs = seatedPlayers.map((player, idx) => ({
       player,
       card: tossDeck[idx],
       priority: LeastCountGame.getTossCardPriority(tossDeck[idx]),
     }));
 
+    // FCFS (dealing) order toss draws captured BEFORE the priority sort
+    const tossDraws = drawnPairs.map((entry) => ({
+      userId: entry.player.id,
+      username: entry.player.username,
+      card: entry.card,
+      rankValue: TOSS_RANK_PRIORITY[entry.card.rank] ?? 0,
+    }));
+
     drawnPairs.sort((a, b) => b.priority - a.priority);
+
+    // Reorder the internal players Map to reflect the priority seat order so the
+    // public players array is ordered Seat 1..N (highest toss card first)
+    const reorderedMap = new Map<string, PlayerInternalState>();
+    for (const entry of drawnPairs) {
+      reorderedMap.set(entry.player.id, entry.player);
+    }
+    this.players = reorderedMap;
 
     this.tossResults = drawnPairs.map((entry, idx) => {
       entry.player.seatNumber = idx + 1;
@@ -308,12 +337,28 @@ export class LeastCountGame {
       };
     });
 
+    // Priority rearranged seats (highest toss card = Seat 1 = first to play)
+    const priorityOrder = drawnPairs.map((entry, seatIndex) => ({
+      userId: entry.player.id,
+      username: entry.player.username,
+      seatNumber: seatIndex + 1,
+      profileImage: entry.player.profileImage,
+    }));
+
     this.turnOrder = drawnPairs.map((entry) => entry.player.id);
     this.currentTurnIndex = 0;
     this.turnPhase = "DISCARD";
     this.status = "TOSS";
     this.tossEndsAt =
       this.tossDurationMs > 0 ? Date.now() + this.tossDurationMs : Date.now();
+
+    if (this.onPriorityTossResult) {
+      this.onPriorityTossResult({
+        fcfsOrder,
+        tossDraws,
+        priorityOrder,
+      });
+    }
 
     this.broadcastState();
 
@@ -340,7 +385,7 @@ export class LeastCountGame {
 
   /**
    * Starts a fresh Least Count round:
-   * - Dynamic deck count: 1 deck (53 cards) for <= 3 players, 2 decks (106 cards) for 4-6.
+   * - Dynamic deck count: 1 deck (53 cards) for 2 players, 2 decks (106 cards) for 3-4 players, 3 decks (159 cards) for 5-6 players.
    * - Deals 7 cards per active player, pops 1 face-up Wildcard Joker, and pops 1 face-up Open Card from closedDeck.
    * - First player starts in DISCARD phase.
    */
@@ -367,7 +412,8 @@ export class LeastCountGame {
     this.nextRoundEndsAt = null;
     this.tossResults = undefined;
 
-    const deckCount = activePlayers.length <= 3 ? 1 : 2;
+    // Dynamic deck count: 2 players -> 1 deck (53), 3-4 players -> 2 decks (106), 5-6 players -> 3 decks (159)
+    const deckCount = activePlayers.length <= 2 ? 1 : activePlayers.length <= 4 ? 2 : 3;
     this.deck.reset(deckCount);
     this.deck.shuffle();
 
@@ -535,10 +581,12 @@ export class LeastCountGame {
 
   /**
    * Least Count Discard (1 card OR multiple cards of the exact same rank).
-   * - Rule A (matches current top Open Card's rank): player does NOT draw; turn advances
-   *   immediately (or triggers automatic valid Show if hand becomes empty).
-   * - Rule B (does NOT match current top Open Card's rank): player enters MUST_DRAW
-   *   sub-phase and must pick 1 card from Closed Deck or the previous Open Card.
+   * - Rule A (matches current top Open Card's rank): player MAY discard 1 or multiple
+   *   cards of that rank at once, does NOT draw; turn advances immediately
+   *   (or triggers automatic valid Show if hand becomes empty).
+   * - Rule B (does NOT match current top Open Card's rank): multi-card discard is
+   *   REJECTED — the player must discard EXACTLY 1 card, then draw 1 card from the
+   *   Closed Deck or the Previous Open Card.
    */
   public discardCards(
     playerId: string,
@@ -586,6 +634,16 @@ export class LeastCountGame {
         ? this.discardPile[this.discardPile.length - 1]
         : null;
     const matchedOpenCard = Boolean(prevOpenCard && prevOpenCard.rank === targetRank);
+
+    // RULE B GUARD: A multi-card discard is ONLY allowed when the selected rank
+    // matches the current top Open Card. Any other multi-card discard is rejected
+    // with a clear error — the player must discard exactly 1 card and then draw
+    // from the Closed Deck or Previous Open Card.
+    if (selectedCards.length > 1 && !matchedOpenCard) {
+      throw new Error(
+        "You can only discard 1 card when it does not match the Open Card."
+      );
+    }
 
     // Remove discarded cards from hand and place on Open Pile
     const idSet = new Set(uniqueIds);
@@ -944,8 +1002,14 @@ export class LeastCountGame {
     const keptTop = this.discardPile.slice(-keepCount);
     const cardsToShuffle = this.discardPile.slice(0, this.discardPile.length - keepCount);
     this.discardPile = keptTop;
+    // Replenish the closed deck with a crypto.randomInt Fisher-Yates reshuffle
     this.deck.pushCards(cardsToShuffle);
     this.deck.shuffle();
+
+    // Notify clients that the closed deck was replenished from the open pile
+    if (this.onDeckReshuffled) {
+      this.onDeckReshuffled();
+    }
   }
 
   private findNextEligibleIndex(startIdx: number): number {

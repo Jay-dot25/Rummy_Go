@@ -19,9 +19,11 @@ import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import {
+  GAME_MODE_OPTIONS,
+  formatDeckCountLabel,
   formatModeLabel,
   formatTableModeSubtitle,
-  GAME_MODE_OPTIONS,
+  getDeckCountForPlayerCount,
 } from "@/lib/gameModes";
 import { useAuthStore } from "@/store/useAuthStore";
 import { GameMode } from "@/types";
@@ -45,7 +47,7 @@ export default function CreateRoomPage() {
     initAuth();
   }, [initAuth]);
 
-  const deckCount = maxPlayers <= 3 ? 1 : 2;
+  const deckCount = getDeckCountForPlayerCount(maxPlayers);
   const firstDropPts = targetPoints >= 201 ? 24 : 20;
   const middleDropPts = targetPoints >= 201 ? 48 : 40;
   const effectiveRoomName =
@@ -163,9 +165,8 @@ export default function CreateRoomPage() {
                     <span>Max Players</span>
                   </label>
                   <span className="text-[11px] font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full">
-                    {deckCount === 1
-                      ? "1 Deck (53 Cards)"
-                      : "2 Decks (106 Cards)"}
+                    {formatDeckCountLabel(deckCount)} ({deckCount * 53}{" "}
+                    Cards)
                   </span>
                 </div>
                 <div className="grid grid-cols-5 gap-2 sm:gap-2.5">

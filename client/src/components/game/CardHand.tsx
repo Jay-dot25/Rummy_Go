@@ -260,6 +260,23 @@ export const CardHand: React.FC<CardHandProps> = ({
     gameState?.topDiscardCard,
   ]);
 
+  // RULE B: multi-card discard is ONLY allowed when the selected rank matches the
+  // top Open Card. Otherwise the Discard button is disabled and drag-to-discard of
+  // multiple cards is blocked — the player must discard exactly 1 card and draw.
+  const leastCountMultiNonMatch = useMemo(
+    () =>
+      isLeastCount &&
+      selectedCardIds.length > 1 &&
+      leastCountSelectionValid &&
+      !leastCountMatchesOpenRank,
+    [
+      isLeastCount,
+      selectedCardIds.length,
+      leastCountSelectionValid,
+      leastCountMatchesOpenRank,
+    ]
+  );
+
   const { liveDeadwoodPoints, hasFirstLife, hasSecondLife } = useMemo(() => {
     if (handGroups.length === 0) {
       return { liveDeadwoodPoints: 0, hasFirstLife: false, hasSecondLife: false };
@@ -354,7 +371,12 @@ export const CardHand: React.FC<CardHandProps> = ({
 
   const handleDiscardClick = () => {
     if (isLeastCount) {
-      if (isDiscardPhase && leastCountSelectionValid && selectedCardIds.length >= 1) {
+      if (
+        isDiscardPhase &&
+        leastCountSelectionValid &&
+        selectedCardIds.length >= 1 &&
+        !leastCountMultiNonMatch
+      ) {
         if (onDiscardCards) {
           onDiscardCards(selectedCardIds);
         } else if (selectedCardIds.length === 1) {
@@ -414,9 +436,11 @@ export const CardHand: React.FC<CardHandProps> = ({
   };
 
   const buildLeastCountDragItem = (card: CardType): TableDragItem => {
+    const multiBlocked = selectedCardIds.length > 1 && leastCountMultiNonMatch;
     if (
       selectedCardIds.length > 1 &&
       leastCountSelectionValid &&
+      !multiBlocked &&
       selectedCardIds.includes(card.id)
     ) {
       return {
@@ -485,23 +509,31 @@ export const CardHand: React.FC<CardHandProps> = ({
           <button
             type="button"
             onClick={handleDiscardClick}
-            disabled={!isDiscardPhase || !leastCountSelectionValid}
+            disabled={
+              !isDiscardPhase ||
+              !leastCountSelectionValid ||
+              leastCountMultiNonMatch
+            }
             title={
-              selectedCardIds.length > 1 && !leastCountSelectionValid
+              leastCountMultiNonMatch
+                ? "Match Open Card to discard multiple"
+                : selectedCardIds.length > 1 && !leastCountSelectionValid
                 ? "Select cards of the exact same rank only"
                 : leastCountMatchesOpenRank
                 ? "Matches top Open Card — discard without drawing!"
                 : "Discard selected card(s) or drag directly to Open Pile"
             }
             className={`px-2.5 py-1 mobile-landscape:px-2 mobile-landscape:py-0.5 rounded-lg text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-bold transition whitespace-nowrap ${
-              isDiscardPhase && leastCountSelectionValid
+              isDiscardPhase && leastCountSelectionValid && !leastCountMultiNonMatch
                 ? leastCountMatchesOpenRank
                   ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-md shadow-emerald-500/30 animate-pulse"
                   : "bg-red-600 hover:bg-red-500 text-white shadow-md shadow-red-600/30"
                 : "bg-slate-800/50 text-slate-500 border border-white/5 cursor-not-allowed"
             }`}
           >
-            {selectedCardIds.length > 1 && !leastCountSelectionValid
+            {leastCountMultiNonMatch
+              ? "Match Open Card to discard multiple"
+              : selectedCardIds.length > 1 && !leastCountSelectionValid
               ? "Same Rank Only"
               : leastCountMatchesOpenRank
               ? `Discard Match (${selectedCardIds.length}) ✓`

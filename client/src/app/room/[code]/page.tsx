@@ -157,6 +157,7 @@ export default function RoomPage() {
     updateRoomSettings,
     declareGame,
     submitMelds,
+    syncMelds,
     dropGame,
     sortHand,
     inviteFriend,
@@ -480,6 +481,7 @@ export default function RoomPage() {
             onRespondJokerUnlock={respondJokerUnlock}
             onDeclare={declareGame}
             onSubmitMelds={submitMelds}
+            onSyncMelds={syncMelds}
             onNextRound={nextRound}
             onRestartMatch={restartMatch}
             onReturnToLobby={returnToLobby}

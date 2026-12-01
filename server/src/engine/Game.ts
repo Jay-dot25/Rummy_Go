@@ -9,6 +9,7 @@ import {
   JokerUnlockResultPayload,
   PlayerPublicInfo,
   PlayerRanking,
+  PriorityTossResult,
   PublicGameState,
   Rank,
   RoundHistoryEntry,
@@ -92,6 +93,8 @@ export interface GameOptions {
   onRemoveOfflinePlayer?: (playerId: string) => void;
   onJokerUnlockRequest?: (req: JokerUnlockRequestPayload) => void;
   onJokerUnlockResult?: (res: JokerUnlockResultPayload) => void;
+  onPriorityTossResult?: (result: PriorityTossResult) => void;
+  onDeckReshuffled?: () => void;
 }
 
 export class Game {
@@ -152,6 +155,8 @@ export class Game {
   private onRemoveOfflinePlayer?: (playerId: string) => void;
   private onJokerUnlockRequest?: (req: JokerUnlockRequestPayload) => void;
   private onJokerUnlockResult?: (res: JokerUnlockResultPayload) => void;
+  private onPriorityTossResult?: (result: PriorityTossResult) => void;
+  private onDeckReshuffled?: () => void;
 
   constructor(
     id: string,
@@ -186,6 +191,8 @@ export class Game {
     this.onRemoveOfflinePlayer = options.onRemoveOfflinePlayer;
     this.onJokerUnlockRequest = options.onJokerUnlockRequest;
     this.onJokerUnlockResult = options.onJokerUnlockResult;
+    this.onPriorityTossResult = options.onPriorityTossResult;
+    this.onDeckReshuffled = options.onDeckReshuffled;
   }
 
   /**
@@ -279,12 +286,12 @@ export class Game {
 
   /**
    * Starts the match with a server-authoritative TOSS phase to determine seat & turn order.
-   * 1. Shuffles a fresh 52-card deck (excluding Printed Jokers) using crypto.randomInt.
-   * 2. Draws 1 unique face-up card per player.
-   * 3. Ranks players by Rank (A high -> 2 low) and Suit tie-breaker (♠ > ♥ > ♦ > ♣).
+   * 1. Starts from players in FCFS (join order).
+   * 2. Shuffles a fresh 52-card deck (excluding Printed Jokers) using crypto.randomInt and draws 1 face-up card per player.
+   * 3. Ranks players by Rank (A high -> 2 low) and Suit tie-breaker (♠ > ♥ > ♦ > ♣) so order is strictly deterministic.
    * 4. Reorders players (seatNumber 1..N and turnOrder) from highest priority to lowest.
-   * 5. Emits GAME_STATE_UPDATE with status="TOSS", tossResults, and tossEndsAt.
-   * 6. After tossDurationMs, reshuffles the full 1-deck (53 cards) or 2-deck (106 cards) shoe and starts Round 1.
+   * 5. Emits PRIORITY_TOSS_RESULT ({ fcfsOrder, tossDraws, priorityOrder }) and GAME_STATE_UPDATE with status="TOSS".
+   * 6. After tossDurationMs (~3.5s), reshuffles the fresh 1/2/3-deck shoe and starts Round 1.
    */
   public startToss(): void {
     if (this.players.size < 2) {
@@ -335,6 +342,14 @@ export class Game {
       (a, b) => a.seatNumber - b.seatNumber
     );
 
+    // FCFS (join order) snapshot captured BEFORE the priority rearrange
+    const fcfsOrder = currentPlayers.map((player) => ({
+      userId: player.id,
+      username: player.username,
+      seatNumber: player.seatNumber,
+      profileImage: player.profileImage,
+    }));
+
     const draws = currentPlayers.map((player) => {
       const card = tossDeck.pop()!;
       player.hand = [];
@@ -353,6 +368,14 @@ export class Game {
         priority: Game.getTossCardPriority(card),
       };
     });
+
+    // FCFS (dealing) order toss draws captured BEFORE the priority sort
+    const tossDraws = draws.map((entry) => ({
+      userId: entry.player.id,
+      username: entry.player.username,
+      card: entry.card,
+      rankValue: TOSS_RANK_PRIORITY[entry.card.rank] ?? 0,
+    }));
 
     // Highest priority first (seatIndex 0 -> gets first turn)
     draws.sort((a, b) => b.priority - a.priority);
@@ -381,6 +404,21 @@ export class Game {
     this.status = "TOSS";
     this.tossEndsAt = Date.now() + this.tossDurationMs;
 
+    // Priority rearranged seats (highest toss card = Seat 1 = first to play)
+    const priorityOrder = draws.map((entry, seatIndex) => ({
+      userId: entry.player.id,
+      username: entry.player.username,
+      seatNumber: seatIndex + 1,
+      profileImage: entry.player.profileImage,
+    }));
+    if (this.onPriorityTossResult) {
+      this.onPriorityTossResult({
+        fcfsOrder,
+        tossDraws,
+        priorityOrder,
+      });
+    }
+
     this.broadcastState();
 
     if (this.tossDurationMs <= 0) {
@@ -406,7 +444,7 @@ export class Game {
 
   /**
    * Starts a fresh round:
-   * 1. Builds and cryptographically reshuffles a fresh deck (1 deck for <= 3 active players, 2 decks for 4–6).
+   * 1. Builds and cryptographically reshuffles a fresh deck (1 deck for 2 players, 2 decks for 3–4 players, 3 decks for 5–6 players).
    * 2. Cuts a brand-new Wildcard Joker and deals 13 fresh cards + 1 open discard card.
    * 3. Assigns opening turn to roundStarterIndex (skipping eliminated players).
    */
@@ -437,8 +475,8 @@ export class Game {
     this.nextRoundEndsAt = null;
     this.tossResults = undefined;
 
-    // Dynamic deck count: <= 3 active players -> 1 deck (53 cards), 4-6 players -> 2 decks (106 cards)
-    const deckCount = activePlayers.length <= 3 ? 1 : 2;
+    // Dynamic deck count: 2 players -> 1 deck (53), 3-4 players -> 2 decks (106), 5-6 players -> 3 decks (159)
+    const deckCount = activePlayers.length <= 2 ? 1 : activePlayers.length <= 4 ? 2 : 3;
     this.deck.reset(deckCount);
     this.deck.shuffle();
 
@@ -1024,6 +1062,60 @@ export class Game {
   }
 
   /**
+   * Rebuilds client-supplied meld groups strictly from server-held hand cards (cardId lookup).
+   * Any hand card not included in the groups is appended as a single ungrouped (deadwood) meld.
+   * Card suit/rank/joker flags are ALWAYS derived from the server — never trusted from the client.
+   */
+  private buildServerMeldsFromHand(
+    player: PlayerInternalState,
+    melds: Card[][]
+  ): { serverMelds?: Card[][]; error?: string } {
+    const handCardById = new Map<string, Card>();
+    for (const c of player.hand) {
+      handCardById.set(c.id, c);
+    }
+
+    const usedCardIds = new Set<string>();
+    const serverMelds: Card[][] = [];
+
+    for (const group of melds) {
+      if (!Array.isArray(group)) {
+        return { error: "Each meld group must be an array of cards" };
+      }
+      if (group.length === 0) continue;
+
+      const serverGroup: Card[] = [];
+      for (const c of group) {
+        if (!c || typeof c.id !== "string") {
+          return { error: "Melds contain invalid or forged cards" };
+        }
+        if (usedCardIds.has(c.id)) {
+          return { error: "Melds contain duplicate cards" };
+        }
+        const actualCard = handCardById.get(c.id);
+        if (!actualCard) {
+          return { error: "Melds contain invalid or forged cards" };
+        }
+        usedCardIds.add(c.id);
+        serverGroup.push(actualCard);
+      }
+      if (serverGroup.length > 0) {
+        serverMelds.push(serverGroup);
+      }
+    }
+
+    // Any cards in the player's server hand not included in the submitted melds
+    // are strictly counted as individual ungrouped deadwood cards.
+    for (const card of player.hand) {
+      if (!usedCardIds.has(card.id)) {
+        serverMelds.push([card]);
+      }
+    }
+
+    return { serverMelds };
+  }
+
+  /**
    * Remaining active (non-dropped, non-winner) opponent submits their arranged
    * melds during the SHOW phase. Reconstructs every card strictly by server cardId.
    */
@@ -1052,47 +1144,9 @@ export class Game {
       throw new Error("Melds must be an array of card groups");
     }
 
-    // Reconstruct every submitted card strictly from server-held hand by cardId
-    const handCardById = new Map<string, Card>();
-    for (const c of player.hand) {
-      handCardById.set(c.id, c);
-    }
-
-    const usedCardIds = new Set<string>();
-    const serverMelds: Card[][] = [];
-
-    for (const group of melds) {
-      if (!Array.isArray(group)) {
-        throw new Error("Each meld group must be an array of cards");
-      }
-      if (group.length === 0) continue;
-
-      const serverGroup: Card[] = [];
-      for (const c of group) {
-        if (!c || typeof c.id !== "string") {
-          throw new Error("Melds contain invalid or forged cards");
-        }
-        if (usedCardIds.has(c.id)) {
-          throw new Error("Melds contain duplicate cards");
-        }
-        const actualCard = handCardById.get(c.id);
-        if (!actualCard) {
-          throw new Error("Melds contain invalid or forged cards");
-        }
-        usedCardIds.add(c.id);
-        serverGroup.push(actualCard);
-      }
-      if (serverGroup.length > 0) {
-        serverMelds.push(serverGroup);
-      }
-    }
-
-    // Any cards in the player's server hand not included in the submitted melds
-    // are strictly counted as individual ungrouped deadwood cards.
-    for (const card of player.hand) {
-      if (!usedCardIds.has(card.id)) {
-        serverMelds.push([card]);
-      }
+    const { serverMelds, error } = this.buildServerMeldsFromHand(player, melds);
+    if (!serverMelds) {
+      throw new Error(error || "Melds contain invalid or forged cards");
     }
 
     player.melds = serverMelds;
@@ -1121,6 +1175,48 @@ export class Game {
       allSubmitted,
       publicState: this.getPublicState(lastAction),
     };
+  }
+
+  /**
+   * Syncs (WITHOUT submitting) a player's current local meld arrangement during the
+   * SHOW phase. Called by the client whenever the declare window opens or the player
+   * rearranges their groups, so that if the player fails to submit before the Show
+   * timer expires (or disconnects), the server can evaluate their ACTUAL deadwood
+   * from the last-synced arrangement instead of blindly awarding a flat 80 points.
+   * Silently ignored outside SHOW phase / for ineligible players. Never throws.
+   */
+  public syncMelds(
+    playerId: string,
+    melds: Card[][]
+  ): { synced: boolean } {
+    if (this.status !== "SHOW") {
+      return { synced: false };
+    }
+    const player = this.players.get(playerId);
+    if (!player) {
+      return { synced: false };
+    }
+    if (playerId === this.winnerId) {
+      return { synced: false };
+    }
+    if (player.hasDropped || player.isEliminated) {
+      return { synced: false };
+    }
+    if (this.submittedMeldPlayerIds.has(playerId)) {
+      // Already submitted — the submitted arrangement is authoritative
+      return { synced: false };
+    }
+    if (!Array.isArray(melds)) {
+      return { synced: false };
+    }
+
+    const { serverMelds } = this.buildServerMeldsFromHand(player, melds);
+    if (!serverMelds) {
+      return { synced: false };
+    }
+
+    player.melds = serverMelds;
+    return { synced: true };
   }
 
   /**
@@ -1168,11 +1264,19 @@ export class Game {
         this.submittedMeldPlayerIds.has(other.id) &&
         Boolean(other.melds && other.melds.length > 0);
 
-      // Submitted opponents are scored on their validated melds (only invalid/ungrouped deadwood).
-      // Unsubmitted opponents are auto-scored on their ungrouped hand (capped at 80).
-      const meldsToScore = didSubmit
-        ? other.melds!
-        : other.hand.map((c) => [c]);
+      // Submitted opponents are scored on their submitted (validated) melds.
+      // Unsubmitted opponents (timer expired / disconnected) are scored on their last
+      // client-synced arrangement (pre-arranged melds are respected); only when NO
+      // arrangement exists do we fall back to scoring the raw hand card-by-card —
+      // never a blanket flat 80. Points are capped at 80 by the Evaluator only
+      // when real deadwood reaches 80+.
+      const hasSyncedArrangement = Boolean(
+        other.melds && other.melds.length > 0
+      );
+      const meldsToScore =
+        didSubmit || hasSyncedArrangement
+          ? other.melds!
+          : other.hand.map((c) => [c]);
 
       const res = Evaluator.calculatePlayerScore(meldsToScore);
       other.score += res.points;
@@ -1231,7 +1335,10 @@ export class Game {
   }
 
   /**
-   * Reshuffle discard pile back into closed deck when closed deck runs out
+   * Reshuffle discard pile back into the closed deck when the closed deck runs out.
+   * Keeps the current top Open Card on the table, cryptographically reshuffles the
+   * remaining discard pile into the closed deck, and notifies clients
+   * ("Closed deck reshuffled from open pile") so gameplay never stalls.
    */
   private reshuffleDiscardIntoDeck(): void {
     // Nothing to reshuffle: only the top discard card (or fewer) remains.
@@ -1244,9 +1351,14 @@ export class Game {
     const cardsToShuffle = [...this.discardPile];
     this.discardPile = [topCard];
 
-    // Add back to deck and shuffle
+    // Add back to deck and reshuffle with the crypto.randomInt Fisher-Yates engine
     this.deck.pushCards(cardsToShuffle);
     this.deck.shuffle();
+
+    // Notify clients that the closed deck was replenished from the open pile
+    if (this.onDeckReshuffled) {
+      this.onDeckReshuffled();
+    }
   }
 
   private advanceTurnStep(): void {
