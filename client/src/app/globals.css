@@ -639,3 +639,371 @@ body.compact,
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
 }
+
+/* ============================================================
+   DekkoSplash: app-boot card-riffle (~2.0s, pure CSS + React)
+   Phase 1 riffle (0.0-0.62s) -> Phase 2 fan/flip (0.62-1.33s)
+   -> Phase 3 deal-out exit (1.33-1.99s)
+   ============================================================ */
+
+.dekko-splash {
+  --dekko-card-w: clamp(56px, 11.5vmin, 88px);
+  background: transparent; /* coverage comes from the two split halves below */
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.dekko-splash-skip {
+  opacity: 0;
+  transform: scale(1.05);
+  pointer-events: none;
+}
+
+/* --- Split canvas backdrop ----------------------------------- */
+.dekko-backdrop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50.5%;
+  background: #101512;
+  transition: transform 0.55s cubic-bezier(0.7, 0, 0.2, 1) 0.08s;
+  will-change: transform;
+  z-index: 0;
+}
+
+.dekko-backdrop-top { top: 0; }
+.dekko-backdrop-bottom { bottom: 0; }
+.dekko-backdrop-top.dekko-backdrop-split { transform: translateY(-102%); }
+.dekko-backdrop-bottom.dekko-backdrop-split { transform: translateY(102%); }
+
+.dekko-seam {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 50%;
+  height: 2px;
+  background: #C8A24E;
+  opacity: 0.5;
+  transform: translateY(-50%);
+  transition: opacity 0.28s ease;
+  z-index: 1;
+}
+
+.dekko-seam-out { opacity: 0; }
+
+/* --- Stage --------------------------------------------------- */
+.dekko-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1000px;
+  z-index: 2;
+}
+
+/* --- Phase 1: riffle shuffle stacks --------------------------- */
+.dekko-stacks {
+  position: relative;
+  width: 26vmin;
+  height: 22vmin;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.dekko-stacks-out {
+  opacity: 0;
+  transform: scale(0.55);
+}
+
+.dekko-stack {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-style: preserve-3d;
+}
+
+.dekko-stack-left { animation: dekko-riffle-left 0.6s cubic-bezier(0.32, 0.85, 0.35, 1) forwards; }
+.dekko-stack-right { animation: dekko-riffle-right 0.6s cubic-bezier(0.32, 0.85, 0.35, 1) forwards; }
+
+.dekko-stack-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--dekko-card-w) * 0.74);
+  height: calc(var(--dekko-card-w) * 0.74 * 1.42);
+  margin-left: calc(var(--dekko-card-w) * 0.74 / -2);
+  margin-top: calc(var(--dekko-card-w) * 0.74 * 1.42 / -2);
+  border-radius: 8px;
+  background: #143222;
+  border: 1.5px solid #C8A24E;
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.5),
+    inset 0 0 0 2.5px #143222,
+    inset 0 0 0 4px rgba(200, 162, 78, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: dekko-riffle-flick 0.3s ease-in-out var(--sd, 0s) 2 alternate;
+}
+
+.dekko-stack-star { width: 42%; color: #C8A24E; }
+
+@keyframes dekko-riffle-left {
+  0%   { transform: translate3d(-11vmin, -1.6vmin, 0) rotate(-9deg); }
+  14%  { transform: translate3d(-2.2vmin, 1.1vmin, 0) rotate(2.5deg); }
+  28%  { transform: translate3d(-6.4vmin, -0.7vmin, 0) rotate(-4deg); }
+  42%  { transform: translate3d(-1.6vmin, 0.8vmin, 0) rotate(1.5deg); }
+  56%  { transform: translate3d(-4.6vmin, -0.4vmin, 0) rotate(-2deg); }
+  70%  { transform: translate3d(-0.8vmin, 0.4vmin, 0) rotate(0.5deg); }
+  84%  { transform: translate3d(-1.8vmin, 0, 0) rotate(-1deg); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+}
+
+@keyframes dekko-riffle-right {
+  0%   { transform: translate3d(11vmin, 1.6vmin, 0) rotate(9deg); }
+  14%  { transform: translate3d(2.2vmin, -1.1vmin, 0) rotate(-2.5deg); }
+  28%  { transform: translate3d(6.4vmin, 0.7vmin, 0) rotate(4deg); }
+  42%  { transform: translate3d(1.6vmin, -0.8vmin, 0) rotate(-1.5deg); }
+  56%  { transform: translate3d(4.6vmin, 0.4vmin, 0) rotate(2deg); }
+  70%  { transform: translate3d(0.8vmin, -0.4vmin, 0) rotate(-0.5deg); }
+  84%  { transform: translate3d(1.8vmin, 0, 0) rotate(1deg); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+}
+
+@keyframes dekko-riffle-flick {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50%  { transform: translate3d(1vmin, -2.6vmin, 2.4vmin) rotate(4deg); }
+  100% { transform: translate3d(0, 0.6vmin, 0) rotate(-2deg); }
+}
+
+/* --- Phase 2/3: five-card fan --------------------------------- */
+.dekko-fan {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.dekko-fan-card {
+  position: absolute;
+  width: var(--dekko-card-w);
+  height: calc(var(--dekko-card-w) * 1.42);
+  transform: translate3d(0, 1.5vmin, 0) rotate(0deg) scale(0.4);
+  opacity: 0;
+  transition:
+    transform 0.5s cubic-bezier(0.2, 1.35, 0.35, 1) var(--fd, 0s),
+    opacity 0.28s ease var(--fd, 0s);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.dekko-fan-card.dekko-fan-in {
+  transform: translate3d(var(--fx), var(--fy), 0) rotate(var(--fr)) scale(1);
+  opacity: 1;
+}
+
+/* Deal-out exit is declared AFTER .dekko-fan-in so it wins on equal specificity */
+.dekko-fan-card.dekko-fan-deal {
+  transform: translate3d(var(--dx), var(--dy), 0) rotate(var(--dr)) scale(0.9);
+  transition:
+    transform 0.5s cubic-bezier(0.55, -0.1, 0.25, 1) var(--dd, 0s),
+    opacity 0.42s ease var(--dd, 0s);
+}
+
+/* --- Card faces ------------------------------------------------- */
+.dekko-card-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+
+.dekko-card-frontface {
+  background: #FAF7EF;
+  border: 1.5px solid #C8A24E;
+  box-shadow:
+    0 10px 22px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(143, 112, 50, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dekko-card-backface {
+  background: #143222;
+  border: 1.5px solid #C8A24E;
+  box-shadow:
+    0 10px 22px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 3px #143222,
+    inset 0 0 0 4.5px rgba(200, 162, 78, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dekko-card-backstar { width: 44%; color: #C8A24E; }
+
+.dekko-suit-navy { color: #22314F; }
+.dekko-suit-clay { color: #A94438; }
+
+.dekko-card-pip {
+  font-size: clamp(24px, 5.2vmin, 42px);
+  line-height: 1;
+}
+
+.dekko-card-corner {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(10px, 2vmin, 16px);
+  line-height: 0.95;
+}
+
+.dekko-card-corner i {
+  font-style: normal;
+  font-size: 0.85em;
+}
+
+.dekko-card-corner-tl { top: 7%; left: 9%; }
+.dekko-card-corner-br { bottom: 7%; right: 9%; transform: rotate(180deg); }
+
+/* Center emblem card face */
+.dekko-card-emblem {
+  flex-direction: column;
+  gap: 6%;
+}
+
+.dekko-card-emblem-star { width: 46%; color: #C8A24E; }
+
+.dekko-card-emblem-word {
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 900;
+  font-size: clamp(8px, 1.5vmin, 12px);
+  letter-spacing: 0.18em;
+  color: #22314F;
+}
+
+/* --- Center-card 3D flip ---------------------------------------- */
+.dekko-flip {
+  position: absolute;
+  inset: 0;
+  perspective: 700px;
+  transform-style: preserve-3d;
+}
+
+.dekko-flip-inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateY(0deg) scale(1);
+  transition: transform 0.62s cubic-bezier(0.35, 0, 0.2, 1) 0.3s;
+}
+
+.dekko-flip-on .dekko-flip-inner {
+  transform: rotateY(180deg) scale(1.06);
+}
+
+.dekko-flip-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.dekko-flip-front { transform: rotateY(180deg); }
+
+/* --- Wordmark + brass underline sweep ---------------------------- */
+.dekko-wordmark-wrap {
+  position: absolute;
+  bottom: 17%;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 0.32s ease 0.34s,
+    transform 0.42s cubic-bezier(0.2, 1.15, 0.3, 1) 0.34s;
+  pointer-events: none;
+}
+
+.dekko-wordmark-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.dekko-wordmark-out {
+  opacity: 0;
+  transform: translateY(-10px);
+  transition: opacity 0.22s ease, transform 0.3s ease;
+}
+
+.dekko-wordmark {
+  font-weight: 900;
+  color: #DCC07A;
+  font-size: clamp(28px, 6.4vmin, 46px);
+  letter-spacing: 0.32em;
+  padding-left: 0.32em; /* optical recenter against tracking */
+  line-height: 1;
+}
+
+.dekko-underline {
+  width: clamp(96px, 20vmin, 156px);
+  height: 2px;
+  background: #C8A24E;
+  margin-top: 12px;
+  transform: scaleX(0);
+  transition: transform 0.45s cubic-bezier(0.3, 0.85, 0.2, 1) 0.5s;
+}
+
+.dekko-wordmark-in .dekko-underline { transform: scaleX(1); }
+
+.dekko-wordmark-sub {
+  margin-top: 12px;
+  color: rgba(234, 230, 217, 0.55);
+  font-size: 9px;
+  letter-spacing: 0.3em;
+  font-weight: 600;
+}
+
+/* --- Skip hint --------------------------------------------------- */
+.dekko-skip-hint {
+  position: absolute;
+  bottom: 4.5%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: rgba(234, 230, 217, 0.42);
+  font-size: 9px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  font-weight: 600;
+  animation: dekko-hint-pulse 1.5s ease-in-out infinite;
+  z-index: 3;
+  pointer-events: none;
+}
+
+@keyframes dekko-hint-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dekko-splash,
+  .dekko-splash * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
