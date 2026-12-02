@@ -12,7 +12,6 @@ import {
   Check,
   Copy,
   Download,
-  KeyRound,
   LogOut,
   Maximize2,
   MessageSquare,
@@ -28,12 +27,10 @@ import {
   Send,
   Settings,
   Share2,
-  ShieldCheck,
   Trophy,
   Volume2,
   VolumeX,
   X,
-  XCircle
 } from "@/components/icons";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Card } from "@/components/game/Card";
@@ -90,8 +87,6 @@ interface TableProps {
   onDiscard: (cardId: string) => void;
   onDiscardCards?: (cardIds: string[]) => void;
   onCallShow?: () => void;
-  onRequestJokerUnlock?: (cardIds: string[]) => void;
-  onRespondJokerUnlock?: (requestId: string, decision: "ACCEPT" | "REJECT") => void;
   onDeclare: (melds: CardType[][], declareCardId: string) => void;
   onSubmitMelds: (melds: CardType[][]) => void;
   onSyncMelds?: (melds: CardType[][]) => void;
@@ -298,7 +293,6 @@ interface TableStageProps {
   onDiscardWithSound: (cardId: string) => void;
   onDiscardCardsWithSound?: (cardIds: string[]) => void;
   onCallShow?: () => void;
-  onRequestJokerUnlock?: (cardIds: string[]) => void;
   onSubmitMelds: (melds: CardType[][]) => void;
   onDrop: () => void;
   onSort: (by: "SUIT" | "RANK") => void;
@@ -417,7 +411,6 @@ const TableStage: React.FC<TableStageProps> = ({
   onDiscardWithSound,
   onDiscardCardsWithSound,
   onCallShow,
-  onRequestJokerUnlock,
   onSubmitMelds,
   onDrop,
   onSort,
@@ -1106,7 +1099,6 @@ const TableStage: React.FC<TableStageProps> = ({
             onDiscard={onDiscardWithSound}
             onDiscardCards={onDiscardCardsWithSound}
             onCallShow={onCallShow}
-            onRequestJokerUnlock={onRequestJokerUnlock}
             onDeclare={() => {}}
             onDrop={onDrop}
             onSort={onSort}
@@ -1345,8 +1337,6 @@ export const Table: React.FC<TableProps> = ({
   onDiscard,
   onDiscardCards,
   onCallShow,
-  onRequestJokerUnlock,
-  onRespondJokerUnlock,
   onDeclare,
   onSubmitMelds,
   onSyncMelds,
@@ -1369,8 +1359,6 @@ export const Table: React.FC<TableProps> = ({
     showDeclareModal,
     setShowDeclareModal,
     error,
-    pendingJokerVerifyRequest,
-    jokerUnlockNotice,
     deckReshuffleNotice,
     setDeckReshuffleNotice,
     isMuted,
@@ -1406,10 +1394,9 @@ export const Table: React.FC<TableProps> = ({
   const [polaroidExpanded, setPolaroidExpanded] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [turnFlashActive, setTurnFlashActive] = useState(false);
-  const [moveFeedToast, setMoveFeedToast] = useState<{
-    id: number;
-    text: string;
-  } | null>(null);
+  const [moveFeedToasts, setMoveFeedToasts] = useState<
+    Array<{ id: number; text: string }>
+  >([]);
 
   const {
     isMobileGameplay,
@@ -1441,7 +1428,9 @@ export const Table: React.FC<TableProps> = ({
   const shuffleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dealTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const turnFlashTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const moveFeedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const moveFeedTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(
+    new Map()
+  );
 
   // Unlock Web Audio API on first user gesture
   useEffect(() => {
@@ -1554,7 +1543,8 @@ export const Table: React.FC<TableProps> = ({
       if (shuffleTimeoutRef.current) clearTimeout(shuffleTimeoutRef.current);
       if (dealTimeoutRef.current) clearTimeout(dealTimeoutRef.current);
       if (turnFlashTimeoutRef.current) clearTimeout(turnFlashTimeoutRef.current);
-      if (moveFeedTimeoutRef.current) clearTimeout(moveFeedTimeoutRef.current);
+      moveFeedTimersRef.current.forEach((timer) => clearTimeout(timer));
+      moveFeedTimersRef.current.clear();
       if (typeof document !== "undefined" && originalTitleRef.current !== null) {
         document.title = originalTitleRef.current;
       }
@@ -1595,15 +1585,15 @@ export const Table: React.FC<TableProps> = ({
       ? 3500
       : (gameState?.turnTimeLimitSeconds ?? 30) * 1000;
 
-  // Smooth 250ms ticker so SVG turn-timer & Pure Life 10s verification bar animate fluidly
+  // Smooth 250ms ticker so SVG turn-timer & round-end countdown animate fluidly
   useEffect(() => {
-    if (!activeDeadline && !pendingJokerVerifyRequest) return;
+    if (!activeDeadline) return;
     setNowMs(Date.now());
     const interval = setInterval(() => {
       setNowMs(Date.now());
     }, 250);
     return () => clearInterval(interval);
-  }, [activeDeadline, pendingJokerVerifyRequest]);
+  }, [activeDeadline]);
 
   const remainingMs = activeDeadline ? Math.max(0, activeDeadline - nowMs) : 0;
   const displayedSeconds = activeDeadline
@@ -1744,24 +1734,29 @@ export const Table: React.FC<TableProps> = ({
       gameState.currentTurnPlayerId === currentUserId
   );
 
-  // Part 2 Item 6: Non-intrusive Live Move Feed Toast on every table action
+  // Non-intrusive Live Move Feed: quiet top-left corner stack (never over video tiles).
+  // Each toast mounts then reliably unmounts after 2.5s; stack capped to the 3 newest.
   useEffect(() => {
     const action = gameState?.lastAction;
     if (!action || !action.timestamp) return;
     if (lastMoveTimestampRef.current === action.timestamp) return;
     lastMoveTimestampRef.current = action.timestamp;
 
-    setMoveFeedToast({
-      id: action.timestamp,
-      text: formatMoveFeedMessage(action),
-    });
+    const id = action.timestamp;
+    setMoveFeedToasts((prev) => [
+      ...prev.filter((t) => t.id !== id),
+      { id, text: formatMoveFeedMessage(action) },
+    ].slice(-3));
 
-    if (moveFeedTimeoutRef.current) {
-      clearTimeout(moveFeedTimeoutRef.current);
-    }
-    moveFeedTimeoutRef.current = setTimeout(() => {
-      setMoveFeedToast(null);
-    }, 3600);
+    const existing = moveFeedTimersRef.current.get(id);
+    if (existing) clearTimeout(existing);
+    moveFeedTimersRef.current.set(
+      id,
+      setTimeout(() => {
+        moveFeedTimersRef.current.delete(id);
+        setMoveFeedToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 2500)
+    );
   }, [gameState?.lastAction]);
 
   // Part 2 Item 7: Turn-Start Device Alerts (two-tone chime + vibrate + 0.8s gold flash + document.title)
@@ -1956,22 +1951,6 @@ export const Table: React.FC<TableProps> = ({
     targetPoints
   );
   const isLeastCountMode = gameState?.gameMode === "LEAST_COUNT";
-  const jokerVerifySecondsLeft = pendingJokerVerifyRequest
-    ? Math.max(
-        0,
-        Math.ceil((pendingJokerVerifyRequest.expiresAt - nowMs) / 1000)
-      )
-    : 0;
-  const jokerVerifyProgressPct = pendingJokerVerifyRequest
-    ? Math.max(
-        0,
-        Math.min(
-          100,
-          ((pendingJokerVerifyRequest.expiresAt - nowMs) / 10000) * 100
-        )
-      )
-    : 0;
-
   const stageElement = (
     <TableStage
       turnProgress={turnProgress}
@@ -1991,7 +1970,6 @@ export const Table: React.FC<TableProps> = ({
       onDiscardWithSound={handleDiscardWithSound}
       onDiscardCardsWithSound={handleDiscardCardsWithSound}
       onCallShow={onCallShow}
-      onRequestJokerUnlock={onRequestJokerUnlock}
       onSubmitMelds={onSubmitMelds}
       onDrop={() => setShowDropConfirm(true)}
       onSort={onSort}
@@ -2027,17 +2005,24 @@ export const Table: React.FC<TableProps> = ({
         />
       )}
 
-      {/* Non-Intrusive Live Move Feed Toast Pill */}
-      {moveFeedToast && !error && (
+      {/* Live Move Feed: quiet corner stack, top-left just under the header (never over video) */}
+      {moveFeedToasts.length > 0 && !error && (
         <div
-          key={moveFeedToast.id}
-          className={`pointer-events-none fixed ${
+          aria-live="polite"
+          className={`pointer-events-none fixed left-2 sm:left-3 ${
             isMobileGameplay
               ? "top-2"
-              : "top-12 sm:top-14 mobile-landscape:top-2"
-          } left-1/2 -translate-x-1/2 z-40 hud-pill px-3.5 py-1 rounded-full border border-brass-bright/45 text-[10px] sm:text-xs font-semibold text-brass-bright shadow-xl whitespace-nowrap`}
+              : "top-[52px] sm:top-[60px] mobile-landscape:top-2"
+          } z-40 flex flex-col items-start gap-1 max-w-[min(72vw,320px)]`}
         >
-          {moveFeedToast.text}
+          {moveFeedToasts.map((toast) => (
+            <div
+              key={toast.id}
+              className="move-feed-toast hud-pill px-2.5 py-1 rounded-full border border-brass-bright/45 text-[10px] sm:text-[11px] font-semibold text-brass-bright shadow-lg whitespace-nowrap max-w-full truncate"
+            >
+              {toast.text}
+            </div>
+          ))}
         </div>
       )}
 
@@ -2073,29 +2058,6 @@ export const Table: React.FC<TableProps> = ({
         </div>
       )}
 
-      {/* Closed Joker Unlock Result Toast */}
-      {jokerUnlockNotice && !error && (
-        <div
-          key={jokerUnlockNotice.id}
-          className={`fixed ${
-            isMobileGameplay
-              ? "top-2"
-              : "top-14 mobile-landscape:top-2"
-          } left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl text-xs font-extrabold shadow-2xl border flex items-center gap-2 ${
-            jokerUnlockNotice.unlocked
-              ? "bg-sage/95 border-sage-bright/70 text-ink"
-              : "bg-clay/95 border-red-300 text-ink"
-          }`}
-        >
-          {jokerUnlockNotice.unlocked ? (
-            <ShieldCheck className="w-4 h-4 shrink-0" />
-          ) : (
-            <XCircle className="w-4 h-4 shrink-0" />
-          )}
-          <span>{jokerUnlockNotice.message}</span>
-        </div>
-      )}
-
       {/* Closed Deck Reshuffled from Open Pile Toast */}
       {deckReshuffleNotice && (
         <div
@@ -2106,88 +2068,6 @@ export const Table: React.FC<TableProps> = ({
         >
           <RefreshCw className="w-4 h-4 shrink-0 animate-spin" />
           <span>{deckReshuffleNotice.message}</span>
-        </div>
-      )}
-
-      {/* CLOSED JOKER: PURE LIFE VERIFICATION POPUP FOR NEXT ACTIVE PLAYER */}
-      {pendingJokerVerifyRequest && (
-        <div className="fixed inset-0 z-[70] bg-black/75 flex items-center justify-center p-4">
-          <div className="hud-panel w-full max-w-md rounded-3xl border border-brass/60 overflow-hidden shadow-2xl">
-            {/* Live 10s Countdown Bar */}
-            <div className="h-1.5 w-full bg-surface">
-              <div
-                className="h-full bg-sage transition-[width] duration-200 ease-linear"
-                style={{ width: `${jokerVerifyProgressPct}%` }}
-              />
-            </div>
-
-            <div className="p-5 space-y-4">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-brass/20 border border-brass/50 flex items-center justify-center text-brass-bright shrink-0">
-                    <KeyRound className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm sm:text-base font-black text-ink">
-                      Verify Pure Sequence
-                    </h3>
-                    <p className="text-[11px] text-ink">
-                      <strong className="text-brass-bright">
-                        {pendingJokerVerifyRequest.requesterUsername}
-                      </strong>{" "}
-                      wants to unlock the Closed Joker
-                    </p>
-                  </div>
-                </div>
-                <span className="px-2 py-0.5 rounded-full bg-brass/20 border border-brass/40 text-brass-bright font-mono text-xs font-black shrink-0">
-                  {jokerVerifySecondsLeft}s
-                </span>
-              </div>
-
-              {/* Submitted Cards Preview */}
-              <div className="rounded-2xl bg-canvas/75 border border-ink/10 p-3 flex flex-wrap items-center justify-center gap-2">
-                {pendingJokerVerifyRequest.cards.map((c) => (
-                  <Card key={c.id} card={c} size="sm" disabled />
-                ))}
-              </div>
-
-              <p className="text-[11px] text-ink-muted text-center leading-relaxed">
-                Confirm if these cards form a valid{" "}
-                <strong className="text-sage-bright">Pure Sequence</strong>{" "}
-                (3+ consecutive same-suit cards, no printed jokers). Server rules
-                enforce final accuracy on Reject or timeout.
-              </p>
-
-              <div className="flex items-center gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onRespondJokerUnlock?.(
-                      pendingJokerVerifyRequest.requestId,
-                      "REJECT"
-                    )
-                  }
-                  className="flex-1 py-2.5 rounded-xl bg-clay/90 hover:bg-clay text-ink text-xs font-black uppercase tracking-wider transition flex items-center justify-center gap-1.5 shadow-lg shadow-black/30"
-                >
-                  <XCircle className="w-4 h-4" />
-                  <span>Reject</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onRespondJokerUnlock?.(
-                      pendingJokerVerifyRequest.requestId,
-                      "ACCEPT"
-                    )
-                  }
-                  className="flex-1 py-2.5 rounded-xl bg-sage hover:opacity-90 text-canvas text-xs font-black uppercase tracking-wider transition flex items-center justify-center gap-1.5 shadow-lg shadow-black/25"
-                >
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Accept</span>
-                </button>
-              </div>
-            </div>
-          </div>
         </div>
       )}
 
@@ -3036,7 +2916,7 @@ export const Table: React.FC<TableProps> = ({
                   Closed Joker Rummy Rules
                 </div>
                 <p className="text-[11px] leading-relaxed">
-                  The Wildcard Joker starts face-down (<strong className="text-brass-bright">? Closed Joker</strong>). Select 3+ cards forming a Pure Sequence while holding <strong className="text-ink">13 cards</strong> (discard first if holding 14) and click <strong className="text-ink">Show Pure Life to Unlock Joker</strong>. Until every active player unlocks the Joker, discarded Jokers may be picked from the Open Pile.
+                  The Wildcard Joker starts face-down (<strong className="text-brass-bright">? Closed Joker</strong>). The moment the server verifies your Pure Sequence while you hold <strong className="text-ink">13 cards</strong> (initial deal or after discarding down from 14), your Joker unlocks automatically. Until every active player unlocks the Joker, discarded Jokers may be picked from the Open Pile.
                 </p>
               </div>
 

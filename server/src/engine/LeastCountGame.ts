@@ -90,6 +90,7 @@ export class LeastCountGame {
   private timerInterval: NodeJS.Timeout | null = null;
   private tossTimer: NodeJS.Timeout | null = null;
   private tossDurationMs: number;
+  private configuredDeckCount: number | null = null;
   private tossResults?: TossResult[];
   private tossEndsAt: number | null = null;
   private turnTimeLimit: number;
@@ -131,6 +132,9 @@ export class LeastCountGame {
       options.tossDurationMs !== undefined
         ? Math.max(0, options.tossDurationMs)
         : 3500;
+    if (options.deckCount !== undefined) {
+      this.configuredDeckCount = Math.max(1, Math.min(3, Math.floor(options.deckCount)));
+    }
     this.turnTimeRemaining = this.turnTimeLimit;
     this.onStateUpdate = options.onStateUpdate;
     this.onPrivateUpdate = options.onPrivateUpdate;
@@ -412,8 +416,10 @@ export class LeastCountGame {
     this.nextRoundEndsAt = null;
     this.tossResults = undefined;
 
-    // Dynamic deck count: 2 players -> 1 deck (53), 3-4 players -> 2 decks (106), 5-6 players -> 3 decks (159)
-    const deckCount = activePlayers.length <= 2 ? 1 : activePlayers.length <= 4 ? 2 : 3;
+    // Host-configured deck count when set; otherwise 2P->1 / 3-4P->2 / 5-6P->3
+    const deckCount =
+      this.configuredDeckCount ??
+      (activePlayers.length <= 2 ? 1 : activePlayers.length <= 4 ? 2 : 3);
     this.deck.reset(deckCount);
     this.deck.shuffle();
 
@@ -1262,6 +1268,7 @@ export class LeastCountGame {
         offlineTurnsMissed: p.offlineTurnsMissed,
         canPlayCurrentRound: p.canPlayCurrentRound,
         score: p.totalScore,
+        jokerUnlocked: true, // Wildcard Joker is never hidden in Least Count
       })
     );
 

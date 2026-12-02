@@ -498,7 +498,30 @@ body.compact,
 }
 
 .floating-token {
-  animation: floatEmoji 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: floatToken 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Live Move Feed corner toasts: gentle slide-in, reliably unmount via 2.5s timer */
+@keyframes moveFeedIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.move-feed-toast {
+  animation: moveFeedIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Floating video-tile name/points text: subtle depth so text reads on any video without an opaque plate */
+.tile-name-text {
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.95),
+    0 0 10px rgba(0, 0, 0, 0.65);
 }
 
 /* Dekko Card Back: flat academy navy with a single brass ring */

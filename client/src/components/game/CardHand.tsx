@@ -4,7 +4,6 @@ import {
   Award,
   CheckCircle2,
   EyeOff,
-  KeyRound,
   Layers,
   Plus,
   RefreshCw,
@@ -38,7 +37,6 @@ interface CardHandProps {
   onDiscard: (cardId: string) => void;
   onDiscardCards?: (cardIds: string[]) => void;
   onCallShow?: () => void;
-  onRequestJokerUnlock?: (cardIds: string[]) => void;
   onDeclare: (declareCardId?: string | null) => void;
   onDrop: () => void;
   onSort: (by: "SUIT" | "RANK") => void;
@@ -68,7 +66,6 @@ export const CardHand: React.FC<CardHandProps> = ({
   onDiscard,
   onDiscardCards,
   onCallShow,
-  onRequestJokerUnlock,
   onDeclare,
   onDrop,
   onSort,
@@ -84,7 +81,6 @@ export const CardHand: React.FC<CardHandProps> = ({
     privateHand,
     handGroups,
     selectedCardIds,
-    jokerUnlockPending,
     toggleCardSelection,
     selectCardIds,
     clearSelection,
@@ -168,9 +164,7 @@ export const CardHand: React.FC<CardHandProps> = ({
     return handGroups.flat();
   }, [isLeastCount, privateHand, handGroups]);
 
-  // Closed Joker 13-card unlock condition (cannot unlock while holding 14 cards)
   const totalHandCardCount = flatHandCards.length;
-  const isHoldingFourteenCards = totalHandCardCount !== 13;
 
   // Least Count: live score + auto-grouped rank clusters + same-rank multi-select validation
   const leastCountScore = useMemo(() => {
@@ -390,21 +384,6 @@ export const CardHand: React.FC<CardHandProps> = ({
       onDiscard(cardIdToDiscard);
       clearSelection();
     }
-  };
-
-  const handleRequestJokerUnlockClick = () => {
-    if (
-      !isClosedJoker ||
-      hasUnlockedJoker ||
-      jokerUnlockPending ||
-      isHoldingFourteenCards ||
-      selectedCardIds.length < 3 ||
-      !onRequestJokerUnlock
-    ) {
-      return;
-    }
-    onRequestJokerUnlock(selectedCardIds);
-    clearSelection();
   };
 
   const handleDeclareClick = () => {
@@ -686,62 +665,24 @@ export const CardHand: React.FC<CardHandProps> = ({
             <span>Drop</span>
           </button>
 
-          {/* Closed Joker Mode: Show Pure Life to Unlock Joker button (ONLY enabled at 13 cards) */}
+          {/* Closed Joker Mode: automatic unlock status (server auto-verifies Pure Sequence at 13 cards) */}
           {isClosedJoker && (
             <>
               <div className="h-4 w-px bg-ink/15 hidden sm:block mobile-landscape:block" />
               {hasUnlockedJoker ? (
-                <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-sage/20 border border-sage/55 text-sage-bright text-[10px] sm:text-[11px] font-bold whitespace-nowrap">
+                <div
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg bg-sage/20 border border-sage/55 text-sage-bright text-[10px] sm:text-[11px] font-bold whitespace-nowrap"
+                  title="Pure Sequence verified — Wildcard Joker unlocked"
+                >
                   <CheckCircle2 className="w-3 h-3 text-sage-bright shrink-0" />
                   <span>Joker Unlocked</span>
                 </div>
-              ) : jokerUnlockPending ? (
-                <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brass/20 border border-brass/60 text-brass-bright text-[10px] sm:text-[11px] font-bold animate-pulse whitespace-nowrap">
-                  <KeyRound className="w-3 h-3 shrink-0" />
-                  <span>
-                    Verifying ({jokerUnlockPending.verifierUsername})...
-                  </span>
-                </div>
               ) : (
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={handleRequestJokerUnlockClick}
-                    disabled={
-                      !isPlaying ||
-                      Boolean(myPlayer?.hasDropped) ||
-                      isHoldingFourteenCards ||
-                      selectedCardIds.length < 3
-                    }
-                    title={
-                      isHoldingFourteenCards
-                        ? "Discard down to 13 cards first to unlock the Joker"
-                        : selectedCardIds.length < 3
-                        ? "Select 3+ cards forming a Pure Sequence to unlock the Closed Joker"
-                        : "Send selected Pure Sequence for verification to unlock Wildcard Joker"
-                    }
-                    className={`flex items-center gap-1 px-2.5 py-1 mobile-landscape:px-2 mobile-landscape:py-0.5 rounded-lg text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-extrabold transition whitespace-nowrap ${
-                      isPlaying &&
-                      !myPlayer?.hasDropped &&
-                      !isHoldingFourteenCards &&
-                      selectedCardIds.length >= 3
-                        ? "bg-brass text-canvas shadow-md shadow-black/45 animate-pulse"
-                        : "bg-brass/10 text-brass-bright/60 border border-brass/25 cursor-not-allowed"
-                    }`}
-                  >
-                    <KeyRound className="w-3 h-3 shrink-0" />
-                    <span>Show Pure Life to Unlock Joker</span>
-                  </button>
-                  {isPlaying &&
-                    !myPlayer?.hasDropped &&
-                    totalHandCardCount === 14 && (
-                      <span
-                        className="hidden sm:inline-block mobile-landscape:hidden px-1.5 py-0.5 rounded-md bg-brass/15 border border-brass/35 text-brass-bright text-[9px] font-bold whitespace-nowrap"
-                        title="Discard down to 13 cards first to unlock the Joker"
-                      >
-                        Discard to 13 cards first
-                      </span>
-                    )}
+                <div
+                  className="hidden md:flex items-center gap-1 px-2 py-1 rounded-lg bg-surface/75 border border-ink/15 text-ink-muted text-[10px] sm:text-[11px] font-bold whitespace-nowrap"
+                  title="Hold a Pure Sequence at 13 cards (initial deal or after discarding) and the server unlocks the Wildcard Joker automatically"
+                >
+                  <span>Joker Locked</span>
                 </div>
               )}
             </>

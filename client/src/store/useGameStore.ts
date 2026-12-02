@@ -4,7 +4,6 @@ import {
   ChatBubble,
   FeltTheme,
   GameMode,
-  JokerUnlockRequestPayload,
   LobbyPlayer,
   PokerFaceState,
   PokerFaceVibe,
@@ -48,17 +47,6 @@ interface GameStoreState {
   error: string | null;
   kickedMessage: string | null;
   pendingInvite: RoomInvite | null;
-  pendingJokerVerifyRequest: JokerUnlockRequestPayload | null;
-  jokerUnlockPending: {
-    requestId: string;
-    verifierUsername: string;
-    expiresAt: number;
-  } | null;
-  jokerUnlockNotice: {
-    id: number;
-    unlocked: boolean;
-    message: string;
-  } | null;
   roomSettingsOverride: {
     roomCode: string;
     gameMode: GameMode;
@@ -88,17 +76,6 @@ interface GameStoreState {
   setKickedMessage: (msg: string | null) => void;
   setPendingInvite: (invite: RoomInvite | null) => void;
   clearPendingInvite: () => void;
-  setPendingJokerVerifyRequest: (req: JokerUnlockRequestPayload | null) => void;
-  setJokerUnlockPending: (
-    pending: {
-      requestId: string;
-      verifierUsername: string;
-      expiresAt: number;
-    } | null
-  ) => void;
-  setJokerUnlockNotice: (
-    notice: { id: number; unlocked: boolean; message: string } | null
-  ) => void;
   setRoomSettingsOverride: (
     override: { roomCode: string; gameMode: GameMode; targetPoints: number } | null
   ) => void;
@@ -148,9 +125,6 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   error: null,
   kickedMessage: null,
   pendingInvite: null,
-  pendingJokerVerifyRequest: null,
-  jokerUnlockPending: null,
-  jokerUnlockNotice: null,
   roomSettingsOverride: null,
   isMuted: false,
   feltTheme: readInitialFeltTheme(),
@@ -316,12 +290,6 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   setPendingInvite: (invite) => set({ pendingInvite: invite }),
 
   clearPendingInvite: () => set({ pendingInvite: null }),
-
-  setPendingJokerVerifyRequest: (req) => set({ pendingJokerVerifyRequest: req }),
-
-  setJokerUnlockPending: (pending) => set({ jokerUnlockPending: pending }),
-
-  setJokerUnlockNotice: (notice) => set({ jokerUnlockNotice: notice }),
 
   setRoomSettingsOverride: (override) => set({ roomSettingsOverride: override }),
 
@@ -650,9 +618,6 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       privateHand: [],
       selectedCardIds: [],
       handGroups: [],
-      pendingJokerVerifyRequest: null,
-      jokerUnlockPending: null,
-      jokerUnlockNotice: null,
       showDeclareModal: false,
       declareCardId: null,
     }),
@@ -669,9 +634,6 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       isLobbySynced: false,
       error: null,
       kickedMessage: null,
-      pendingJokerVerifyRequest: null,
-      jokerUnlockPending: null,
-      jokerUnlockNotice: null,
       roomSettingsOverride: null,
       chatMessages: [],
       activeChatBubbles: {},

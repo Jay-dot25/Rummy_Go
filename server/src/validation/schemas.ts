@@ -128,6 +128,7 @@ export const createRoomSchema = z.object({
   maxPlayers: optionalFiniteInt(2, 6, "maxPlayers"),
   roundCount: optionalFiniteInt(1, 20, "roundCount"),
   entryPoints: optionalFiniteInt(40, 500, "entryPoints"),
+  deckCount: optionalFiniteInt(1, 3, "deckCount"),
   turnTimerSeconds: optionalFiniteInt(15, 120, "turnTimerSeconds"),
   turnTimeLimitSeconds: optionalFiniteInt(15, 120, "turnTimeLimitSeconds"),
   password: z
@@ -210,15 +211,6 @@ export const socketDiscardCardsSchema = z
       message: "Provide cardId or cardIds to discard",
     }
   );
-
-export const socketRequestJokerUnlockSchema = z.object({
-  cardIds: z
-    .array(z.string().trim().min(1).max(64), {
-      message: "cardIds must be an array of card IDs",
-    })
-    .min(1, "Select at least one card to verify a Pure Sequence")
-    .max(14, "Too many cards provided"),
-});
 
 export const socketPokerFaceUpdateSchema = z.object({
   roomCode: z.string().trim().max(16).optional(),

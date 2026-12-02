@@ -75,6 +75,10 @@ export const VideoTile: React.FC<VideoTileProps> = ({
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const chatBubble = useGameStore((s) => s.activeChatBubbles[player.id]);
+  const closedJokerMode = useGameStore(
+    (s) => s.gameState?.gameMode === "CLOSED_JOKER"
+  );
+  const showJokerSeenDot = closedJokerMode && player.jokerUnlocked === true;
   const isOffline = player.connectionStatus === "DISCONNECTED";
   const hasLiveVideo = Boolean(videoTrack && !isOffline);
 
@@ -266,7 +270,7 @@ export const VideoTile: React.FC<VideoTileProps> = ({
             className={`w-full h-full object-cover ${isSelf ? "scale-x-[-1]" : ""}`}
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center bg-canvas pb-4 mobile-landscape:pb-2">
+          <div className="w-full h-full flex flex-col items-center justify-center bg-canvas">
             <div className="w-9 h-9 sm:w-12 sm:h-12 mobile-landscape:w-6 mobile-landscape:h-6 rounded-full bg-surface-2 border-2 border-brass-deep/80 ring-2 ring-brass/25 shadow-[0_0_16px_rgba(0,0,0,0.45)] flex items-center justify-center">
               <span className="font-display text-xs sm:text-sm mobile-landscape:text-[9px] font-bold tracking-wider text-brass-bright">
                 {initials}
@@ -301,6 +305,14 @@ export const VideoTile: React.FC<VideoTileProps> = ({
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true" className="w-2 h-3 sm:w-2.5 sm:h-3.5 opacity-90"><rect x="5" y="2.5" width="14" height="19" rx="2.4"/><path d="M9.5 9.5h5M9.5 13h3.5"/></svg>
               <span>{player.cardCount}</span>
             </span>
+          )}
+          {showJokerSeenDot && (
+            <span
+              className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-red-500 ring-1 ring-black/60 shadow-[0_0_6px_rgba(239,68,68,0.75)]"
+              title="Saw Joker"
+              aria-label="Saw Joker"
+              role="img"
+            />
           )}
         </div>
 
@@ -339,7 +351,7 @@ export const VideoTile: React.FC<VideoTileProps> = ({
 
         {/* LIVE POKER FACE VIBE PILL (only when camera is live & Poker Face is active; clear of top/bottom bars) */}
         {activePokerFaceMeta && (
-          <div className="absolute bottom-[23px] sm:bottom-[27px] mobile-landscape:bottom-[17px] left-1.5 mobile-landscape:left-1 max-w-[calc(100%-12px)] z-10 pointer-events-none">
+          <div className="absolute bottom-[22px] sm:bottom-[24px] mobile-landscape:bottom-[18px] left-1.5 mobile-landscape:left-1 max-w-[calc(100%-12px)] z-10 pointer-events-none">
             <span
               className={`inline-flex items-center gap-1 max-w-full truncate px-1.5 py-0.5 rounded-full border text-[8px] sm:text-[9px] mobile-landscape:text-[7px] font-bold tracking-tight leading-none transition-all duration-300 ${activePokerFaceMeta.pillClass}`}
               title={`Live Poker Face: ${activePokerFaceMeta.label}`}
@@ -350,44 +362,42 @@ export const VideoTile: React.FC<VideoTileProps> = ({
           </div>
         )}
 
-        {/* BOTTOM GRADIENT BAR: Truncated Name + Gold Points Pill + Status Pills */}
-        <div className="absolute bottom-0 inset-x-0 bg-surface-2 px-2.5 pb-1.5 pt-3.5 mobile-landscape:px-2 mobile-landscape:pb-1 mobile-landscape:pt-2 z-10">
-          <div className="flex items-center justify-between gap-1.5 leading-none">
-            <div className="flex items-center gap-1 min-w-0">
-              <span className="truncate text-[10px] sm:text-xs mobile-landscape:text-[9px] font-bold text-ink drop-shadow">
-                {player.username}
-                {isSelf ? " (You)" : ""}
+        {/* BOTTOM CORNERS: tiny floating name + points directly over the video (no opaque bar) */}
+        <div className="pointer-events-none absolute inset-x-1.5 bottom-1 mobile-landscape:bottom-0.5 z-10 flex items-end justify-between gap-1.5 leading-none">
+          <div className="flex items-center gap-1 min-w-0">
+            <span className="truncate max-w-[68px] sm:max-w-[120px] mobile-landscape:max-w-[76px] text-[10px] sm:text-[11px] mobile-landscape:text-[9px] font-bold text-white tile-name-text">
+              {player.username}
+              {isSelf ? " (You)" : ""}
+            </span>
+            {player.isEliminated && (
+              <span className="shrink-0 px-1 py-0.5 rounded bg-clay/95 text-ink text-[7px] sm:text-[8px] font-black uppercase tracking-wider leading-none">
+                ELIMINATED
               </span>
-              {player.isEliminated && (
-                <span className="shrink-0 px-1 py-0.5 rounded bg-clay/95 text-ink text-[7px] sm:text-[8px] font-black uppercase tracking-wider leading-none">
-                  ELIMINATED
+            )}
+            {!player.isEliminated && isOffline && (
+              <span className="shrink-0 inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-clay-deep/90 text-ink text-[7px] sm:text-[8px] font-black uppercase tracking-wider leading-none">
+                <WifiOff className="w-2 h-2" />
+                <span>
+                  OFFLINE
+                  {typeof player.offlineTurnsMissed === "number" &&
+                  player.offlineTurnsMissed > 0
+                    ? ` ${Math.min(2, player.offlineTurnsMissed)}/2`
+                    : ""}
                 </span>
-              )}
-              {!player.isEliminated && isOffline && (
-                <span className="shrink-0 inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-clay-deep/90 text-ink text-[7px] sm:text-[8px] font-black uppercase tracking-wider leading-none">
-                  <WifiOff className="w-2 h-2" />
-                  <span>
-                    OFFLINE
-                    {typeof player.offlineTurnsMissed === "number" &&
-                    player.offlineTurnsMissed > 0
-                      ? ` ${Math.min(2, player.offlineTurnsMissed)}/2`
-                      : ""}
-                  </span>
-                </span>
-              )}
-              {!player.isEliminated && !isOffline && player.hasDropped && (
-                <span className="shrink-0 px-1 py-0.5 rounded bg-brass-deep text-brass-bright text-[7px] sm:text-[8px] font-black uppercase leading-none">
-                  DROPPED
-                </span>
-              )}
-            </div>
-
-            {!hideCardCount && (
-              <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-brass/20 border border-brass-deep/50 text-brass-bright text-[9px] sm:text-[10px] mobile-landscape:text-[8px] font-mono font-bold leading-none">
-                {player.score} pts
+              </span>
+            )}
+            {!player.isEliminated && !isOffline && player.hasDropped && (
+              <span className="shrink-0 px-1 py-0.5 rounded bg-brass-deep/95 text-brass-bright text-[7px] sm:text-[8px] font-black uppercase leading-none">
+                DROPPED
               </span>
             )}
           </div>
+
+          {!hideCardCount && (
+            <span className="shrink-0 text-[10px] sm:text-[11px] mobile-landscape:text-[9px] font-mono font-bold text-brass-bright tile-name-text">
+              {player.score} pts
+            </span>
+          )}
         </div>
       </div>
     </div>

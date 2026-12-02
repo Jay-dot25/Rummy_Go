@@ -99,6 +99,49 @@ export class Evaluator {
     return this.checkConsecutive(cards, false) || this.checkConsecutive(cards, true);
   }
 
+  /**
+   * Scans an entire hand (e.g. 13 cards) and returns true when ANY subset of
+   * natural cards forms a Pure Sequence (3+ consecutive same-suit cards, no
+   * jokers substituting). Wild Jokers count as natural cards of their printed
+   * suit & rank. Ace is recognised low (A-2-3) and high (Q-K-A).
+   */
+  public static hasPureSequenceInHand(cards: Card[]): boolean {
+    if (!Array.isArray(cards) || cards.length < 3) return false;
+
+    const natural = cards.filter(
+      (c) =>
+        !c.isPrintedJoker &&
+        c.rank !== "PRINTED_JOKER" &&
+        c.suit !== "JOKER" &&
+        RANK_ORDER[c.rank] !== undefined
+    );
+
+    const suits = new Set(natural.map((c) => c.suit));
+    for (const suit of suits) {
+      const suitCards = natural.filter((c) => c.suit === suit);
+      // Ace low pass and Ace high pass
+      for (const aceHigh of [false, true]) {
+        const values = suitCards
+          .map((c) => (c.rank === "A" && aceHigh ? 14 : RANK_ORDER[c.rank]))
+          .sort((a, b) => a - b);
+        let run = 1;
+        for (let i = 1; i < values.length; i++) {
+          const diff = values[i] - values[i - 1];
+          if (diff === 1) {
+            run += 1;
+            if (run >= 3) return true;
+          } else if (diff === 0) {
+            // Duplicate rank does not extend nor break a run
+            continue;
+          } else {
+            run = 1;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
   private static checkConsecutive(cards: Card[], aceHigh: boolean): boolean {
     const values = cards
       .map((c) => {

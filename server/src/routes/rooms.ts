@@ -62,6 +62,7 @@ export function createRoomsRouter(roomManager?: RoomManager): Router {
           targetPoints?: number;
           gameMode?: GameMode;
           entryPoints?: number;
+          deckCount?: number;
           turnTimerSeconds?: number;
           turnTimeLimitSeconds?: number;
           password?: string;
@@ -78,6 +79,13 @@ export function createRoomsRouter(roomManager?: RoomManager): Router {
         const maxPlayers = body.maxPlayers ?? 6;
         const roundCount = body.roundCount ?? 1;
         const entryPoints = body.entryPoints ?? 80;
+        // Deck count: host choice wins; smart default by capacity (2P->1 / 3-4P->2 / 5-6P->3).
+        // 13-card modes with 4+ players always get >= 2 decks so the deal never runs short.
+        const smartDeckCount = maxPlayers <= 2 ? 1 : maxPlayers <= 4 ? 2 : 3;
+        let deckCount = body.deckCount ?? smartDeckCount;
+        if (gameMode !== "LEAST_COUNT" && maxPlayers >= 4 && deckCount < 2) {
+          deckCount = 2;
+        }
 
         let roomCode = generateRoomCode();
         // Ensure uniqueness
@@ -104,6 +112,7 @@ export function createRoomsRouter(roomManager?: RoomManager): Router {
 
         if (roomManager) {
           roomManager.setRoomTurnTimeLimit(room.roomCode, turnTimeLimitSeconds);
+          roomManager.setRoomDeckCount(room.roomCode, deckCount);
         }
 
         const inviteUrl = `${config.clientUrl}/room/${roomCode}`;
@@ -119,6 +128,7 @@ export function createRoomsRouter(roomManager?: RoomManager): Router {
             targetPoints: room.targetPoints ?? targetPoints,
             gameMode: normalizeGameMode(room.gameMode ?? gameMode),
             entryPoints: room.entryPoints,
+            deckCount,
             turnTimeLimitSeconds,
             hasPassword: Boolean(room.passwordHash),
             hostId: room.hostId,

@@ -1,8 +1,8 @@
 /**
  * Comprehensive Unit & Integration Tests for:
  *  - Part 1: Room Creation & Mode Selection (POOL_RUMMY | CLOSED_JOKER | LEAST_COUNT)
- *  - Part 2: CLOSED_JOKER (Server-authoritative hidden joker, Pure Life 10s verification,
- *            Accept/Reject/Timeout Evaluator enforcement, Open Pile Joker pickup unlock/lock)
+ *  - Part 2: CLOSED_JOKER (Server-authoritative hidden joker, Pure Sequence AUTO-VERIFY at
+ *            deal & on 13-card discard — no peer approval, Open Pile Joker pickup unlock/lock)
  *  - Part 3: LEAST_COUNT (7-card deal, exact point values, Rule A matching multi-discard &
  *            0-card auto-show, Rule B MUST_DRAW from Closed Deck w/ reshuffle or previousOpenCard
  *            including Jokers, Valid/Tied/False Show scoring, Pool 101/201 elimination)
@@ -65,6 +65,26 @@ function addTestPlayers(game, count) {
   }
 }
 
+// Deterministic 13-card hand of a single rank (no possible Pure Sequence) and a
+// full unlock-state reset — makes CLOSED_JOKER "locked" assertions flake-proof
+// regardless of the cryptographically random deal.
+function junkHand(prefix, count = 13) {
+  const suits = ["CLUBS", "DIAMONDS", "HEARTS", "SPADES"];
+  const hand = [];
+  for (let i = 0; i < count; i++) {
+    hand.push(mkCard(suits[i % 4], "9", { id: `${prefix}_JUNK_${i}` }));
+  }
+  return hand;
+}
+
+function forceJunkHands(game) {
+  for (const p of game.players.values()) {
+    p.hand = junkHand(p.id, 13);
+  }
+  game.jokerUnlockedPlayerIds.clear();
+  game.jokerRevealedToAll = false;
+}
+
 function waitForEvent(socket, eventName, predicate = () => true, timeoutMs = 4000) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -94,6 +114,7 @@ test("CLOSED_JOKER: wildJoker is server-masked for locked players with zero leak
   });
   addTestPlayers(game, 3);
   game.startRound();
+  forceJunkHands(game);
 
   // Pick a deterministic wildRank = "7" and inject a 7♠ into p1's hand & open discard pile
   game.wildJoker = mkCard("HEARTS", "7", { id: "WJ_7H", isWildJoker: true });
@@ -127,108 +148,160 @@ test("CLOSED_JOKER: wildJoker is server-masked for locked players with zero leak
   game.stopTimer();
 });
 
-test("CLOSED_JOKER: Pure Life unlock — Accept valid Pure Sequence unlocks ONLY requester; Accept invalid still fails via server Evaluator", () => {
-  const requests = [];
-  const results = [];
-  const game = new Game("g_cj_accept", "r_cj_accept", "CJACPT", {
+test("CLOSED_JOKER: Pure Sequence on initial deal auto-unlocks at round start (no peer approval)", () => {
+  const game = new Game("g_cj_deal_unlock", "r_cj_deal_unlock", "CJDEAL", {
     gameMode: "CLOSED_JOKER",
     targetPoints: 101,
     tossDurationMs: 0,
-    jokerUnlockTimeoutMs: 10000,
-    onJokerUnlockRequest: (req) => requests.push(req),
-    onJokerUnlockResult: (res) => results.push(res),
   });
-  addTestPlayers(game, 3);
-  game.startRound();
+  addTestPlayers(game, 2);
 
-  game.wildJoker = mkCard("DIAMONDS", "9", { id: "WJ_9D", isWildJoker: true });
-  game.wildRank = "9";
+  // Deterministic deal: p1 is dealt a Pure Sequence; p2 is dealt only rank-9 junk
+  const { Deck } = require("../dist/engine/Deck");
+  const originalDeal = Deck.prototype.deal;
+  const suits = ["CLUBS", "DIAMONDS", "HEARTS", "SPADES"];
+  Deck.prototype.deal = function () {
+    const p1 = [
+      mkCard("SPADES", "4", { id: "D_PURE_4S" }),
+      mkCard("SPADES", "5", { id: "D_PURE_5S" }),
+      mkCard("SPADES", "6", { id: "D_PURE_6S" }),
+    ];
+    for (let i = 0; i < 10; i++) {
+      p1.push(mkCard(suits[i % 4], "9", { id: `D_P1_JUNK_${i}` }));
+    }
+    const p2 = [];
+    for (let i = 0; i < 13; i++) {
+      p2.push(mkCard(suits[i % 4], "9", { id: `D_P2_JUNK_${i}` }));
+    }
+    return { hands: [p1, p2] };
+  };
+  try {
+    game.startRound();
+  } finally {
+    Deck.prototype.deal = originalDeal;
+  }
 
-  // Give p1 both a valid Pure Sequence (4♠,5♠,6♠) and an invalid sequence (2♥, 8♣, Printed Joker)
-  const p1 = game.players.get("p1");
-  const pure1 = mkCard("SPADES", "4", { id: "PURE_4S" });
-  const pure2 = mkCard("SPADES", "5", { id: "PURE_5S" });
-  const pure3 = mkCard("SPADES", "6", { id: "PURE_6S" });
-  const bad1 = mkCard("HEARTS", "2", { id: "BAD_2H" });
-  const bad2 = mkCard("CLUBS", "8", { id: "BAD_8C" });
-  const bad3 = mkCard("JOKER", "PRINTED_JOKER", { id: "BAD_PJ", isPrintedJoker: true });
-  const p1Wild = mkCard("HEARTS", "9", { id: "P1_9H", isWildJoker: true });
-  p1.hand = [pure1, pure2, pure3, bad1, bad2, bad3, p1Wild, ...p1.hand.slice(7)];
-
-  // 1) Invalid sequence: verifier maliciously clicks ACCEPT -> server Evaluator MUST reject!
-  const invalidReq = game.requestJokerUnlock("p1", ["BAD_2H", "BAD_8C", "BAD_PJ"]);
-  assert.strictEqual(requests.length, 1);
-  assert.notStrictEqual(invalidReq.verifierId, "p1");
-  const invalidRes = game.resolveJokerUnlock(invalidReq.requestId, invalidReq.verifierId, "ACCEPT");
-  assert.strictEqual(invalidRes.unlocked, false);
-  assert.match(invalidRes.reason, /Not a valid Pure Sequence/i);
-  assert.strictEqual(game.getPublicStateForPlayer("p1").wildJoker, null);
-  assert.strictEqual(game.getPublicStateForPlayer("p1").wildJokerHidden, true);
-
-  // 2) Valid Pure Sequence: verifier clicks ACCEPT -> p1 unlocks, p2/p3 stay locked!
-  const validReq = game.requestJokerUnlock("p1", ["PURE_4S", "PURE_5S", "PURE_6S"]);
-  const validRes = game.resolveJokerUnlock(validReq.requestId, validReq.verifierId, "ACCEPT");
-  assert.strictEqual(validRes.unlocked, true);
-  assert.strictEqual(validRes.jokerRevealedToAll, false);
-
+  // p1 auto-unlocked at deal (sees joker + is flagged publicly); p2 stays locked
   const p1State = game.getPublicStateForPlayer("p1");
-  assert.strictEqual(p1State.wildJokerHidden, false);
-  assert.strictEqual(p1State.wildJoker.id, "WJ_9D");
-  assert.strictEqual(p1State.wildRank, "9");
-  const p1HandCard9 = game.getPrivateHandForPlayer("p1").find((c) => c.id === "P1_9H");
-  assert.strictEqual(p1HandCard9.isWildJoker, true, "Unlocked player sees real wild flag on private hand");
-
   const p2State = game.getPublicStateForPlayer("p2");
-  assert.strictEqual(p2State.wildJoker, null, "Still-locked opponent MUST NOT see wildJoker");
+  assert.strictEqual(p1State.wildJokerHidden, false, "Pure Sequence on deal MUST auto-unlock the Wildcard Joker");
+  assert.ok(p1State.wildJoker !== null);
+  assert.strictEqual(
+    p1State.players.find((p) => p.id === "p1").jokerUnlocked,
+    true,
+    "Public player state MUST expose jokerUnlocked: true for the auto-unlocked player"
+  );
   assert.strictEqual(p2State.wildJokerHidden, true);
+  assert.strictEqual(p2State.wildJoker, null);
+  assert.strictEqual(
+    p2State.players.find((p) => p.id === "p2").jokerUnlocked,
+    false
+  );
+  assert.strictEqual(
+    p2State.players.find((p) => p.id === "p1").jokerUnlocked,
+    true,
+    "Opponents MUST see the unlocked player's jokerUnlocked flag (red dot source)"
+  );
+
+  // p1's private hand carries the real wild-joker flags
+  const p1Private = game.getPrivateHandForPlayer("p1");
+  assert.strictEqual(p1Private.length, 13);
 
   game.stopTimer();
 });
 
-test("CLOSED_JOKER: Pure Life unlock — Verifier REJECT on valid Pure Sequence still unlocks via server Evaluator; Timeout auto-evaluates", async () => {
-  const results = [];
-  const game = new Game("g_cj_rej", "r_cj_rej", "CJREJT", {
+test("CLOSED_JOKER: completing a Pure Sequence auto-unlocks after discarding down to 13 cards (no peer approval)", () => {
+  const game = new Game("g_cj_auto_unlock", "r_cj_auto_unlock", "CJAUTO", {
     gameMode: "CLOSED_JOKER",
     targetPoints: 101,
     tossDurationMs: 0,
-    jokerUnlockTimeoutMs: 90,
-    onJokerUnlockResult: (res) => results.push(res),
   });
-  addTestPlayers(game, 2);
+  addTestPlayers(game, 3);
   game.startRound();
+  forceJunkHands(game);
 
   game.wildJoker = mkCard("CLUBS", "Q", { id: "WJ_QC", isWildJoker: true });
   game.wildRank = "Q";
 
-  const p1 = game.players.get("p1");
-  p1.hand[0] = mkCard("HEARTS", "A", { id: "P1_AH" });
-  p1.hand[1] = mkCard("HEARTS", "2", { id: "P1_2H" });
-  p1.hand[2] = mkCard("HEARTS", "3", { id: "P1_3H" });
+  const activeId = game.getCurrentTurnPlayerId();
+  const pl = game.players.get(activeId);
+  pl.hand[0] = mkCard("SPADES", "4", { id: "A_4S" });
+  pl.hand[1] = mkCard("SPADES", "5", { id: "A_5S" });
+  pl.hand[2] = mkCard("SPADES", "6", { id: "A_6S" });
+  pl.hand[3] = mkCard("DIAMONDS", "9", { id: "A_9D" }); // discard bait
+  game.discardPile.push(mkCard("SPADES", "7", { id: "OPEN_7S" }));
 
-  // Verifier clicks REJECT on a valid Pure Sequence -> server Evaluator overrides & unlocks!
-  const req1 = game.requestJokerUnlock("p1", ["P1_AH", "P1_2H", "P1_3H"]);
-  const res1 = game.resolveJokerUnlock(req1.requestId, req1.verifierId, "REJECT");
-  assert.strictEqual(res1.unlocked, true);
-  assert.strictEqual(game.getPublicStateForPlayer("p1").wildJokerHidden, false);
+  // Draw a 14th card -> STILL locked (unlock only at 13 cards)
+  game.drawCard(activeId, "CLOSED");
+  assert.strictEqual(pl.hand.length, 14);
+  assert.strictEqual(game.jokerUnlockedPlayerIds.has(activeId), false, "No unlock while holding 14 cards");
+  assert.strictEqual(game.getPublicStateForPlayer(activeId).wildJokerHidden, true);
 
-  // Player 2 submits valid Pure Sequence and verifier does NOT respond -> 90ms timeout auto-unlocks!
-  const p2 = game.players.get("p2");
-  p2.hand[0] = mkCard("DIAMONDS", "J", { id: "P2_JD" });
-  p2.hand[1] = mkCard("DIAMONDS", "Q", { id: "P2_QD", isWildJoker: true });
-  p2.hand[2] = mkCard("DIAMONDS", "K", { id: "P2_KD" });
+  // Discard back down to 13 cards -> server auto-verifies -> Wildcard Joker unlocked
+  game.discardCard(activeId, "A_9D");
+  assert.strictEqual(pl.hand.length, 13);
+  assert.strictEqual(game.jokerUnlockedPlayerIds.has(activeId), true, "Pure Sequence at 13 cards MUST auto-unlock");
 
-  game.requestJokerUnlock("p2", ["P2_JD", "P2_QD", "P2_KD"]);
-  await new Promise((r) => setTimeout(r, 170));
-
-  assert.strictEqual(results.length, 2);
-  assert.strictEqual(results[1].requesterId, "p2");
-  assert.strictEqual(results[1].unlocked, true);
+  const unlockedView = game.getPublicStateForPlayer(activeId);
+  assert.strictEqual(unlockedView.wildJokerHidden, false);
+  assert.ok(unlockedView.wildJoker !== null);
   assert.strictEqual(
-    results[1].jokerRevealedToAll,
-    true,
-    "Once all active players unlock, jokerRevealedToAll MUST become true"
+    unlockedView.players.find((p) => p.id === activeId).jokerUnlocked,
+    true
   );
-  assert.strictEqual(game.getPublicStateForPlayer("p2").jokerRevealedToAll, true);
+
+  // Every opponent stays locked and cannot see the joker
+  const opponentId = game.turnOrder.find((id) => id !== activeId);
+  const opponentView = game.getPublicStateForPlayer(opponentId);
+  assert.strictEqual(opponentView.wildJokerHidden, true);
+  assert.strictEqual(opponentView.wildJoker, null);
+  assert.strictEqual(
+    opponentView.players.find((p) => p.id === activeId).jokerUnlocked,
+    true,
+    "Opponents see the unlocked player flagged (red dot) without seeing the joker"
+  );
+
+  game.stopTimer();
+});
+
+test("CLOSED_JOKER: once every active player auto-unlocks, jokerRevealedToAll flips true", () => {
+  const game = new Game("g_cj_reveal_all", "r_cj_reveal_all", "CJRVALL", {
+    gameMode: "CLOSED_JOKER",
+    targetPoints: 101,
+    tossDurationMs: 0,
+  });
+  addTestPlayers(game, 2);
+  game.startRound();
+  forceJunkHands(game);
+
+  game.wildJoker = mkCard("CLUBS", "Q", { id: "WJ_QC", isWildJoker: true });
+  game.wildRank = "Q";
+
+  const firstId = game.getCurrentTurnPlayerId();
+  const secondId = game.turnOrder.find((id) => id !== firstId);
+  const fh = game.players.get(firstId).hand;
+  fh[0] = mkCard("HEARTS", "A", { id: "F_AH" });
+  fh[1] = mkCard("HEARTS", "2", { id: "F_2H" });
+  fh[2] = mkCard("HEARTS", "3", { id: "F_3H" });
+  fh[3] = mkCard("CLUBS", "8", { id: "F_8C" });
+  const sh = game.players.get(secondId).hand;
+  sh[0] = mkCard("DIAMONDS", "J", { id: "S_JD" });
+  sh[1] = mkCard("DIAMONDS", "Q", { id: "S_QD", isWildJoker: true }); // natural Q, valid in pure sequence
+  sh[2] = mkCard("DIAMONDS", "K", { id: "S_KD" });
+  sh[3] = mkCard("CLUBS", "8", { id: "S_8C" });
+
+  game.drawCard(firstId, "CLOSED");
+  game.discardCard(firstId, "F_8C");
+  assert.strictEqual(game.jokerRevealedToAll, false, "One of two unlocked must NOT reveal to all");
+  assert.strictEqual(game.getPublicStateForPlayer(secondId).wildJokerHidden, true);
+
+  game.drawCard(secondId, "CLOSED");
+  game.discardCard(secondId, "S_8C");
+  assert.strictEqual(game.jokerRevealedToAll, true, "All active players unlocked => jokerRevealedToAll");
+  const st = game.getPublicStateForPlayer(secondId);
+  assert.strictEqual(st.jokerRevealedToAll, true);
+  assert.strictEqual(st.wildJokerHidden, false);
+  assert.ok(st.wildJoker !== null);
 
   game.stopTimer();
 });
@@ -241,6 +314,7 @@ test("CLOSED_JOKER: Open Pile Joker pickup is ALLOWED until jokerRevealedToAll =
   });
   addTestPlayers(game, 2);
   game.startRound();
+  forceJunkHands(game);
 
   game.wildJoker = mkCard("SPADES", "5", { id: "WJ_5S", isWildJoker: true });
   game.wildRank = "5";
@@ -280,15 +354,19 @@ test("CLOSED_JOKER: Open Pile Joker pickup is ALLOWED until jokerRevealedToAll =
   const nonJoker2 = game.players.get(secondId).hand.find((c) => !c.isPrintedJoker && c.rank !== "5");
   game.discardCard(secondId, nonJoker2.id);
 
-  // Now unlock BOTH players -> jokerRevealedToAll becomes true!
+  // Now unlock BOTH players via deal-time auto-verify rules: draw, then discard with a Pure
+  // Sequence in hand (it is firstId's turn again after the draw/discard cycle above).
   for (const pid of [firstId, secondId]) {
     const pl = game.players.get(pid);
     pl.hand[0] = mkCard("CLUBS", "2", { id: `${pid}_2C` });
     pl.hand[1] = mkCard("CLUBS", "3", { id: `${pid}_3C` });
     pl.hand[2] = mkCard("CLUBS", "4", { id: `${pid}_4C` });
-    const req = game.requestJokerUnlock(pid, [`${pid}_2C`, `${pid}_3C`, `${pid}_4C`]);
-    game.resolveJokerUnlock(req.requestId, req.verifierId, "ACCEPT");
+    pl.hand[3] = mkCard("DIAMONDS", "8", { id: `${pid}_8D` }); // discard bait
   }
+  game.drawCard(firstId, "CLOSED");
+  game.discardCard(firstId, `${firstId}_8D`);
+  game.drawCard(secondId, "CLOSED");
+  game.discardCard(secondId, `${secondId}_8D`);
   assert.strictEqual(game.jokerRevealedToAll, true);
 
   // Put another discarded Wildcard Joker on top of Open Pile -> MUST NOW BE LOCKED!
@@ -310,7 +388,7 @@ test("CLOSED_JOKER: Open Pile Joker pickup is ALLOWED until jokerRevealedToAll =
   game.stopTimer();
 });
 
-test("CLOSED_JOKER: requestJokerUnlock() fails when holding 14 cards and succeeds once discarded down to 13 cards", () => {
+test("CLOSED_JOKER: Joker stays locked at 14 cards; auto-unlocks once discarded down to 13", () => {
   const game = new Game("g_cj_13only", "r_cj_13only", "CJ13C", {
     gameMode: "CLOSED_JOKER",
     targetPoints: 101,
@@ -318,6 +396,7 @@ test("CLOSED_JOKER: requestJokerUnlock() fails when holding 14 cards and succeed
   });
   addTestPlayers(game, 2);
   game.startRound();
+  forceJunkHands(game);
 
   game.wildJoker = mkCard("HEARTS", "K", { id: "WJ_KH", isWildJoker: true });
   game.wildRank = "K";
@@ -325,35 +404,30 @@ test("CLOSED_JOKER: requestJokerUnlock() fails when holding 14 cards and succeed
   const activeId = game.getCurrentTurnPlayerId();
   const activePlayer = game.players.get(activeId);
 
-  // Give active player 2 cards of a pure sequence (4♠, 5♠) and ensure 6♠ is on top of Open Pile
-  // so drawing their 14th card completes the Pure Life (4♠, 5♠, 6♠)
+  // Active player holds 4♠, 5♠ and will draw the 6♠ on top of the Open Pile to complete
+  // a Pure Sequence — but only once they discard back down to 13 cards.
   activePlayer.hand[0] = mkCard("SPADES", "4", { id: "C14_4S" });
   activePlayer.hand[1] = mkCard("SPADES", "5", { id: "C14_5S" });
-  const discardCandidate = mkCard("CLUBS", "9", { id: "C14_9C" });
-  activePlayer.hand[2] = discardCandidate;
+  activePlayer.hand[2] = mkCard("CLUBS", "9", { id: "C14_9C" });
   game.discardPile.push(mkCard("SPADES", "6", { id: "C14_6S" }));
 
-  // Draw the 14th card -> player now holds 14 cards including Pure Sequence (4♠,5♠,6♠)
+  // Draw the 14th card -> even with a Pure Sequence in hand, still locked at 14 cards
   game.drawCard(activeId, "DISCARD");
   assert.strictEqual(activePlayer.hand.length, 14);
-
-  // Attempting to unlock the Closed Joker with 14 cards MUST fail
-  assert.throws(
-    () => game.requestJokerUnlock(activeId, ["C14_4S", "C14_5S", "C14_6S"]),
-    /You can only unlock the Closed Joker when holding 13 cards \(discard first\)\./
-  );
+  assert.strictEqual(game.jokerUnlockedPlayerIds.has(activeId), false);
   assert.strictEqual(game.getPublicStateForPlayer(activeId).wildJokerHidden, true);
 
-  // Discard 1 card down to 13 cards
+  // Discard 1 card down to 13 -> auto-verify runs -> Wildcard Joker unlocked
   game.discardCard(activeId, "C14_9C");
   assert.strictEqual(activePlayer.hand.length, 13);
-
-  // Now unlocking the Closed Joker with 13 cards MUST succeed
-  const req = game.requestJokerUnlock(activeId, ["C14_4S", "C14_5S", "C14_6S"]);
-  const res = game.resolveJokerUnlock(req.requestId, req.verifierId, "ACCEPT");
-  assert.strictEqual(res.unlocked, true);
-  assert.strictEqual(game.getPublicStateForPlayer(activeId).wildJokerHidden, false);
-  assert.strictEqual(game.getPublicStateForPlayer(activeId).wildJoker.id, "WJ_KH");
+  assert.strictEqual(game.jokerUnlockedPlayerIds.has(activeId), true);
+  const st = game.getPublicStateForPlayer(activeId);
+  assert.strictEqual(st.wildJokerHidden, false);
+  assert.strictEqual(st.wildJoker.id, "WJ_KH");
+  assert.strictEqual(
+    st.players.find((p) => p.id === activeId).jokerUnlocked,
+    true
+  );
 
   game.stopTimer();
 });
@@ -742,7 +816,6 @@ test("Integration: REST room creation, Host UPDATE_ROOM_SETTINGS, CLOSED_JOKER s
   const io = new Server(server, { cors: { origin: "*" } });
   const rm = new RoomManager(io, {
     tossDurationMs: 0,
-    jokerUnlockTimeoutMs: 5000,
     roundEndAutoAdvanceMs: 60000,
   });
 
@@ -877,47 +950,92 @@ test("Integration: REST room creation, Host UPDATE_ROOM_SETTINGS, CLOSED_JOKER s
     s2.emit("TOGGLE_READY");
     await readyDone;
 
-    // Start CLOSED_JOKER game: verify BOTH sockets receive wildJoker: null & wildJokerHidden: true
-    const cjState1P = waitForEvent(s1, "GAME_STATE_UPDATE", (st) => st.status === "PLAYING");
-    const cjState2P = waitForEvent(s2, "GAME_STATE_UPDATE", (st) => st.status === "PLAYING");
-    s1.emit("START_GAME");
-    const [cjState1, cjState2] = await Promise.all([cjState1P, cjState2P]);
+    // Start CLOSED_JOKER game with a deterministic no-Pure-Sequence deal (all rank-9 cards)
+    // so both players are guaranteed locked at PLAYING — the auto-verify at deal stays silent.
+    const { Deck } = require("../dist/engine/Deck");
+    const originalDeal = Deck.prototype.deal;
+    Deck.prototype.deal = function (numPlayers, cardsPerPlayer) {
+      const suits = ["CLUBS", "DIAMONDS", "HEARTS", "SPADES"];
+      const hands = [];
+      for (let i = 0; i < numPlayers; i++) {
+        const hand = [];
+        for (let j = 0; j < cardsPerPlayer; j++) {
+          hand.push(mkCard(suits[j % 4], "9", { id: `DEALSTUB_${i}_${j}` }));
+        }
+        hands.push(hand);
+      }
+      return { hands };
+    };
+
+    let cjState1, cjState2;
+    try {
+      const cjState1P = waitForEvent(s1, "GAME_STATE_UPDATE", (st) => st.status === "PLAYING");
+      const cjState2P = waitForEvent(s2, "GAME_STATE_UPDATE", (st) => st.status === "PLAYING");
+      s1.emit("START_GAME");
+      [cjState1, cjState2] = await Promise.all([cjState1P, cjState2P]);
+    } finally {
+      Deck.prototype.deal = originalDeal;
+    }
     assert.strictEqual(cjState1.gameMode, "CLOSED_JOKER");
     assert.strictEqual(cjState1.wildJoker, null);
     assert.strictEqual(cjState1.wildJokerHidden, true);
     assert.strictEqual(cjState2.wildJoker, null);
     assert.strictEqual(cjState2.wildJokerHidden, true);
+    assert.strictEqual(
+      cjState1.players.every((p) => p.jokerUnlocked === false),
+      true,
+      "No Pure Sequence on deal => nobody unlocked"
+    );
 
-    // Inject Pure Sequence into u1's hand & run real socket unlock flow!
+    // Inject a Pure Sequence into the ACTIVE player's hand, draw a 14th card (still locked),
+    // then discard down to 13 -> server auto-verifies -> that player's joker unlocks.
     const activeCjGame = rm.getActiveGame(roomCode);
-    const p1Obj = activeCjGame.players.get(u1.id);
-    p1Obj.hand[0] = mkCard("SPADES", "2", { id: "S_PURE_2S" });
-    p1Obj.hand[1] = mkCard("SPADES", "3", { id: "S_PURE_3S" });
-    p1Obj.hand[2] = mkCard("SPADES", "4", { id: "S_PURE_4S" });
+    const activeId = activeCjGame.getCurrentTurnPlayerId();
+    const activeSock = activeId === u1.id ? s1 : s2;
+    const otherSock = activeId === u1.id ? s2 : s1;
+    const pObj = activeCjGame.players.get(activeId);
+    pObj.hand[0] = mkCard("SPADES", "2", { id: "S_PURE_2S" });
+    pObj.hand[1] = mkCard("SPADES", "3", { id: "S_PURE_3S" });
+    pObj.hand[2] = mkCard("SPADES", "4", { id: "S_PURE_4S" });
 
-    const verifyPopupP = waitForEvent(s2, "PURE_LIFE_VERIFY_REQUEST");
-    s1.emit("REQUEST_JOKER_UNLOCK", { cardIds: ["S_PURE_2S", "S_PURE_3S", "S_PURE_4S"] });
-    const verifyPopup = await verifyPopupP;
-    assert.strictEqual(verifyPopup.requesterId, u1.id);
-    assert.strictEqual(verifyPopup.verifierId, u2.id);
-    assert.strictEqual(verifyPopup.cards.length, 3);
+    const drawn14P = waitForEvent(activeSock, "GAME_STATE_UPDATE", (st) => st.status === "PLAYING" && st.players.find((p) => p.id === activeId).cardCount === 14);
+    activeSock.emit("DRAW_CARD", { source: "CLOSED" });
+    const drawn14 = await drawn14P;
+    assert.strictEqual(
+      drawn14.players.find((p) => p.id === activeId).jokerUnlocked,
+      false,
+      "Holding 14 cards must NOT unlock the joker"
+    );
+    assert.strictEqual(drawn14.wildJokerHidden, true);
 
-    // s2 accepts -> s1 receives revealed wildJoker while s2 STILL receives wildJoker: null!
-    const unlockResP = waitForEvent(s1, "JOKER_UNLOCK_RESULT");
-    const s1RevealedP = waitForEvent(s1, "GAME_STATE_UPDATE", (st) => st.wildJokerHidden === false);
-    const s2StillLockedP = waitForEvent(s2, "GAME_STATE_UPDATE", (st) => st.wildJokerHidden === true);
-    s2.emit("RESPOND_JOKER_UNLOCK", {
-      requestId: verifyPopup.requestId,
-      decision: "ACCEPT",
-    });
-    const [unlockRes, s1Revealed, s2StillLocked] = await Promise.all([
-      unlockResP,
-      s1RevealedP,
-      s2StillLockedP,
-    ]);
-    assert.strictEqual(unlockRes.unlocked, true);
-    assert.ok(s1Revealed.wildJoker !== null, "Unlocked player receives revealed wildJoker");
-    assert.strictEqual(s2StillLocked.wildJoker, null, "Locked opponent STILL receives wildJoker: null");
+    const discardTarget = pObj.hand.find(
+      (c) => !["S_PURE_2S", "S_PURE_3S", "S_PURE_4S"].includes(c.id)
+    );
+    // Wait specifically for the DISCARD broadcast (lastAction.type === "DISCARD") — it is emitted
+    // after the server-side auto-verify runs, so both masked views include any unlock.
+    const s1DiscardP = waitForEvent(s1, "GAME_STATE_UPDATE", (st) => st.lastAction?.type === "DISCARD");
+    const s2DiscardP = waitForEvent(s2, "GAME_STATE_UPDATE", (st) => st.lastAction?.type === "DISCARD");
+    activeSock.emit("DISCARD_CARD", { cardId: discardTarget.id });
+    const [s1After, s2After] = await Promise.all([s1DiscardP, s2DiscardP]);
+    const activeAfter = activeId === u1.id ? s1After : s2After;
+    const otherAfter = activeId === u1.id ? s2After : s1After;
+    assert.strictEqual(activeAfter.wildJokerHidden, false);
+    assert.ok(activeAfter.wildJoker !== null, "Auto-verified player receives revealed wildJoker");
+    assert.strictEqual(otherAfter.wildJoker, null, "Locked opponent STILL receives wildJoker: null");
+    assert.strictEqual(
+      activeAfter.players.find((p) => p.id === activeId).jokerUnlocked,
+      true
+    );
+    assert.strictEqual(
+      otherAfter.players.find((p) => p.id === activeId).jokerUnlocked,
+      true,
+      "Opponent sees the unlocked player's jokerUnlocked flag (red dot)"
+    );
+    assert.strictEqual(
+      activeAfter.players.find((p) => p.id !== activeId).jokerUnlocked,
+      false
+    );
+    assert.strictEqual(activeAfter.jokerRevealedToAll, false);
 
     // 3) Create a second room for LEAST_COUNT end-to-end socket gameplay!
     const lcCreateRes = await fetch(`${baseUrl}/api/rooms/create`, {
@@ -963,24 +1081,24 @@ test("Integration: REST room creation, Host UPDATE_ROOM_SETTINGS, CLOSED_JOKER s
     // Play a non-matching discard via DISCARD_CARDS -> enters MUST_DRAW -> draw CLOSED -> opponent calls SHOW!
     const lcGame = rm.getActiveGame(lcCode);
     const activeTurnId = lcStartState.currentTurnPlayerId;
-    const activeSock = activeTurnId === u1.id ? s1 : s2;
-    const otherSock = activeTurnId === u1.id ? s2 : s1;
+    const lcActiveSock = activeTurnId === u1.id ? s1 : s2;
+    const lcOtherSock = activeTurnId === u1.id ? s2 : s1;
     const activeHand = lcGame.players.get(activeTurnId).hand;
     const nonMatching = activeHand.find((c) => c.rank !== lcStartState.topDiscardCard.rank);
     assert.ok(nonMatching);
 
-    const mustDrawP = waitForEvent(activeSock, "GAME_STATE_UPDATE", (st) => st.turnPhase === "MUST_DRAW");
-    activeSock.emit("DISCARD_CARDS", { cardIds: [nonMatching.id] });
+    const mustDrawP = waitForEvent(lcActiveSock, "GAME_STATE_UPDATE", (st) => st.turnPhase === "MUST_DRAW");
+    lcActiveSock.emit("DISCARD_CARDS", { cardIds: [nonMatching.id] });
     const mustDrawSt = await mustDrawP;
     assert.strictEqual(mustDrawSt.turnPhase, "MUST_DRAW");
     assert.ok(mustDrawSt.previousOpenCard !== null);
 
     const afterDrawP = waitForEvent(
-      otherSock,
+      lcOtherSock,
       "GAME_STATE_UPDATE",
       (st) => st.turnPhase === "DISCARD" && st.currentTurnPlayerId !== activeTurnId
     );
-    activeSock.emit("DRAW_CARD", { source: "CLOSED" });
+    lcActiveSock.emit("DRAW_CARD", { source: "CLOSED" });
     await afterDrawP;
 
     // Attempting CALL_SHOW with score > 5 MUST emit ERROR
@@ -988,8 +1106,8 @@ test("Integration: REST room creation, Host UPDATE_ROOM_SETTINGS, CLOSED_JOKER s
     lcGame.players.get(otherPlayerId).hand = [
       mkCard("SPADES", "10", { id: "LC_HIGH_10S" }),
     ];
-    const showErrP = waitForEvent(otherSock, "ERROR");
-    otherSock.emit("CALL_SHOW");
+    const showErrP = waitForEvent(lcOtherSock, "ERROR");
+    lcOtherSock.emit("CALL_SHOW");
     const showErr = await showErrP;
     assert.match(
       showErr.message,
@@ -1006,7 +1124,7 @@ test("Integration: REST room creation, Host UPDATE_ROOM_SETTINGS, CLOSED_JOKER s
       "GAME_STATE_UPDATE",
       (st) => st.status === "ROUND_END" || st.status === "GAME_OVER"
     );
-    otherSock.emit("CALL_SHOW");
+    lcOtherSock.emit("CALL_SHOW");
     const showEndState = await showEndP;
     assert.ok(showEndState.leastCountShowResult);
     assert.ok(["VALID", "TIED", "FALSE"].includes(showEndState.leastCountShowResult.outcome));

@@ -218,8 +218,8 @@ export default function RulesPage() {
           </p>
           <ul className="list-disc pl-5 text-xs text-ink space-y-1.5">
             <li>
-              <strong className="text-ink">Pure Life Unlock (13 Cards Only):</strong> While holding <strong className="text-ink">13 cards</strong> (if you drew your 14th card, discard down to 13 first), select 3+ cards forming a valid Pure Sequence and click{" "}
-              <strong className="text-brass-bright">Show Pure Life to Unlock Joker</strong>. The next active player sees your selected cards for 10 seconds to Accept or Reject, with the server Evaluator enforcing final validity on Accept, Reject, or Timeout.
+              <strong className="text-ink">Pure Life Unlock (13 Cards Only):</strong> While holding <strong className="text-ink">13 cards</strong> (if you drew your 14th card, discard down to 13 first), hold any valid Pure Sequence — including one you make after discarding. The server{" "}
+              <strong className="text-brass-bright">auto-verifies it and unlocks the Wildcard Joker instantly</strong>. No rival approval is required; the server Evaluator is the final authority.
             </li>
             <li>
               <strong className="text-ink">Open Pile Joker Pickup:</strong> Until every active player at the table has unlocked the Closed Joker, players{" "}

@@ -11,7 +11,6 @@ import {
   socketDiscardCardsSchema,
   socketJoinRoomSchema,
   socketPokerFaceUpdateSchema,
-  socketRequestJokerUnlockSchema,
   socketSendChatSchema,
   socketUpdateRoomSettingsSchema,
 } from "../validation/schemas";
@@ -74,7 +73,6 @@ export interface RoomManagerOptions {
   turnTimeLimitSeconds?: number;
   showTimeLimitSeconds?: number;
   tossDurationMs?: number;
-  jokerUnlockTimeoutMs?: number;
   roundEndAutoAdvanceMs?: number;
   pokerFaceRateLimitMs?: number;
 }
@@ -92,7 +90,7 @@ export class RoomManager {
   private turnTimeLimitSeconds: number;
   private showTimeLimitSeconds: number;
   private tossDurationMs: number;
-  private jokerUnlockTimeoutMs: number;
+  private roomDeckCounts: Map<string, number> = new Map();
   private roundEndAutoAdvanceMs: number;
   private pokerFaceRateLimitMs: number;
 
@@ -141,10 +139,6 @@ export class RoomManager {
         : !Number.isNaN(envTossMs)
         ? Math.max(0, envTossMs)
         : 3500;
-    this.jokerUnlockTimeoutMs =
-      options.jokerUnlockTimeoutMs !== undefined
-        ? Math.max(50, options.jokerUnlockTimeoutMs)
-        : 10000;
     this.roundEndAutoAdvanceMs =
       options.roundEndAutoAdvanceMs !== undefined
         ? Math.max(0, options.roundEndAutoAdvanceMs)
@@ -379,6 +373,16 @@ export class RoomManager {
   /**
    * Configures a custom per-room turn timer limit (15..120 seconds).
    */
+  /** Host-selected deck count for a room (1 | 2 | 3). In-memory, like turn time limit. */
+  public setRoomDeckCount(roomCode: string, deckCount: number): void {
+    const clamped = deckCount <= 1 ? 1 : deckCount === 2 ? 2 : 3;
+    this.roomDeckCounts.set(roomCode.trim().toUpperCase(), clamped);
+  }
+
+  public getRoomDeckCount(roomCode: string): number | undefined {
+    return this.roomDeckCounts.get(roomCode.trim().toUpperCase());
+  }
+
   public setRoomTurnTimeLimit(roomCode: string, seconds: number): void {
     const clamped = Math.min(120, Math.max(15, Math.floor(seconds)));
     this.roomTurnTimeLimits.set(roomCode.trim().toUpperCase(), clamped);
@@ -1023,7 +1027,7 @@ export class RoomManager {
           turnTimeLimitSeconds: this.getRoomTurnTimeLimit(roomCode),
           showTimeLimitSeconds: this.showTimeLimitSeconds,
           tossDurationMs: this.tossDurationMs,
-          jokerUnlockTimeoutMs: this.jokerUnlockTimeoutMs,
+          deckCount: this.getRoomDeckCount(roomCode),
           targetPoints,
           entryPoints: room.entryPoints,
           onStateUpdate: (state: PublicGameState) => {
@@ -1067,50 +1071,6 @@ export class RoomManager {
               );
             } else {
               this.broadcastLobby(roomCode);
-            }
-          },
-          onJokerUnlockRequest: (reqPayload: import("../engine/types").JokerUnlockRequestPayload) => {
-            // Send PURE_LIFE_VERIFY_REQUEST ONLY to the verifying next active player
-            const delivered = this.emitToUser(
-              reqPayload.verifierId,
-              "PURE_LIFE_VERIFY_REQUEST",
-              reqPayload
-            );
-            if (delivered === 0) {
-              const fallbackSid = this.lobbyPlayers
-                .get(roomCode)
-                ?.get(reqPayload.verifierId)?.socketId;
-              if (fallbackSid) {
-                this.findSocketById(fallbackSid)?.emit(
-                  "PURE_LIFE_VERIFY_REQUEST",
-                  reqPayload
-                );
-              }
-            }
-            // Inform requester their verification request is awaiting inspection
-            this.emitToUser(reqPayload.requesterId, "JOKER_UNLOCK_PENDING", {
-              requestId: reqPayload.requestId,
-              roomCode,
-              verifierId: reqPayload.verifierId,
-              verifierUsername: reqPayload.verifierUsername,
-              expiresAt: reqPayload.expiresAt,
-            });
-          },
-          onJokerUnlockResult: (resPayload: import("../engine/types").JokerUnlockResultPayload) => {
-            this.emitToUser(
-              resPayload.requesterId,
-              "JOKER_UNLOCK_RESULT",
-              resPayload
-            );
-            this.emitToUser(
-              resPayload.verifierId,
-              "JOKER_UNLOCK_RESULT",
-              resPayload
-            );
-            if (!resPayload.unlocked) {
-              this.emitToUser(resPayload.requesterId, "ERROR", {
-                message: resPayload.reason,
-              });
             }
           },
           onPriorityTossResult: (tossPayload: import("../engine/types").PriorityTossResult) => {
@@ -1406,69 +1366,6 @@ export class RoomManager {
     };
     socket.on("CALL_SHOW", handleLeastCountShow);
     socket.on("LEAST_COUNT_SHOW", handleLeastCountShow);
-
-    // Event: REQUEST_JOKER_UNLOCK (Closed Joker Pure Life verification request)
-    socket.on("REQUEST_JOKER_UNLOCK", (payload: unknown) => {
-      const session = this.socketSessions.get(socket.id);
-      if (!session) return;
-      const game = this.activeGames.get(session.roomCode);
-      if (!game) return;
-
-      if (!(game instanceof Game) || game.gameMode !== "CLOSED_JOKER") {
-        socket.emit("ERROR", {
-          message: "Joker unlock is only available in Closed Joker mode",
-        });
-        return;
-      }
-
-      const parsed = socketRequestJokerUnlockSchema.safeParse(payload);
-      if (!parsed.success) {
-        socket.emit("ERROR", {
-          message:
-            formatZodIssues(parsed.error)[0]?.message ||
-            "Invalid Joker unlock payload",
-        });
-        return;
-      }
-
-      try {
-        game.requestJokerUnlock(session.userId, parsed.data.cardIds);
-      } catch (err: unknown) {
-        socket.emit("ERROR", {
-          message: getErrorMessage(err, "Failed to request Joker unlock"),
-        });
-      }
-    });
-
-    // Event: RESPOND_JOKER_UNLOCK (Verifier clicks Accept / Reject on Pure Life popup)
-    socket.on(
-      "RESPOND_JOKER_UNLOCK",
-      (payload: { requestId?: unknown; decision?: unknown }) => {
-        const session = this.socketSessions.get(socket.id);
-        if (!session) return;
-        const game = this.activeGames.get(session.roomCode);
-        if (!game) return;
-
-        if (!(game instanceof Game) || game.gameMode !== "CLOSED_JOKER") {
-          socket.emit("ERROR", {
-            message: "Joker unlock is only available in Closed Joker mode",
-          });
-          return;
-        }
-
-        try {
-          const requestId =
-            typeof payload?.requestId === "string" ? payload.requestId : "";
-          const decision =
-            payload?.decision === "ACCEPT" ? "ACCEPT" : "REJECT";
-          game.resolveJokerUnlock(requestId, session.userId, decision);
-        } catch (err: unknown) {
-          socket.emit("ERROR", {
-            message: getErrorMessage(err, "Failed to respond to Joker unlock"),
-          });
-        }
-      }
-    );
 
     // Event: DECLARE
     socket.on(

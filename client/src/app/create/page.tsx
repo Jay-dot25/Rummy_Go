@@ -6,6 +6,7 @@ import {
   Coins,
   Eye,
   EyeOff,
+  Layers,
   Lock,
   Shield,
   Trophy,
@@ -34,6 +35,8 @@ export default function CreateRoomPage() {
 
   const [roomName, setRoomName] = useState("");
   const [maxPlayers, setMaxPlayers] = useState(6);
+  // null = auto (Smart default by seats). Hosts can pin 1/2/3 decks; 13-card modes with 4+ seats require >= 2.
+  const [deckChoice, setDeckChoice] = useState<1 | 2 | 3 | null>(null);
   const [gameMode, setGameMode] = useState<GameMode>("POOL_RUMMY");
   const [targetPoints, setTargetPoints] = useState<101 | 201>(101);
   const [turnTimeLimitSeconds, setTurnTimeLimitSeconds] = useState(30);
@@ -47,7 +50,12 @@ export default function CreateRoomPage() {
     initAuth();
   }, [initAuth]);
 
-  const deckCount = getDeckCountForPlayerCount(maxPlayers);
+  const minDecks = gameMode !== "LEAST_COUNT" && maxPlayers >= 4 ? 2 : 1;
+  const deckCount = Math.max(
+    deckChoice ?? getDeckCountForPlayerCount(maxPlayers),
+    minDecks
+  ) as 1 | 2 | 3;
+  const deckChoiceLocked = minDecks > 1;
   const firstDropPts = targetPoints >= 201 ? 24 : 20;
   const middleDropPts = targetPoints >= 201 ? 48 : 40;
   const effectiveRoomName =
@@ -74,6 +82,7 @@ export default function CreateRoomPage() {
         entryPoints,
         turnTimeLimitSeconds,
         password: roomPassword.trim() || undefined,
+        deckCount,
       });
 
       router.push(`/room/${res.room.roomCode}`);
@@ -184,6 +193,72 @@ export default function CreateRoomPage() {
                     </button>
                   ))}
                 </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label
+                    id="create-deck-count-label"
+                    className="text-xs font-bold text-ink uppercase tracking-wider flex items-center gap-1.5"
+                  >
+                    <Layers className="w-3.5 h-3.5 text-brass-bright" />
+                    <span>Number of Decks</span>
+                  </label>
+                  <span className="text-[11px] font-semibold text-ink-muted">
+                    {deckChoice === null ? "Auto for seats" : "Host pick"}
+                    {deckChoiceLocked && " • min 2 for 4+ seats (13-card)"}
+                  </span>
+                </div>
+                <div
+                  role="group"
+                  aria-labelledby="create-deck-count-label"
+                  className="grid grid-cols-3 gap-2 sm:gap-2.5"
+                >
+                  {([1, 2, 3] as const).map((num) => {
+                    const disabled = num < minDecks;
+                    const active = deckCount === num;
+                    return (
+                      <button
+                        key={num}
+                        type="button"
+                        disabled={disabled}
+                        title={
+                          disabled
+                            ? "13-card modes with 4+ seats require at least 2 decks"
+                            : `${num} standard 53-card deck${num > 1 ? "s" : ""}`
+                        }
+                        onClick={() => setDeckChoice(num)}
+                        className={`py-2.5 rounded-xl border transition flex flex-col items-center justify-center gap-0.5 ${
+                          active
+                            ? "bg-brass text-canvas border-brass shadow-lg shadow-black/45"
+                            : disabled
+                            ? "bg-canvas/60 text-ink-muted/50 border-line/70 cursor-not-allowed"
+                            : "bg-canvas text-ink-muted border-line hover:text-ink hover:border-line-strong"
+                        }`}
+                      >
+                        <span className="text-xs sm:text-sm font-black leading-none">
+                          {num} Deck{num > 1 ? "s" : ""}
+                        </span>
+                        <span
+                          className={`text-[10px] font-semibold leading-none ${
+                            active ? "text-canvas/85" : "text-ink-muted"
+                          }`}
+                        >
+                          {num * 53} cards
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {deckChoice !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setDeckChoice(null)}
+                    className="mt-1.5 text-[11px] font-semibold text-brass-bright hover:text-brass underline underline-offset-2 decoration-brass/40 transition"
+                  >
+                    Reset to auto ({getDeckCountForPlayerCount(maxPlayers)} deck{getDeckCountForPlayerCount(maxPlayers) > 1 ? "s" : ""} for {maxPlayers} seats)
+                  </button>
+                )}
               </div>
             </section>
 
@@ -453,7 +528,7 @@ export default function CreateRoomPage() {
                   </p>
                 ) : gameMode === "CLOSED_JOKER" ? (
                   <p className="leading-relaxed">
-                    13 cards • Wildcard Joker stays hidden until you verify a Pure Sequence while holding 13 cards • First Drop{" "}
+                    13 cards • Wildcard Joker stays hidden until the server auto-verifies your Pure Sequence at 13 cards • First Drop{" "}
                     <strong className="text-ink">{firstDropPts} pts</strong> • Middle Drop{" "}
                     <strong className="text-ink">{middleDropPts} pts</strong>.
                   </p>

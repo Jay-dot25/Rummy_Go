@@ -93,6 +93,7 @@ export const api = {
     entryPoints?: number;
     turnTimeLimitSeconds?: number;
     password?: string;
+    deckCount?: number;
   }) =>
     apiRequest<{ room: RoomInfo }>("/api/rooms/create", {
       method: "POST",

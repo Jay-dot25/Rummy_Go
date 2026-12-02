@@ -49,6 +49,8 @@ export interface PlayerPublicInfo {
   offlineTurnsMissed?: number;
   canPlayCurrentRound?: boolean;
   score: number;
+  /** Closed Joker mode: true once this player auto-verified a Pure Sequence and unlocked the Wildcard Joker */
+  jokerUnlocked?: boolean;
 }
 
 export type GameMode = "POOL_RUMMY" | "CLOSED_JOKER" | "LEAST_COUNT";
@@ -64,28 +66,6 @@ export type GameStatus =
   | "GAME_OVER";
 
 export type TurnPhase = "DRAW" | "DISCARD" | "MUST_DRAW";
-
-export interface JokerUnlockRequestPayload {
-  requestId: string;
-  roomCode: string;
-  requesterId: string;
-  requesterUsername: string;
-  verifierId: string;
-  verifierUsername: string;
-  cards: Card[];
-  expiresAt: number;
-}
-
-export interface JokerUnlockResultPayload {
-  requestId: string;
-  roomCode: string;
-  requesterId: string;
-  requesterUsername: string;
-  verifierId: string;
-  unlocked: boolean;
-  reason: string;
-  jokerRevealedToAll: boolean;
-}
 
 export interface LeastCountShowResult {
   callerId: string;

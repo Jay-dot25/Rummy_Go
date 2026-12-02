@@ -7,6 +7,7 @@ import "@fontsource/fraunces/500.css";
 import "@fontsource/fraunces/600.css";
 import "@fontsource/fraunces/700.css";
 import "@fontsource/fraunces/900.css";
+import { DekkoSplash } from "../components/DekkoSplash";
 import { GlobalSocialShell } from "../components/friends/GlobalSocialShell";
 import { SiteFooter } from "../components/SiteFooter";
 import "./globals.css";
@@ -49,6 +50,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body className="bg-canvas text-ink min-h-[100dvh] antialiased">
+        <DekkoSplash />
         <GlobalSocialShell />
         {children}
         <SiteFooter />

@@ -153,8 +153,6 @@ export default function RoomPage() {
     discardCard,
     discardCards,
     callLeastCountShow,
-    requestJokerUnlock,
-    respondJokerUnlock,
     updateRoomSettings,
     declareGame,
     submitMelds,
@@ -483,8 +481,6 @@ export default function RoomPage() {
             onDiscard={discardCard}
             onDiscardCards={discardCards}
             onCallShow={callLeastCountShow}
-            onRequestJokerUnlock={requestJokerUnlock}
-            onRespondJokerUnlock={respondJokerUnlock}
             onDeclare={declareGame}
             onSubmitMelds={submitMelds}
             onSyncMelds={syncMelds}
