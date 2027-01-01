@@ -44,7 +44,7 @@ const nextConfig = {
       process.env.INTERNAL_SERVER_URL ||
       process.env.NEXT_PUBLIC_SERVER_URL ||
       defaultServerUrl
-    ).replace(/\\/+$/, "");
+    ).replace(/\/+$/, "");
     return [
       {
         source: "/api/:path*",
@@ -55,3 +55,4 @@ const nextConfig = {
 };
 
 export default nextConfig;
+
