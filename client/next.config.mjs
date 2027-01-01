@@ -18,6 +18,10 @@
  * (MediaPipe poker-face WASM loads from jsdelivr + storage.googleapis.com.)
  */
 /** @type {import('next').NextConfig} */
+const defaultServerUrl = process.env.VERCEL
+  ? "https://rummy-go.onrender.com"
+  : "http://localhost:4000";
+
 const nextConfig = {
   reactStrictMode: false, // Prevents duplicate socket connections in dev mode
   images: {
@@ -33,12 +37,14 @@ const nextConfig = {
     ],
   },
   env: {
-    NEXT_PUBLIC_SERVER_URL: process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:4000",
+    NEXT_PUBLIC_SERVER_URL: process.env.NEXT_PUBLIC_SERVER_URL || defaultServerUrl,
   },
   async rewrites() {
     const backendOrigin = (
-      process.env.INTERNAL_SERVER_URL || "http://127.0.0.1:4000"
-    ).replace(/\/+$/, "");
+      process.env.INTERNAL_SERVER_URL ||
+      process.env.NEXT_PUBLIC_SERVER_URL ||
+      defaultServerUrl
+    ).replace(/\\/+$/, "");
     return [
       {
         source: "/api/:path*",
