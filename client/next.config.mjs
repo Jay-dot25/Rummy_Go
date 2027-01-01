@@ -40,15 +40,11 @@ const nextConfig = {
     NEXT_PUBLIC_SERVER_URL: process.env.NEXT_PUBLIC_SERVER_URL || defaultServerUrl,
   },
   async rewrites() {
-    const backendOrigin = (
-      process.env.INTERNAL_SERVER_URL ||
-      process.env.NEXT_PUBLIC_SERVER_URL ||
-      defaultServerUrl
-    ).replace(/\/+$/, "");
+    const backendOrigin = process.env.INTERNAL_SERVER_URL || process.env.NEXT_PUBLIC_SERVER_URL || defaultServerUrl;
     return [
       {
         source: "/api/:path*",
-        destination: `${backendOrigin}/api/:path*`,
+        destination: `${backendOrigin.replace(/\/$/, "")}/api/:path*`,
       },
     ];
   },
