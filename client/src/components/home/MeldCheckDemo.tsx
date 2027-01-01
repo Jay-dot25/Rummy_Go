@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "@/components/icons";
 import type { Card as CardType, Rank, Suit } from "../../types";
 import { ClientEvaluator } from "../../lib/clientEvaluator";
@@ -53,14 +53,30 @@ function deal(): CardType[] {
   return shuffle(buildDeck()).slice(0, 7);
 }
 
+// Keep the server-rendered and first client-rendered markup identical. The
+// interactive hand is randomized after hydration and whenever New Hand is used.
+const INITIAL_TRAY: CardType[] = [
+  { id: "demo-initial-spades-6", suit: "SPADES", rank: "6", isWildJoker: false, isPrintedJoker: false },
+  { id: "demo-initial-hearts-7", suit: "HEARTS", rank: "7", isWildJoker: false, isPrintedJoker: false },
+  { id: "demo-initial-clubs-8", suit: "CLUBS", rank: "8", isWildJoker: false, isPrintedJoker: false },
+  { id: "demo-initial-diamonds-9", suit: "DIAMONDS", rank: "9", isWildJoker: false, isPrintedJoker: false },
+  { id: "demo-initial-hearts-10", suit: "HEARTS", rank: "10", isWildJoker: false, isPrintedJoker: false },
+  { id: "demo-initial-spades-j", suit: "SPADES", rank: "J", isWildJoker: false, isPrintedJoker: false },
+  { id: "demo-initial-clubs-q", suit: "CLUBS", rank: "Q", isWildJoker: false, isPrintedJoker: false },
+];
+
 type EvalOutcome =
   | { kind: "idle" }
   | { kind: "result"; type: string; valid: boolean; reason?: string; points: number };
 
 export const MeldCheckDemo: React.FC = () => {
-  const [tray, setTray] = useState<CardType[]>(() => deal());
+  const [tray, setTray] = useState<CardType[]>(INITIAL_TRAY);
   const [selected, setSelected] = useState<string[]>([]);
   const [outcome, setOutcome] = useState<EvalOutcome>({ kind: "idle" });
+
+  useEffect(() => {
+    setTray(deal());
+  }, []);
 
   const selectedCards = useMemo(
     () => tray.filter((c) => selected.includes(c.id)),
@@ -199,3 +215,4 @@ export const MeldCheckDemo: React.FC = () => {
     </div>
   );
 };
+
