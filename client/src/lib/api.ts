@@ -23,6 +23,48 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Render can pause an idle web service. Probe the health endpoint before a
+ * room-creation POST so its first wake-up request cannot leave behind a failed
+ * or ambiguous room mutation.
+ */
+async function waitForApiReady(): Promise<void> {
+  const deadline = Date.now() + 75_000;
+  let lastFailure: unknown;
+
+  while (Date.now() < deadline) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8_000);
+
+    try {
+      const response = await fetch(`${getApiBaseUrl()}/api/health`, {
+        method: "GET",
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (response.ok) {
+        const payload = (await response.json().catch(() => null)) as
+          | { status?: string }
+          | null;
+        if (payload?.status === "ok") return;
+      }
+      lastFailure = new Error(`Health check returned HTTP ${response.status}`);
+    } catch (error) {
+      lastFailure = error;
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
+
+  console.warn("Backend did not become ready before room creation", lastFailure);
+  throw new ApiError(
+    "The game server is waking up. Please try again in a moment.",
+    503
+  );
+}
+
 export async function apiRequest<T>(
   endpoint: string,
   options: RequestInit = {}
@@ -84,7 +126,7 @@ export const api = {
     }),
 
   // Rooms
-  createRoom: (body: {
+  createRoom: async (body: {
     roomName?: string;
     maxPlayers?: number;
     targetPoints?: number;
@@ -94,11 +136,13 @@ export const api = {
     turnTimeLimitSeconds?: number;
     password?: string;
     deckCount?: number;
-  }) =>
-    apiRequest<{ room: RoomInfo }>("/api/rooms/create", {
+  }) => {
+    await waitForApiReady();
+    return apiRequest<{ room: RoomInfo }>("/api/rooms/create", {
       method: "POST",
       body: JSON.stringify(body),
-    }),
+    });
+  },
 
   getRoom: (code: string) => apiRequest<{ room: RoomInfo }>(`/api/rooms/${code}`),
 
@@ -160,3 +204,4 @@ export const api = {
       `/api/leaderboard?scope=${encodeURIComponent(scope)}&mode=${encodeURIComponent(mode)}`
     ),
 };
+
