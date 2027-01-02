@@ -9,15 +9,19 @@ function isLocalhostUrl(url: string): boolean {
 /**
  * Resolves the REST API base URL.
  * - On localhost, uses NEXT_PUBLIC_SERVER_URL (default http://localhost:4000).
- * - When accessed via a remote/proxied preview host (e.g. https://3000-<id>.e2b.app)
- *   while NEXT_PUBLIC_SERVER_URL still points to localhost, returns "" (same-origin
- *   relative URL) so requests route cleanly through Next.js /api/* rewrites.
+ * - On deployed browser hosts, returns "" so REST calls use the same-origin
+ *   Next.js /api/* rewrite and do not rely on backend CORS configuration.
  */
 export function getApiBaseUrl(): string {
   if (typeof window !== "undefined") {
     const { hostname } = window.location;
     const isLocalBrowser = hostname === "localhost" || hostname === "127.0.0.1";
-    if (!isLocalBrowser && isLocalhostUrl(CONFIGURED_SERVER_URL)) {
+    // Production and preview browser REST calls go through the Next.js /api
+    // rewrite. This keeps auth, rooms, and LiveKit token requests same-origin
+    // and avoids failures when the backend's CORS allowlist is incomplete.
+    // Socket.IO still uses the configured backend origin below because it
+    // needs a native WebSocket connection.
+    if (!isLocalBrowser) {
       return "";
     }
   }
@@ -27,7 +31,7 @@ export function getApiBaseUrl(): string {
 /**
  * Resolves the Socket.IO server URL.
  * - On localhost, uses NEXT_PUBLIC_SERVER_URL (default http://localhost:4000).
- * - On proxied preview hosts (e.g. https://3000-<id>.e2b.app), maps to the
+ * - On proxied development preview hosts (e.g. https://3000-<id>.e2b.app), maps to the
  *   corresponding port-4000 preview origin (https://4000-<id>.e2b.app) so
  *   native WebSocket connections work seamlessly.
  */
@@ -45,3 +49,4 @@ export function getSocketServerUrl(): string {
   }
   return CONFIGURED_SERVER_URL;
 }
+
